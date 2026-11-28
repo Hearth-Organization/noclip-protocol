@@ -26,6 +26,7 @@
 #include <MiniAudio/SoundAsset.h>
 
 #include <AzCore/Asset/AssetManager.h>
+#include <AzFramework/Entity/GameEntityContextBus.h>
 #include <AzCore/Console/IConsole.h>
 #include <AzCore/Asset/AssetManagerBus.h>
 #include <AzCore/Component/NonUniformScaleBus.h>
@@ -1828,7 +1829,9 @@ namespace NoclipProtocol
                                                       "prefabs/jungle/sandtree.spawnable", "prefabs/attic/atticslope.spawnable",
                                                       "prefabs/attic/insulationpatch.spawnable", "prefabs/attic/glowboards.spawnable", "prefabs/glowcave/glowfungusblue.spawnable",
                                                       "prefabs/glowcave/glowfunguspink.spawnable", "prefabs/glowcave/glowbush.spawnable",
-                                                      "prefabs/glowcave/ruincolumn.spawnable", "prefabs/glowcave/pottery.spawnable" };
+                                                      "prefabs/glowcave/ruincolumn.spawnable", "prefabs/glowcave/pottery.spawnable",
+                                                      "prefabs/moon/headframe.spawnable", "prefabs/moon/shaftcollar.spawnable",
+                                                      "prefabs/moon/plasticworks.spawnable", "prefabs/moon/moonrocks.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -1880,6 +1883,23 @@ namespace NoclipProtocol
             m_settings.m_scene = 3;
             static const char* const scene[3] = { "assets/materials/outdoor/suburb_road.azmaterial",
                 "assets/materials/outdoor/suburb_sidewalk.azmaterial", "assets/materials/outdoor/suburb_lawn.azmaterial" };
+            for (int i = 0; i < 3; ++i)
+            {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+            }
+        }
+        else if (AZStd::string(level.m_name) == "The Quarter Hub")
+        {
+            // Level 25, the wiki's dead arcade (Level0Layout BuildFacilityGrid, style 25).
+            m_settings.m_scene = 17;
+        }
+        else if (AZStd::string(level.m_name) == "The Moon")
+        {
+            // Level 24, the wiki's plastic Moon (Level0Layout BuildMoon): grey paint, mines, the works, a road.
+            m_settings.m_scene = 16;
+            static const char* const scene[3] = { "assets/materials/outdoor/suburb_road.azmaterial",
+                "assets/materials/outdoor/suburb_sidewalk.azmaterial", "assets/materials/outdoor/field_water.azmaterial" };
             for (int i = 0; i < 3; ++i)
             {
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
@@ -2002,6 +2022,40 @@ namespace NoclipProtocol
             level.m_layout, level.m_light, level.m_danger);
     }
 
+    namespace
+    {
+        //! A mesh entity in the game's own entity context (so the renderer's scene finds it), with a model and material.
+        AZ::Entity* MakeSkyMesh(const char* name, const AZ::Data::AssetId& model, const AZ::Data::AssetId& material)
+        {
+            AZ::Entity* e = nullptr;
+            AzFramework::GameEntityContextRequestBus::BroadcastResult(e, &AzFramework::GameEntityContextRequestBus::Events::CreateGameEntity, name);
+            if (!e)
+            {
+                e = aznew AZ::Entity(name);
+            }
+            if (e->GetState() == AZ::Entity::State::Constructed)
+            {
+                e->Init();
+            }
+            if (e->GetState() == AZ::Entity::State::Active)
+            {
+                e->Deactivate();
+            }
+            e->CreateComponent<AzFramework::TransformComponent>();
+            e->CreateComponent(AZ::Render::MeshComponentTypeId);
+            e->CreateComponent(AZ::Render::MaterialComponentTypeId);
+            e->Activate();
+            AZ::Render::MeshComponentRequestBus::Event(e->GetId(), &AZ::Render::MeshComponentRequests::SetModelAssetId, model);
+            AZ::Render::MaterialComponentRequestBus::Event(e->GetId(), &AZ::Render::MaterialComponentRequests::SetMaterialAssetIdOnDefaultSlot, material);
+            return e;
+        }
+
+        void RemoveSkyMesh(AZ::Entity* e)
+        {
+            AzFramework::GameEntityContextRequestBus::Broadcast(&AzFramework::GameEntityContextRequestBus::Events::DestroyGameEntity, e->GetId());
+        }
+    }
+
     void EndlessLevelComponent::MakeSkyDisc(AZ::EntityId sun, bool moon)
     {
         RemoveSkyDisc();
@@ -2018,15 +2072,37 @@ namespace NoclipProtocol
             AZ_Warning("NoclipProtocol", false, "Sky disc: sphere model or %s material not found", moon ? "moon" : "sun");
             return;
         }
-        m_skyDisc = aznew AZ::Entity(moon ? "Moon" : "SunDisc");
-        m_skyDisc->CreateComponent<AzFramework::TransformComponent>();
-        m_skyDisc->CreateComponent(AZ::Render::MeshComponentTypeId);
-        m_skyDisc->CreateComponent(AZ::Render::MaterialComponentTypeId);
-        m_skyDisc->Init();
-        m_skyDisc->Activate();
+        m_skyDisc = MakeSkyMesh(moon ? "Moon" : "SunDisc", model, material);
         const AZ::EntityId id = m_skyDisc->GetId();
-        AZ::Render::MeshComponentRequestBus::Event(id, &AZ::Render::MeshComponentRequests::SetModelAssetId, model);
-        AZ::Render::MaterialComponentRequestBus::Event(id, &AZ::Render::MaterialComponentRequests::SetMaterialAssetIdOnDefaultSlot, material);
+        (void)id;
+        if (m_settings.m_scene == 16)
+        {
+            // Level 24: the model solar system hanging round the Moon, its plastic planets painted (lit by their own
+            // paint, so they read against the dark), each a sphere that keeps its place round the eye like the Sun.
+            struct Planet { float x, y, z, diameter; const char* material; };
+            static const Planet planets[6] = {
+                { 210.0f, 450.0f, 312.0f, 72.0f, "earth" }, { -350.0f, 325.0f, 228.0f, 40.0f, "mars" },
+                { 450.0f, -150.0f, 390.0f, 168.0f, "jupiter" }, { -250.0f, -450.0f, 420.0f, 132.0f, "saturn" },
+                { 100.0f, -550.0f, 180.0f, 60.0f, "uranus" }, { -550.0f, 50.0f, 270.0f, 58.0f, "neptune" } };
+            AZ::Data::AssetId sphere;
+            AZ::Data::AssetCatalogRequestBus::BroadcastResult(sphere, &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                "models/sphere.fbx.azmodel", AZ::Data::s_invalidAssetType, false);
+            int hung = 0;
+            for (const Planet& p : planets)
+            {
+                AZ::Data::AssetId material;
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(material, &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    AZStd::string::format("assets/materials/outdoor/planet_%s.azmaterial", p.material).c_str(), AZ::Data::s_invalidAssetType, false);
+                if (!sphere.IsValid() || !material.IsValid())
+                {
+                    continue;
+                }
+                AZ::Entity* e = MakeSkyMesh(p.material, sphere, material);
+                m_skyPlanets.push_back({ e, AZ::Vector3(p.x, p.y, p.z), p.diameter });
+                ++hung;
+            }
+            AZ_Printf("NoclipProtocol", "Sky: %d plastic planets hung", hung);
+        }
         UpdateSkyDisc();
         AZ_Printf("NoclipProtocol", "Sky disc: %s at %.2f %.2f %.2f", moon ? "moon" : "sun", m_skyDiscDirection.GetX(),
             m_skyDiscDirection.GetY(), m_skyDiscDirection.GetZ());
@@ -2048,16 +2124,27 @@ namespace NoclipProtocol
         AZ::Transform tm = AZ::Transform::CreateTranslation(eye + m_skyDiscDirection * distance);
         tm.SetUniformScale(diameter);
         AZ::TransformBus::Event(m_skyDisc->GetId(), &AZ::TransformBus::Events::SetWorldTM, tm);
+        for (const SkyPlanet& planet : m_skyPlanets)
+        {
+            AZ::Transform ptm = AZ::Transform::CreateTranslation(AZ::Vector3(eye.GetX(), eye.GetY(), 0.0f) + planet.m_offset);
+            ptm.SetUniformScale(planet.m_diameter);
+            AZ::TransformBus::Event(planet.m_entity->GetId(), &AZ::TransformBus::Events::SetWorldTM, ptm);
+            AZ::TransformBus::Event(planet.m_entity->GetId(), &AZ::TransformBus::Events::SetLocalUniformScale, planet.m_diameter);
+        }
     }
 
     void EndlessLevelComponent::RemoveSkyDisc()
     {
         if (m_skyDisc)
         {
-            m_skyDisc->Deactivate();
-            delete m_skyDisc;
+            RemoveSkyMesh(m_skyDisc);
             m_skyDisc = nullptr;
         }
+        for (SkyPlanet& planet : m_skyPlanets)
+        {
+            RemoveSkyMesh(planet.m_entity);
+        }
+        m_skyPlanets.clear();
     }
 
     void EndlessLevelComponent::SetUpOutdoors(float deltaTime)
@@ -2096,11 +2183,12 @@ namespace NoclipProtocol
         const bool white = m_settings.m_scene == 4; // Level 12's white abyss: sky, floor and fog one even white
         const bool overcast = m_settings.m_scene == 2 || m_settings.m_scene == 3 || white; // and Level 11's city: a grey day
         const bool moonlit = m_settings.m_scene == 6; // Level 14: a bright full moon over Paradise, so the crimson shows
+        const bool space = m_settings.m_scene == 16; // Level 24: a dark sky round the planets, the Sun's lamp bright
         const float moonLux = midnight ? 0.025f : (moonlit ? 0.45f : white ? 2.2f : (overcast ? 1.6f : sunLux[mood]));
-        const float skyEv = midnight ? -13.0f : (white ? 0.8f : (overcast ? -2.2f : skyExposure[mood]));
+        const float skyEv = midnight ? -13.0f : (space ? -9.0f : white ? 0.8f : (overcast ? -2.2f : skyExposure[mood]));
         const float iblEv = midnight ? -8.5f : iblExposure[mood];
         const bool canopy = m_settings.m_scene == 8; // Level 16: the rainforest floor in deep shade under the canopy
-        const float exposureEv = midnight ? 0.8f : (canopy ? 1.8f : moonlit ? 1.6f : white ? -0.7f : compensation[mood]);
+        const float exposureEv = midnight ? 0.8f : (space ? -1.5f : canopy ? 1.8f : moonlit ? 1.6f : white ? -0.7f : compensation[mood]);
         if (sun.IsValid())
         {
             AZ::Render::DirectionalLightRequestBus::Event(sun, &AZ::Render::DirectionalLightRequests::SetColor,

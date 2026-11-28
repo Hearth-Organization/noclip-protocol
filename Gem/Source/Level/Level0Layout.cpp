@@ -1325,7 +1325,8 @@ namespace NoclipProtocol::Level0
             // style 15: the futuristic complex; 18: the wiki's "Memories" daycare (smaller rooms, no beams, bright).
             const bool daycare = style == 18;
             const bool halls = style == 20; // Level 20's waiting halls: furnished halls, lounges, game rooms
-            const float FacPeriod = daycare ? 15.0f : (halls ? 20.0f : 24.0f), FacHall = daycare ? 3.0f : 4.0f;
+            const bool arcade = style == 25; // Level 25's dead arcade: big play rooms packed with cabinets
+            const float FacPeriod = daycare ? 15.0f : (halls ? 20.0f : (arcade ? 28.0f : 24.0f)), FacHall = daycare ? 3.0f : (arcade ? 3.5f : 4.0f);
             layout.m_walls.clear();
             layout.m_pillars.clear();
             layout.m_lights.clear();
@@ -1395,14 +1396,14 @@ namespace NoclipProtocol::Level0
                     const uint64_t g = Hash(settings.m_seed, TagZone, gx, gy, 15);
                     // Pitch-black stretches: whole blocks of hall and room with every light dead.
                     const uint64_t dz = Hash(settings.m_seed, TagZone, FloorDiv(gx, 3), FloorDiv(gy, 3), 151);
-                    const float working = daycare ? 0.95f : (halls ? 0.8f : (Unit(dz) < 0.22f ? 0.0f : 0.8f));
+                    const float working = daycare ? 0.95f : (halls ? 0.8f : (arcade ? 0.45f : (Unit(dz) < 0.22f ? 0.0f : 0.8f)));
                     // The halls (south and west of the room): lights down the middle, beams at the walls every 4 m.
                     for (float a = 2.0f; a < FacPeriod; a += 6.0f)
                     {
                         light(X0 + a, Y0 + FacHall * 0.5f, Mix(g ^ static_cast<uint64_t>(a * 10.0f)), working);
                         light(X0 + FacHall * 0.5f, Y0 + a + 3.0f, Mix(g ^ static_cast<uint64_t>(500 + a * 10.0f)), working);
                     }
-                    for (float a = FacHall; !daycare && !halls && a <= FacPeriod; a += 4.0f)
+                    for (float a = FacHall; !daycare && !halls && !arcade && a <= FacPeriod; a += 4.0f)
                     {
                         beam(X0 + a, Y0 + FacHall - 0.35f);
                         beam(X0 + FacHall - 0.35f, Y0 + a);
@@ -1411,7 +1412,7 @@ namespace NoclipProtocol::Level0
                     for (int k = 0; k < 3; ++k)
                     {
                         const uint64_t c = Mix(g ^ (40 + k));
-                        if (!daycare && !halls && Unit(c) < 0.18f)
+                        if (!daycare && !halls && !arcade && Unit(c) < 0.18f)
                         {
                             const bool alongX = Unit(Mix(c ^ 1)) < 0.5f;
                             const float a = 1.0f + Unit(Mix(c ^ 2)) * (FacPeriod - 2.0f), b = 0.8f + Unit(Mix(c ^ 3)) * (FacHall - 1.6f);
@@ -1508,7 +1509,37 @@ namespace NoclipProtocol::Level0
                             }
                         }
                     };
-                    if (halls)
+                    if (arcade)
+                    {
+                        // Most rooms are play rooms packed with 80s cabinets in back-to-back rows, many smashed, burnt
+                        // or knocked over; now and then a back room: boxes and an old cold boiler.
+                        const bool back = Unit(Mix(g ^ 8)) < 0.2f;
+                        if (back)
+                        {
+                            static const char* const backWall[3] = { "WaterHeater", "CardboardBoxes", "ShelvingRack" };
+                            along(backWall, 3, 1.6f, 0.45f);
+                        }
+                        else
+                        {
+                            static const char* const cabinets[4] = { "ArcadeCabinet", "ArcadeCabinet", "PinballMachine", "ClawMachine" };
+                            along(cabinets, 4, 0.9f, 0.45f);
+                            for (float b = ry0 + 4.0f; b < ry1 - 3.0f; b += 4.2f)
+                            {
+                                for (float a = rx0 + 3.0f; a < rx1 - 2.5f; a += 1.0f)
+                                {
+                                    if (roll() < 0.25f)
+                                    {
+                                        continue; // a gap in the row
+                                    }
+                                    const bool wrecked = roll() < 0.12f;
+                                    put(wrecked ? "FallenVendingMachine" : cabinets[static_cast<int>(roll() * 4) % 4], a, b,
+                                        wrecked ? roll() * 6.28f : 0.0f);
+                                    put("ArcadeCabinet", a, b + 0.85f, Pi);
+                                }
+                            }
+                        }
+                    }
+                    else if (halls)
                     {
                         // Lounges of the waiting halls, and the game rooms behind their doors (the Electric's).
                         const int kind = static_cast<int>(Unit(Mix(g ^ 8)) * 4.0f);
@@ -1628,7 +1659,7 @@ namespace NoclipProtocol::Level0
                         }
                     }
                     // Most rooms empty or stripped, some with signs of a fight.
-                    if (!daycare && !halls && (type == 5 || roll() < 0.25f))
+                    if (!daycare && !halls && !arcade && (type == 5 || roll() < 0.25f))
                     {
                         static const char* const fight[5] = { "TablePile", "BodyBag", "FallenSoldier", "Papers", "ChairTower" };
                         for (int i = 0; i < 3; ++i)
@@ -2247,6 +2278,87 @@ namespace NoclipProtocol::Level0
                         if (Unit(Mix(h ^ 42)) < 0.5f)
                         {
                             layout.m_placed.push_back({ Point{ cx + 1.6f, cy - 1.2f, 0.0f }, Unit(Mix(h ^ 43)) * 6.28f, 34 });
+                        }
+                    }
+                }
+            }
+        }
+
+        // Level 24, the wiki's "The Moon": the light grey painted plastic of a model Moon. Grey lumps lie about; every so
+        // often a mining shaft (a headframe over its collar), rarely the PlasticWorks facility by the road that runs to
+        // its gate. The sky (the model planets) follows the eye (EndlessLevelComponent). Kinds: 35 headframe, 36 shaft
+        // collar, 37 PlasticWorks, 38 rocks.
+        void BuildMoon(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            constexpr float Patch = 8.0f, Region = 128.0f, RoadEvery = 512.0f;
+            auto nearRoad = [&](float y) { return std::fabs(y - std::round(y / RoadEvery) * RoadEvery) < 6.0f; };
+            for (int px = static_cast<int>(std::floor(cx0 / Patch)); static_cast<float>(px) * Patch < cx1; ++px)
+            {
+                for (int py = static_cast<int>(std::floor(cy0 / Patch)); static_cast<float>(py) * Patch < cy1; ++py)
+                {
+                    const float x = (static_cast<float>(px) + 0.5f) * Patch, y = (static_cast<float>(py) + 0.5f) * Patch;
+                    const uint64_t h = Hash(settings.m_seed, TagProp, px, py, 24);
+                    if (inChunk(x, y) && Unit(h) < 0.12f && !nearRoad(y))
+                    {
+                        layout.m_placed.push_back({ Point{ x, y, 0.0f }, Unit(Mix(h ^ 1)) * 6.28f, 38 });
+                    }
+                }
+            }
+            // The road: a strip of darker paint along Y = 0 (every 512 m) out to the works' gates.
+            for (int gx = baseX; gx < baseX + n; ++gx)
+            {
+                for (int gy = baseY; gy < baseY + n; ++gy)
+                {
+                    const float cy = (static_cast<float>(gy) + 0.5f) * cell;
+                    if (std::fabs(cy - std::round(cy / RoadEvery) * RoadEvery) < cell * 0.5f)
+                    {
+                        layout.m_roads.push_back(Box{ (static_cast<float>(gx) + 0.5f) * cell, cy, 0.01f, cell, cell, 0.02f });
+                    }
+                }
+            }
+            for (int rx = static_cast<int>(std::floor(cx0 / Region)); static_cast<float>(rx) * Region < cx1; ++rx)
+            {
+                for (int ry = static_cast<int>(std::floor(cy0 / Region)); static_cast<float>(ry) * Region < cy1; ++ry)
+                {
+                    const uint64_t g = Hash(settings.m_seed, TagZone, rx, ry, 24);
+                    const float r = Unit(g);
+                    const float x = static_cast<float>(rx) * Region + 30.0f + Unit(Mix(g ^ 1)) * 68.0f;
+                    float y = static_cast<float>(ry) * Region + 30.0f + Unit(Mix(g ^ 2)) * 68.0f;
+                    if (Mod(ry, 4) == 0 && r < 0.25f)
+                    {
+                        // The PlasticWorks, its gate facing the road (the model's gate is on its -Y side; turned half
+                        // round on import, so no turn here puts it toward +Y... the road lies at the region's foot).
+                        y = static_cast<float>(ry) * Region + 24.0f;
+                        if (inChunk(x, y))
+                        {
+                            layout.m_placed.push_back({ Point{ x, y, 0.0f }, 0.0f, 37 });
+                            layout.m_blockers.push_back(Box{ x, y, 5.0f, 30.0f, 18.0f, 10.0f });
+                            layout.m_blockers.push_back(Box{ x - 23.0f, y + 4.0f, 8.0f, 11.0f, 5.0f, 16.0f });
+                        }
+                        continue;
+                    }
+                    if (r < 0.6f && inChunk(x, y) && !nearRoad(y))
+                    {
+                        const float yaw = static_cast<float>(Mix(g ^ 3) % 4ull) * 1.5707963f;
+                        layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, 36 });
+                        layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, 35 });
+                        for (int sx = -1; sx <= 1; sx += 2)
+                        {
+                            for (int sy = -1; sy <= 1; sy += 2)
+                            {
+                                layout.m_blockers.push_back(Box{ x + sx * 3.0f, y + sy * 3.0f, 3.0f, 0.5f, 0.5f, 6.0f });
+                            }
                         }
                     }
                 }
@@ -3183,6 +3295,10 @@ namespace NoclipProtocol::Level0
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 18);
         }
+        else if (settings.m_scene == 16)
+        {
+            BuildMoon(settings, layout, baseX, baseY, n, cell);
+        }
         else if (settings.m_scene == 15)
         {
             BuildGlowCave(settings, layout, baseX, baseY, n, cell);
@@ -3198,6 +3314,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 17)
+        {
+            BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 25);
         }
         else if (settings.m_scene == 8)
         {
