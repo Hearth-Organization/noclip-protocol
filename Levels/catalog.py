@@ -360,6 +360,7 @@ SURFACE_FIXES = {
 }
 SURFACE_FIXES = {MOVED.get(n, n): v for n, v in SURFACE_FIXES.items()}  # written with the old numbers
 SURFACE_FIXES[10] = ("wood", "dirt", "sky")  # Level 10: earth between the crops (BuildFields lays the rest)
+L[10]["tint"] = [0.62, 0.5, 0.36]  # dark ploughed earth, so the pale dirt roads stand out
 # The wiki levels' own surfaces and tints, by hand from their pages (wall, floor, ceiling, tint or None to keep).
 WIKI_SURFACES = {
     14: ("wood", "grass", "sky", (1.0, 0.5, 0.5)), 16: ("wood", "grass", "sky", None), 20: ("plaster", "carpet", "ceilingtile", (1.0, 0.97, 0.92)),

@@ -2002,8 +2002,10 @@ namespace NoclipProtocol
                                                AZ::Color(0.55f, 0.65f, 1.0f, 1.0f) };
         // The suburb (the wiki): midnight, darker than any other night, the streets lit only by the few lamps that work.
         const bool midnight = m_settings.m_scene == 1;
-        const float moonLux = midnight ? 0.025f : sunLux[mood];
-        const float skyEv = midnight ? -13.0f : skyExposure[mood];
+        // Level 10 (the wiki): a flat grey overcast, always day: soft light, a dull sky, no sun to be seen.
+        const bool overcast = m_settings.m_scene == 2;
+        const float moonLux = midnight ? 0.025f : (overcast ? 1.6f : sunLux[mood]);
+        const float skyEv = midnight ? -13.0f : (overcast ? -2.2f : skyExposure[mood]);
         const float iblEv = midnight ? -8.5f : iblExposure[mood];
         const float exposureEv = midnight ? 0.8f : compensation[mood];
         if (sun.IsValid())
@@ -2034,7 +2036,10 @@ namespace NoclipProtocol
         }
         if (sun.IsValid())
         {
-            MakeSkyDisc(sun, mood == 2 || midnight);
+            if (!overcast)
+            {
+                MakeSkyDisc(sun, mood == 2 || midnight);
+            }
         }
         AZ_Printf("NoclipProtocol", "Outdoors: level %d, mood %d (sun %s, sky %s)", level.m_number, mood, sun.IsValid() ? "yes" : "no",
             sky.IsValid() ? "yes" : "no");

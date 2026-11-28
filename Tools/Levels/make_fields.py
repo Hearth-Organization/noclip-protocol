@@ -46,6 +46,9 @@ def export(name, verts, faces, uvs):
         for li in poly.loop_indices:
             layer.data[li].uv = uvs[mesh.loops[li].vertex_index]
     mesh.shade_smooth()
+    if name.endswith("Patch"):
+        # Crops lit like a canopy: every normal straight up, so a stalk with the sun behind it isn't a black line.
+        mesh.normals_split_custom_set_from_vertices([(0.0, 0.0, 1.0)] * len(verts))
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(obj)
     obj.data.materials.append(bpy.data.materials.new(name))
@@ -87,7 +90,7 @@ def stalk(rng, x0, y0, height, lean, head, bow, verts, faces, uvs):
         ear = head
         for s in range(4):
             t = s / 3
-            w = 0.026 * math.sin(math.pi * (0.15 + 0.7 * t))
+            w = 0.018 * math.sin(math.pi * (0.15 + 0.7 * t))
             drop = bow * ear * t * t
             cx = top[0] + math.cos(bend) * (ear * t * math.sin(bow + 0.2))
             cy = top[1] + math.sin(bend) * (ear * t * math.sin(bow + 0.2))
@@ -280,8 +283,8 @@ def ground_materials():
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    crop("WheatPatch", 22, 0.9, 1.25, 0.08, 0.11, 0.25, ((0.42, 0.38, 0.18), (0.78, 0.66, 0.34)), ((0.62, 0.50, 0.24), (0.86, 0.72, 0.40)))
-    crop("BarleyPatch", 20, 0.75, 1.05, 0.12, 0.09, 1.1, ((0.46, 0.46, 0.26), (0.80, 0.76, 0.52)), ((0.70, 0.66, 0.44), (0.90, 0.86, 0.64)))
+    crop("WheatPatch", 13, 0.9, 1.25, 0.08, 0.11, 0.25, ((0.42, 0.38, 0.18), (0.78, 0.66, 0.34)), ((0.62, 0.50, 0.24), (0.86, 0.72, 0.40)))
+    crop("BarleyPatch", 12, 0.75, 1.05, 0.12, 0.09, 1.1, ((0.46, 0.46, 0.26), (0.80, 0.76, 0.52)), ((0.70, 0.66, 0.44), (0.90, 0.86, 0.64)))
     field_tree("FieldTree", 8.5, 3.2, 7, 11)
     field_tree("FieldShrub", 2.2, 1.5, 3, 12)
     barn("Barn", 10.0, 14.0, 4.2, 7.2, 3.6)
