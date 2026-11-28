@@ -1391,10 +1391,11 @@ namespace NoclipProtocol
             landmarks = landmarks && m_landmarkAssets[i].IsReady();
         }
         const size_t landmarkTickets = chunk.m_tickets.size();
-        int ticketOf[14] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+        int ticketOf[19];
+        for (int& t : ticketOf) { t = -1; }
         if (landmarks)
         {
-            for (int i = 0; i < 14; ++i)
+            for (int i = 0; i < 19; ++i)
             {
                 if (m_landmarkAssets[i].IsReady())
                 {
@@ -1437,7 +1438,7 @@ namespace NoclipProtocol
         {
             for (const Level0::ChunkLayout::Placed& placed : layout.m_placed)
             {
-                const int kind = AZStd::clamp(placed.m_kind, 0, 13);
+                const int kind = AZStd::clamp(placed.m_kind, 0, 18);
                 if (ticketOf[kind] < 0)
                 {
                     continue;
@@ -1811,14 +1812,17 @@ namespace NoclipProtocol
         }
         if (IsOutdoors())
         {
-            static const char* const landmarks[14] = { "prefabs/landmarks/tree.spawnable", "prefabs/landmarks/house.spawnable",
+            static const char* const landmarks[19] = { "prefabs/landmarks/tree.spawnable", "prefabs/landmarks/house.spawnable",
                                                       "prefabs/landmarks/streetlamp.spawnable", "prefabs/landmarks/streetlamplit.spawnable",
                                                       "prefabs/landmarks/streetlampflicker.spawnable", "prefabs/foliage/grasspatchshort.spawnable",
                                                       "prefabs/foliage/grasspatchlong.spawnable", "prefabs/foliage/grasspatchdry.spawnable",
                                                       "prefabs/fields/wheatpatch.spawnable", "prefabs/fields/barleypatch.spawnable",
                                                       "prefabs/fields/fieldtree.spawnable", "prefabs/fields/fieldshrub.spawnable",
-                                                      "prefabs/fields/barn.spawnable", "prefabs/fields/shed.spawnable" };
-            for (int i = 0; i < 14; ++i)
+                                                      "prefabs/fields/barn.spawnable", "prefabs/fields/shed.spawnable",
+                                                      "prefabs/city/glasstower.spawnable", "prefabs/city/officeblock.spawnable",
+                                                      "prefabs/city/brickblock.spawnable", "prefabs/city/shoprow.spawnable",
+                                                      "prefabs/city/billboard.spawnable" };
+            for (int i = 0; i < 19; ++i)
             {
                 AZ::Data::AssetId id;
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(id, &AZ::Data::AssetCatalogRequests::GetAssetIdByPath, landmarks[i],
@@ -1863,6 +1867,18 @@ namespace NoclipProtocol
                 AZ_Warning("NoclipProtocol", m_sceneMaterials[i].IsValid(), "Suburb: '%s' not found", scene[i]);
             }
         }
+        else if (AZStd::string(level.m_name).find("Endless City") != AZStd::string::npos)
+        {
+            // Level 11, the wiki's "The City That Never Sleeps" (Level0Layout BuildCity): the suburb's asphalt and paving.
+            m_settings.m_scene = 3;
+            static const char* const scene[3] = { "assets/materials/outdoor/suburb_road.azmaterial",
+                "assets/materials/outdoor/suburb_sidewalk.azmaterial", "assets/materials/outdoor/suburb_lawn.azmaterial" };
+            for (int i = 0; i < 3; ++i)
+            {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+            }
+        }
         else if (AZStd::string(level.m_name).find("Wheat") != AZStd::string::npos)
         {
             // Level 10, the wiki's "Bumper Crop" (Level0Layout BuildFields): dirt roads, farmyard earth, still lakes.
@@ -1879,7 +1895,7 @@ namespace NoclipProtocol
         // Level 9's street and yard props (Tools/Levels/make_suburb_props.py).
         m_suburbPropAssets.clear();
         m_suburbPropAssets.resize(Suburb::PropCount);
-        for (int i = 0; m_settings.m_scene == 1 && i < Suburb::PropCount; ++i)
+        for (int i = 0; (m_settings.m_scene == 1 || m_settings.m_scene == 3) && i < Suburb::PropCount; ++i)
         {
             AZ::Data::AssetId id;
             AZ::Data::AssetCatalogRequestBus::BroadcastResult(id, &AZ::Data::AssetCatalogRequests::GetAssetIdByPath, Suburb::Props[i].m_prefab,
@@ -2003,7 +2019,7 @@ namespace NoclipProtocol
         // The suburb (the wiki): midnight, darker than any other night, the streets lit only by the few lamps that work.
         const bool midnight = m_settings.m_scene == 1;
         // Level 10 (the wiki): a flat grey overcast, always day: soft light, a dull sky, no sun to be seen.
-        const bool overcast = m_settings.m_scene == 2;
+        const bool overcast = m_settings.m_scene == 2 || m_settings.m_scene == 3; // and Level 11's city: a grey day
         const float moonLux = midnight ? 0.025f : (overcast ? 1.6f : sunLux[mood]);
         const float skyEv = midnight ? -13.0f : (overcast ? -2.2f : skyExposure[mood]);
         const float iblEv = midnight ? -8.5f : iblExposure[mood];

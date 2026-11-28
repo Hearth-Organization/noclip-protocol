@@ -789,6 +789,177 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 11, the wiki's "The City That Never Sleeps": an empty city on a block grid. A street every seventh cell
+        // (10 m) round 60 m blocks: glass towers on plazas, concrete offices, dark brick blocks, brick shop rows round a
+        // car park, small parks; kerb cars, street lamps, hydrants, bins, billboards. Kinds: 14 glass tower, 15 office,
+        // 16 brick block, 17 shop row, 18 billboard (EndlessLevelComponent's landmarks); 2 street lamp, 10 tree, 5 grass.
+        constexpr int CityPeriod = 7;
+
+        void CityBuilding(ChunkLayout& layout, int kind, float x, float y, int q, float w, float l, float h)
+        {
+            layout.m_placed.push_back({ Point{ x, y, 0.0f }, static_cast<float>(q & 3) * 1.5707963f, kind });
+            const bool turned = (q & 1) != 0;
+            layout.m_blockers.push_back(Box{ x, y, h * 0.5f, turned ? l : w, turned ? w : l, h });
+        }
+
+        void BuildCityBlock(const Settings& settings, ChunkLayout& layout, int bx, int by, float cell)
+        {
+            const float x0 = (static_cast<float>(bx * CityPeriod) + 1.0f) * cell, y0 = (static_cast<float>(by * CityPeriod) + 1.0f) * cell;
+            const float size = static_cast<float>(CityPeriod - 1) * cell; // 60 m
+            const float walk = 3.0f;
+            const uint64_t h = Hash(settings.m_seed, TagProp, bx * 6151 + 3, by * 92821 + 11);
+            // The pavement round the block, a kerb high, in 10 m slabs so it never stretches.
+            for (int i = 0; i < CityPeriod - 1; ++i)
+            {
+                const float t = (static_cast<float>(i) + 0.5f) * cell;
+                layout.m_sidewalks.push_back(Box{ x0 + t, y0 + walk * 0.5f, 0.07f, cell, walk, 0.14f });
+                layout.m_sidewalks.push_back(Box{ x0 + t, y0 + size - walk * 0.5f, 0.07f, cell, walk, 0.14f });
+                layout.m_sidewalks.push_back(Box{ x0 + walk * 0.5f, y0 + t, 0.07f, walk, cell, 0.14f });
+                layout.m_sidewalks.push_back(Box{ x0 + size - walk * 0.5f, y0 + t, 0.07f, walk, cell, 0.14f });
+                // Street lamps on every other slab, at the kerb; a hydrant or a bin now and then.
+                if (i % 2 == 0)
+                {
+                    layout.m_placed.push_back({ Point{ x0 + t, y0 + 0.5f, 0.0f }, 0.0f, 2 });
+                    layout.m_placed.push_back({ Point{ x0 + t, y0 + size - 0.5f, 0.0f }, 3.1415927f, 2 });
+                }
+                else
+                {
+                    const uint64_t g = Mix(h ^ (500 + i));
+                    AddProp(layout, Unit(g) < 0.4f ? Suburb::PropHydrant : (Unit(g) < 0.7f ? Suburb::PropBinGrey : Suburb::PropBinGreen),
+                        x0 + 0.6f, y0 + t, 1, 0.14f);
+                    AddProp(layout, Unit(Mix(g ^ 1)) < 0.5f ? Suburb::PropBinGrey : Suburb::PropHydrant, x0 + size - 0.6f, y0 + t, 3, 0.14f);
+                }
+            }
+            const float ix = x0 + walk, iy = y0 + walk, inner = size - 2.0f * walk; // 54 m inside the pavement
+            const float roll = Unit(h);
+            auto clutter = [&](const char* name, float x, float y, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0)
+                {
+                    layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, 0.0f }, yaw, k });
+                }
+            };
+            if (roll < 0.22f)
+            {
+                // A glass tower on a paved plaza, benches round it.
+                layout.m_sidewalks.push_back(Box{ ix + inner * 0.5f, iy + inner * 0.5f, 0.07f, inner, inner, 0.14f });
+                CityBuilding(layout, 14, ix + inner * 0.5f, iy + inner * 0.5f, static_cast<int>(Mix(h ^ 1) % 4ull), 22.0f, 22.0f, 72.0f);
+                for (int k = 0; k < 4; ++k)
+                {
+                    const float a = static_cast<float>(k) * 1.5707963f;
+                    clutter("ParkBench", ix + inner * 0.5f + std::cos(a) * 19.0f, iy + inner * 0.5f + std::sin(a) * 19.0f, a + 1.5707963f);
+                }
+            }
+            else if (roll < 0.47f)
+            {
+                // Two concrete office blocks with an alley between.
+                const int q = Unit(Mix(h ^ 2)) < 0.5f ? 0 : 2;
+                CityBuilding(layout, 15, ix + 12.0f, iy + inner * 0.5f, q, 20.0f, 26.0f, 34.0f);
+                CityBuilding(layout, 15, ix + inner - 12.0f, iy + inner * 0.5f, q ^ 2, 20.0f, 26.0f, 34.0f);
+                clutter("TrashBags", ix + inner * 0.5f, iy + inner * 0.5f, 0.0f);
+            }
+            else if (roll < 0.72f)
+            {
+                // Four dark brick blocks.
+                for (int k = 0; k < 4; ++k)
+                {
+                    CityBuilding(layout, 16, ix + (k & 1 ? inner - 10.0f : 10.0f), iy + (k & 2 ? inner - 13.0f : 13.0f), k & 2 ? 2 : 0,
+                        18.0f, 24.0f, 16.0f);
+                }
+            }
+            else if (roll < 0.9f)
+            {
+                // Shop rows facing the streets east and west, a car park between with a billboard.
+                CityBuilding(layout, 17, ix + 6.5f, iy + 14.0f, 1, 12.0f, 26.0f, 8.0f);
+                CityBuilding(layout, 17, ix + 6.5f, iy + inner - 14.0f, 1, 12.0f, 26.0f, 8.0f);
+                CityBuilding(layout, 17, ix + inner - 6.5f, iy + 14.0f, 3, 12.0f, 26.0f, 8.0f);
+                CityBuilding(layout, 17, ix + inner - 6.5f, iy + inner - 14.0f, 3, 12.0f, 26.0f, 8.0f);
+                layout.m_roads.push_back(Box{ ix + inner * 0.5f, iy + inner * 0.5f, 0.012f, inner - 28.0f, inner, 0.02f });
+                static const char* const cars[5] = { "CarBlue", "CarRed", "CarGrey", "WhiteVan", "TaxiCab" };
+                for (int k = 0; k < 6; ++k)
+                {
+                    const uint64_t g = Mix(h ^ (600 + k));
+                    if (Unit(g) < 0.55f)
+                    {
+                        clutter(cars[g % 5ull], ix + inner * 0.5f + (k % 2 ? 4.0f : -4.0f), iy + 10.0f + static_cast<float>(k / 2) * 14.0f,
+                            k % 2 ? 1.5707963f : -1.5707963f);
+                    }
+                }
+                layout.m_placed.push_back({ Point{ ix + inner * 0.5f, iy + inner - 3.0f, 0.0f }, 0.0f, 18 });
+                layout.m_blockers.push_back(Box{ ix + inner * 0.5f - 2.5f, iy + inner - 3.0f, 2.6f, 0.4f, 0.4f, 5.2f });
+                layout.m_blockers.push_back(Box{ ix + inner * 0.5f + 2.5f, iy + inner - 3.0f, 2.6f, 0.4f, 0.4f, 5.2f });
+            }
+            else
+            {
+                // A little park: grass, a few trees, benches along the paths.
+                for (int i = 0; i < 10; ++i)
+                {
+                    for (int j = 0; j < 10; ++j)
+                    {
+                        layout.m_placed.push_back({ Point{ ix + 2.5f + static_cast<float>(i) * 5.4f, iy + 2.5f + static_cast<float>(j) * 5.4f, 0.0f },
+                            static_cast<float>((Mix(h ^ (700 + i * 10 + j)) >> 20) & 3ull) * 1.5707963f, 5 });
+                    }
+                }
+                for (int k = 0; k < 7; ++k)
+                {
+                    const uint64_t g = Mix(h ^ (800 + k));
+                    const float tx = ix + 6.0f + Unit(g) * (inner - 12.0f), ty = iy + 6.0f + Unit(Mix(g ^ 1)) * (inner - 12.0f);
+                    layout.m_placed.push_back({ Point{ tx, ty, 0.0f }, Unit(Mix(g ^ 2)) * 6.2831853f, 10 });
+                    layout.m_blockers.push_back(Box{ tx, ty, 2.4f, 0.7f, 0.7f, 4.8f });
+                }
+                clutter("ParkBench", ix + inner * 0.5f, iy + 4.0f, 0.0f);
+                clutter("ParkBench", ix + inner * 0.5f, iy + inner - 4.0f, 3.1415927f);
+            }
+        }
+
+        void BuildCity(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            auto street = [](int g) { return Mod(g, CityPeriod) == 0; };
+            static const char* const cars[6] = { "CarBlue", "CarRed", "CarGrey", "WhiteVan", "TaxiCab", "PickupTruck" };
+            for (int x = 0; x < n; ++x)
+            {
+                for (int y = 0; y < n; ++y)
+                {
+                    const int gx = baseX + x, gy = baseY + y;
+                    const float cx = (static_cast<float>(gx) + 0.5f) * cell, cy = (static_cast<float>(gy) + 0.5f) * cell;
+                    const bool sx = street(gx), sy = street(gy);
+                    if (!sx && !sy)
+                    {
+                        if (Mod(gx, CityPeriod) == 1 && Mod(gy, CityPeriod) == 1)
+                        {
+                            BuildCityBlock(settings, layout, FloorDiv(gx, CityPeriod), FloorDiv(gy, CityPeriod), cell);
+                        }
+                        continue;
+                    }
+                    layout.m_roads.push_back(Box{ cx, cy, 0.01f, cell, cell, 0.02f });
+                    if (sx && sy)
+                    {
+                        continue; // a crossing: kept clear
+                    }
+                    // A car parked at the kerb now and then, nose along the street.
+                    const uint64_t g = Hash(settings.m_seed, TagProp, gx, gy);
+                    if (Unit(g) < 0.28f)
+                    {
+                        const int k = ClutterKind(cars[Mix(g ^ 1) % 6ull]);
+                        const float side = Unit(Mix(g ^ 2)) < 0.5f ? -1.0f : 1.0f;
+                        if (k >= 0)
+                        {
+                            layout.m_clutter.push_back(ChunkLayout::Clutter{
+                                Point{ sx ? cx + side * 3.4f : cx, sx ? cy : cy + side * 3.4f, 0.0f },
+                                sx ? (side > 0 ? 0.0f : 3.1415927f) : (side > 0 ? -1.5707963f : 1.5707963f), k });
+                        }
+                    }
+                }
+            }
+        }
+
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -1690,6 +1861,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 2)
         {
             BuildFields(settings, layout, baseX, baseY, n, cell);
+        }
+        else if (settings.m_scene == 3)
+        {
+            BuildCity(settings, layout, baseX, baseY, n, cell);
         }
         return layout;
     }

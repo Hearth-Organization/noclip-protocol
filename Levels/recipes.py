@@ -28,7 +28,7 @@ r(6, ceiling=2.8, open=0.05, clutter=0.0, scatter=0.0)
 r(7, ceiling=6.0, open=1.0, rooms=1.0, pillars=0.15, clutter=0.03, scatter=0.0, props="Bookshelf CoffeeTable Armchair")
 r(8, ceiling=6.0, open=0.35, pillars=0.9, clutter=0.15, scatter=0.1, props="Lantern:3 RagPile CampfireRing Backpack TinCans", scenes="AbandonedCamp")
 r(10, open=1.0, pillars=0.12, trees=60, houses=40, clutter=0.02, props="HoseReel WreckedCar PalletStack")
-r(11, open=1.0, pillars=0.5, trees=10, houses=70, clutter=0.25, scatter=0.15, props="CarBlue:3 CarRed:3 CarGrey:3 TaxiCab:2 WhiteVan:2 FireHydrant:3 NewspaperBox:2 ParkBench:3 PublicBin:3 BusStopSign:2 TrafficCone:2 JerseyBarrier:2 Scaffolding:1 Mailbox:2 ParkingMeter:2 PhoneBooth:1")
+r(11, open=1.0, pillars=0.5, trees=10, houses=70, clutter=0.25, scatter=0.15, props="PickupTruck:1 TrashBags:1 CarBlue:3 CarRed:3 CarGrey:3 TaxiCab:2 WhiteVan:2 FireHydrant:3 NewspaperBox:2 ParkBench:3 PublicBin:3 BusStopSign:2 TrafficCone:2 JerseyBarrier:2 Scaffolding:1 Mailbox:2 ParkingMeter:2 PhoneBooth:1")
 r(12, ceiling=4.0, cell=6.0, open=1.0, rooms=1.0, pillars=0.0, clutter=0.15, scatter=0.0, props="LoneDoor:6 RoundTable:2 PlasticChair:2 Armchair:2 FloatingChair:2 UpsideDownTable:1 DoorInWall:2")
 r(13, ceiling=2.6, open=0.15, rooms=0.4, clutter=0.6, scatter=0.25, props="Couch:3 CrtTv:4 KitchenTable:2 KitchenChair:3 Fridge:2 Stove:2 SingleBed:2 Dresser:2 CardboardBoxes:4 TrashBags:2 Recliner:2 Toilet:1 PedestalSink:1", scenes="LivingRoom:3 Kitchenette:3 Bedroom:2")
 
