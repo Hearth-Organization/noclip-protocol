@@ -60,7 +60,7 @@ add(11, "Endless City", "fan", "outdoor", "empty city blocks, skyscrapers, no pe
     ["Wretch", "Faceling"], "Shops to loot; climbing a tower shows the city never ends")
 add(12, "The Matrix", "fan", "outdoor", "a small bright white room, a table, a chair, a locked door; its nooks open onto an endless white abyss of lamps, chairs, tables and drawers, some sunk into the floor, and lone doors", "bright", 1,
     [], "Peaceful, no entities; photos come out blank white")
-add(13, "Infinite Apartments", "fan", "rooms", "70s apartment block, the same flat over and over", "normal", 2,
+add(13, "Infinite Apartments", "fan", "rooms", "long dim beige plaster corridors lined with apartment doors; every flat nearly the same: kitchen and living room, bedroom, bathroom, boxes, a vintage couch, an old TV, closed curtains", "dim", 2,
     ["Faceling", "Skinstealer"], "Kitchens with food in the fridges")
 add(37, "The Poolrooms", "fan", "water", "white tiles, warm shallow pools, bright sourceless light", "bright", 1,
     [], "Calm, almost no monsters, and still the most unsettling place you've been")
@@ -359,6 +359,8 @@ SURFACE_FIXES = {
     90: ("plaster", "plaster", "plaster"), 95: ("wallpaper", "carpet", "ceilingtile"), 99: ("plaster", "carpet", "ceilingtile"),
 }
 SURFACE_FIXES = {MOVED.get(n, n): v for n, v in SURFACE_FIXES.items()}  # written with the old numbers
+SURFACE_FIXES[13] = ("plaster", "wood", "plaster")  # Level 13: plaster walls, laminate floors (BuildApartments)
+L[13]["tint"] = [0.95, 0.9, 0.78]
 SURFACE_FIXES[12] = ("plaster", "plaster", "sky")  # Level 12: white paint everywhere (BuildVoid)
 L[12]["tint"] = [1.0, 1.0, 1.0]
 SURFACE_FIXES[10] = ("wood", "dirt", "sky")  # Level 10: earth between the crops (BuildFields lays the rest)

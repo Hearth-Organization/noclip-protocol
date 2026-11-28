@@ -1879,6 +1879,11 @@ namespace NoclipProtocol
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
         }
+        else if (AZStd::string(level.m_name).find("Infinite Apartments") != AZStd::string::npos)
+        {
+            // Level 13, the wiki's "Infinite Apartments" (Level0Layout BuildApartments): corridors and flats, indoors.
+            m_settings.m_scene = 5;
+        }
         else if (AZStd::string(level.m_name).find("The Matrix") != AZStd::string::npos)
         {
             // Level 12, the wiki's "Matrix" (Level0Layout BuildVoid): the level's own white floor, nothing else.

@@ -1043,6 +1043,191 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 13, the wiki's "Infinite Apartments": long, dim corridors of dull beige plaster, apartment doors down both
+        // sides, a cross corridor every six flats. Every flat nearly the same: a main room (kitchen and living room
+        // together: fridge, stove, a table for two, a vintage couch, an old TV, boxes on the floor), then a bedroom (bed,
+        // a cluttered bedside table, a dresser) and a bathroom. Sizes in meters, laid out in world space so chunks agree.
+        constexpr float FlatW = 8.0f, FlatD = 10.5f, HallW = 3.0f;
+        constexpr float AptPeriodX = HallW + 6.0f * FlatW; // 51: a cross corridor, then six flats
+        constexpr float AptPeriodY = HallW + 2.0f * FlatD; // 24: a corridor, then two rows of flats back to back
+
+        void BuildApartments(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_clutter.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float h = settings.m_ceilingHeight, t = 0.12f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            // A wall from (xa, ya) to (xb, yb), axis-aligned, cut to this chunk and into pieces no longer than 2 m.
+            auto wall = [&](float xa, float ya, float xb, float yb)
+            {
+                const bool alongX = std::fabs(yb - ya) < 1.0e-3f;
+                float a = alongX ? std::min(xa, xb) : std::min(ya, yb), b = alongX ? std::max(xa, xb) : std::max(ya, yb);
+                const float fixed = alongX ? ya : xa;
+                const float lo = alongX ? cx0 : cy0, hi = alongX ? cx1 : cy1, flo = alongX ? cy0 : cx0, fhi = alongX ? cy1 : cx1;
+                if (fixed < flo || fixed >= fhi)
+                {
+                    return;
+                }
+                a = std::max(a, lo);
+                b = std::min(b, hi);
+                const int pieces = static_cast<int>(std::ceil((b - a) / 2.0f - 1.0e-3f));
+                for (int i = 0; i < pieces; ++i)
+                {
+                    const float p0 = a + (b - a) * static_cast<float>(i) / static_cast<float>(pieces);
+                    const float p1 = a + (b - a) * static_cast<float>(i + 1) / static_cast<float>(pieces);
+                    const float m = (p0 + p1) * 0.5f, len = p1 - p0;
+                    layout.m_walls.push_back(alongX ? Box{ m, fixed, h * 0.5f, len, t, h } : Box{ fixed, m, h * 0.5f, t, len, h });
+                }
+            };
+            auto light = [&](float x, float y, uint64_t g, float working)
+            {
+                if (!inChunk(x, y))
+                {
+                    return;
+                }
+                const float r = Unit(g);
+                const LightState state = r < working ? LightState::Working : (r < working + 0.12f ? LightState::Flickering : LightState::Dead);
+                layout.m_lights.push_back(Light{ Point{ x, y, h }, state });
+            };
+            auto put = [&](const char* name, float x, float y, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y))
+                {
+                    layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, 0.0f }, yaw, k });
+                }
+            };
+            const int pxa = FloorDiv(static_cast<int>(std::floor(cx0)), static_cast<int>(AptPeriodX)) - 1;
+            const int pxb = FloorDiv(static_cast<int>(std::floor(cx1)), static_cast<int>(AptPeriodX)) + 1;
+            const int pya = FloorDiv(static_cast<int>(std::floor(cy0)), static_cast<int>(AptPeriodY)) - 1;
+            const int pyb = FloorDiv(static_cast<int>(std::floor(cy1)), static_cast<int>(AptPeriodY)) + 1;
+            for (int px = pxa; px <= pxb; ++px)
+            {
+                for (int py = pya; py <= pyb; ++py)
+                {
+                    const float X0 = static_cast<float>(px) * AptPeriodX, Y0 = static_cast<float>(py) * AptPeriodY;
+                    // Corridor lights: sparse fluorescents down the middle, some dead.
+                    for (float x = X0 + 1.5f; x < X0 + AptPeriodX; x += 6.0f)
+                    {
+                        light(x, Y0 + HallW * 0.5f, Hash(settings.m_seed, TagLight, px, py, static_cast<int64_t>(x * 4.0f)), 0.55f);
+                    }
+                    for (float y = Y0 + HallW + 3.0f; y < Y0 + AptPeriodY; y += 6.0f)
+                    {
+                        light(X0 + HallW * 0.5f, y, Hash(settings.m_seed, TagLight, px, py, 1000 + static_cast<int64_t>(y * 4.0f)), 0.55f);
+                    }
+                    for (int k = 0; k < 6; ++k)
+                    {
+                        for (int side = 0; side < 2; ++side)
+                        {
+                            // side 0: the door on the corridor at Y0 + 3, the flat going +Y; side 1: turned half round,
+                            // its door on the next corridor (Y0 + 24), going -Y.
+                            const uint64_t g = Hash(settings.m_seed, TagClutter, px * 13 + k, py * 2 + side);
+                            const bool flip = Unit(Mix(g ^ 11)) < 0.5f; // mirrored left to right
+                            const float ox = X0 + HallW + static_cast<float>(k) * FlatW;
+                            const float oy = side == 0 ? Y0 + HallW : Y0 + AptPeriodY;
+                            auto W = [&](float u, float v, float& x, float& y)
+                            {
+                                const float uu = flip ? FlatW - u : u;
+                                x = side == 0 ? ox + uu : ox + FlatW - uu;
+                                y = side == 0 ? oy + v : oy - v;
+                            };
+                            auto Yaw = [&](float yaw) { return (flip ? -yaw : yaw) + (side == 1 ? 3.1415927f : 0.0f); };
+                            auto seg = [&](float u0, float v0, float u1, float v1)
+                            {
+                                float xa, ya, xb, yb;
+                                W(u0, v0, xa, ya);
+                                W(u1, v1, xb, yb);
+                                wall(xa, ya, xb, yb);
+                            };
+                            auto item = [&](const char* name, float u, float v, float yaw, float chance = 1.0f, int salt = 0)
+                            {
+                                if (chance < 1.0f && Unit(Mix(g ^ (100 + salt))) >= chance)
+                                {
+                                    return;
+                                }
+                                float x, y;
+                                W(u, v, x, y);
+                                put(name, x, y, Yaw(yaw));
+                            };
+                            auto lamp = [&](float u, float v, int salt)
+                            {
+                                float x, y;
+                                W(u, v, x, y);
+                                light(x, y, Mix(g ^ (200 + salt)), 0.8f);
+                            };
+                            const float P = 1.5707963f, Pi = 3.1415927f;
+                            // Walls: the door wall (front door at u 1-2), the side wall on the -X side (the next flat's is
+                            // its own), the last flat's other side onto the cross corridor, the back wall once (side 0).
+                            seg(0.0f, 0.0f, 1.0f, 0.0f);
+                            seg(2.0f, 0.0f, FlatW, 0.0f);
+                            const float far = side == 0 ? oy + FlatD : oy - FlatD;
+                            wall(ox, oy, ox, far);
+                            if (k == 5)
+                            {
+                                wall(ox + FlatW, oy, ox + FlatW, far);
+                            }
+                            if (side == 0)
+                            {
+                                seg(0.0f, FlatD, FlatW, FlatD);
+                            }
+                            // Inside: bedroom and bathroom behind a wall at v 6 (doors at u 1.5-2.5 and 6-7), split at u 5.
+                            seg(0.0f, 6.0f, 1.5f, 6.0f);
+                            seg(2.5f, 6.0f, 6.0f, 6.0f);
+                            seg(7.0f, 6.0f, FlatW, 6.0f);
+                            seg(5.0f, 6.0f, 5.0f, FlatD);
+                            // Main room: the kitchen corner, a table for two, the couch facing an old TV, boxes.
+                            item("Fridge", 0.45f, 5.1f, -P);
+                            item("Stove", 0.40f, 4.1f, -P, 0.85f, 1);
+                            item("KitchenTable", 2.4f, 3.6f, 0.0f, 0.9f, 2);
+                            item("KitchenChair", 2.4f, 3.0f, 0.0f, 0.8f, 3);
+                            item("KitchenChair", 2.4f, 4.2f, Pi, 0.7f, 4);
+                            item("Couch", 4.0f, 5.45f, Pi);
+                            item("CrtTv", 4.0f, 0.35f, 0.0f, 0.9f, 5);
+                            item("CardboardBoxes", FlatW - 0.4f, 2.2f + Unit(Mix(g ^ 6)) * 1.5f, P, 0.75f, 6);
+                            item("Recliner", 7.2f, 4.2f, P + 0.4f, 0.3f, 7);
+                            item("TrashBags", 0.7f, 1.0f, 0.0f, 0.3f, 8);
+                            // Bedroom: the bed's head on the back wall, the bedside table, a dresser, boxes.
+                            item("SingleBed", 3.2f, FlatD - 1.07f, Pi);
+                            item("Nightstand", 2.3f, FlatD - 0.3f, Pi, 0.9f, 9);
+                            item("Dresser", 0.33f, 7.8f, -P, 0.8f, 10);
+                            item("CardboardBoxes", 4.3f, 6.45f, Pi, 0.4f, 11);
+                            // Bathroom.
+                            item("Toilet", 6.2f, FlatD - 0.42f, Pi);
+                            item("PedestalSink", FlatW - 0.27f, 8.0f, P);
+                            lamp(4.5f, 3.0f, 0);
+                            lamp(2.5f, 8.25f, 1);
+                            lamp(6.5f, 8.25f, 2);
+                        }
+                    }
+                }
+            }
+            // Nothing the plain level left lying about that now stands inside a wall.
+            auto inWall = [&](float x, float y, float margin)
+            {
+                for (const Box& b : layout.m_walls)
+                {
+                    if (std::fabs(x - b.m_cx) < b.m_sx * 0.5f + margin && std::fabs(y - b.m_cy) < b.m_sy * 0.5f + margin)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            layout.m_pickups.erase(std::remove_if(layout.m_pickups.begin(), layout.m_pickups.end(),
+                [&](const ChunkLayout::Pickup& p) { return inWall(p.m_at.m_x, p.m_at.m_y, 0.4f); }), layout.m_pickups.end());
+            layout.m_noclipSpots.erase(std::remove_if(layout.m_noclipSpots.begin(), layout.m_noclipSpots.end(),
+                [&](const Point& p) { return inWall(p.m_x, p.m_y, 1.0f); }), layout.m_noclipSpots.end());
+            layout.m_decals.erase(std::remove_if(layout.m_decals.begin(), layout.m_decals.end(),
+                [&](const Decal& d) { return inWall(d.m_position.m_x, d.m_position.m_y, 0.2f); }), layout.m_decals.end());
+        }
+
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -1952,6 +2137,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 4)
         {
             BuildVoid(settings, layout, baseX, baseY, n, cell);
+        }
+        else if (settings.m_scene == 5)
+        {
+            BuildApartments(settings, layout, baseX, baseY, n, cell);
         }
         return layout;
     }
