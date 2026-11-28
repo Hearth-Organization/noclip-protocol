@@ -359,6 +359,8 @@ SURFACE_FIXES = {
     90: ("plaster", "plaster", "plaster"), 95: ("wallpaper", "carpet", "ceilingtile"), 99: ("plaster", "carpet", "ceilingtile"),
 }
 SURFACE_FIXES = {MOVED.get(n, n): v for n, v in SURFACE_FIXES.items()}  # written with the old numbers
+SURFACE_FIXES[15] = ("concrete", "concrete", "concrete")  # Level 15: white and grey concrete (BuildFacilityGrid)
+L[15]["tint"] = [0.93, 0.93, 0.95]
 SURFACE_FIXES[13] = ("plaster", "wood", "plaster")  # Level 13: plaster walls, laminate floors (BuildApartments)
 L[13]["tint"] = [0.95, 0.9, 0.78]
 SURFACE_FIXES[12] = ("plaster", "plaster", "sky")  # Level 12: white paint everywhere (BuildVoid)
@@ -367,7 +369,7 @@ SURFACE_FIXES[10] = ("wood", "dirt", "sky")  # Level 10: earth between the crops
 L[10]["tint"] = [0.62, 0.5, 0.36]  # dark ploughed earth, so the pale dirt roads stand out
 # The wiki levels' own surfaces and tints, by hand from their pages (wall, floor, ceiling, tint or None to keep).
 WIKI_SURFACES = {
-    14: ("wood", "grass", "sky", (1.0, 0.5, 0.5)), 16: ("wood", "grass", "sky", None), 20: ("plaster", "carpet", "ceilingtile", (1.0, 0.97, 0.92)),
+    14: ("wood", "dirt", "sky", (0.32, 0.22, 0.2)), 16: ("wood", "grass", "sky", None), 20: ("plaster", "carpet", "ceilingtile", (1.0, 0.97, 0.92)),
     21: ("plaster", "carpet", "ceilingtile", (1.0, 0.95, 0.85)), 23: ("rock", "dirt", "rock", (0.8, 1.0, 0.8)),
     24: ("rock", "sand", "sky", (0.85, 0.87, 0.9)), 25: ("wallpaper", "concrete", "ceilingtile", (0.75, 0.4, 0.4)),
     26: ("wallpaper", "carpet", "ceilingtile", (1.0, 0.9, 0.8)), 27: ("rock", "rock", "rock", (1.0, 0.97, 0.9)),

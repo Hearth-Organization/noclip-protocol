@@ -1228,6 +1228,338 @@ namespace NoclipProtocol::Level0
                 [&](const Decal& d) { return inWall(d.m_position.m_x, d.m_position.m_y, 0.2f); }), layout.m_decals.end());
         }
 
+        // Level 14, the wiki's "Paradise": a forest oasis at night under stars and the moon. Crimson grass wet with dew
+        // over dark soil, trees reaching up for the sky, now and then a cliff with a waterfall crashing into a pool,
+        // and the "guests" lying in the soil, their bones glistening. Kinds (EndlessLevelComponent's landmarks):
+        // 19 crimson grass (8 m patch), 20 reaching tree, 21 waterfall cliff, 22 bones. World-aligned 8 m patches.
+        void BuildParadise(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            constexpr float Patch = 8.0f, Region = 96.0f;
+            auto fall = [&](int rx, int ry, float& x, float& y, int& q)
+            {
+                const uint64_t g = Hash(settings.m_seed, TagZone, rx, ry, 14);
+                x = static_cast<float>(rx) * Region + 24.0f + Unit(Mix(g ^ 1)) * 48.0f;
+                y = static_cast<float>(ry) * Region + 24.0f + Unit(Mix(g ^ 2)) * 48.0f;
+                q = static_cast<int>(Mix(g ^ 3) % 4ull);
+                return Unit(g) < 0.7f; // most regions have one
+            };
+            for (int px = static_cast<int>(std::floor(cx0 / Patch)); static_cast<float>(px) * Patch < cx1; ++px)
+            {
+                for (int py = static_cast<int>(std::floor(cy0 / Patch)); static_cast<float>(py) * Patch < cy1; ++py)
+                {
+                    const float x = (static_cast<float>(px) + 0.5f) * Patch, y = (static_cast<float>(py) + 0.5f) * Patch;
+                    if (x < cx0 || x >= cx1 || y < cy0 || y >= cy1)
+                    {
+                        continue;
+                    }
+                    const int rx = static_cast<int>(std::floor(x / Region)), ry = static_cast<int>(std::floor(y / Region));
+                    float fx, fy;
+                    int q;
+                    if (fall(rx, ry, fx, fy, q) && std::fabs(x - fx) < 12.0f && std::fabs(y - fy) < 12.0f)
+                    {
+                        continue; // the cliff and its pool
+                    }
+                    const uint64_t h = Hash(settings.m_seed, TagProp, px, py, 14);
+                    if (Unit(h) < 0.88f)
+                    {
+                        layout.m_placed.push_back({ Point{ x, y, 0.0f }, static_cast<float>(Mix(h ^ 1) % 4ull) * 1.5707963f, 19 });
+                    }
+                    for (int k = 0; k < 2; ++k)
+                    {
+                        const uint64_t g = Mix(h ^ (10 + k));
+                        if (Unit(g) < 0.28f)
+                        {
+                            const float tx = x + (Unit(Mix(g ^ 1)) - 0.5f) * (Patch - 1.5f), ty = y + (Unit(Mix(g ^ 2)) - 0.5f) * (Patch - 1.5f);
+                            layout.m_placed.push_back({ Point{ tx, ty, 0.0f }, Unit(Mix(g ^ 3)) * 6.2831853f, 20 });
+                            layout.m_blockers.push_back(Box{ tx, ty, 3.0f, 0.8f, 0.8f, 6.0f });
+                        }
+                    }
+                    if (Unit(Mix(h ^ 20)) < 0.06f)
+                    {
+                        layout.m_placed.push_back({ Point{ x + (Unit(Mix(h ^ 21)) - 0.5f) * 5.0f, y + (Unit(Mix(h ^ 22)) - 0.5f) * 5.0f, 0.0f },
+                            Unit(Mix(h ^ 23)) * 6.2831853f, 22 });
+                    }
+                }
+            }
+            // The waterfalls whose cliffs stand in this chunk: the rock (solid), the pool at its foot.
+            for (int rx = static_cast<int>(std::floor(cx0 / Region)); static_cast<float>(rx) * Region < cx1; ++rx)
+            {
+                for (int ry = static_cast<int>(std::floor(cy0 / Region)); static_cast<float>(ry) * Region < cy1; ++ry)
+                {
+                    float fx, fy;
+                    int q;
+                    if (!fall(rx, ry, fx, fy, q) || fx < cx0 || fx >= cx1 || fy < cy0 || fy >= cy1)
+                    {
+                        continue;
+                    }
+                    const float yaw = static_cast<float>(q) * 1.5707963f;
+                    layout.m_placed.push_back({ Point{ fx, fy, 0.0f }, yaw, 21 });
+                    const bool turned = (q & 1) != 0;
+                    layout.m_blockers.push_back(Box{ fx, fy, 7.0f, turned ? 6.0f : 16.0f, turned ? 16.0f : 6.0f, 14.0f });
+                    // The face looks toward -Y before turning; the pool lies 7 m out from the middle.
+                    const float ox = std::sin(yaw) * 7.0f, oy = -std::cos(yaw) * 7.0f;
+                    layout.m_pools.push_back(Box{ fx + ox, fy + oy, 0.02f, turned ? 8.0f : 12.0f, turned ? 12.0f : 8.0f, 0.04f });
+                }
+            }
+        }
+
+        // Level 15, the wiki's futuristic complex: halls and rooms of white and grey concrete with white steel beams down
+        // the walls, big lights, some stretches pitch-black. Behind the doors: engine rooms full of machines (some
+        // wrecked), laboratories, dormitories, kitchens, stores, empty rooms with signs of a fight; corpses in lab coats
+        // and makeshift weapons about the halls. A 24 m grid in world space: 4 m halls round 20 m rooms.
+        constexpr float FacPeriod = 24.0f, FacHall = 4.0f;
+
+        void BuildFacilityGrid(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_clutter.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float h = settings.m_ceilingHeight, t = 0.25f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto wall = [&](float xa, float ya, float xb, float yb)
+            {
+                const bool alongX = std::fabs(yb - ya) < 1.0e-3f;
+                float a = alongX ? std::min(xa, xb) : std::min(ya, yb), b = alongX ? std::max(xa, xb) : std::max(ya, yb);
+                const float fixed = alongX ? ya : xa;
+                const float lo = alongX ? cx0 : cy0, hi = alongX ? cx1 : cy1, flo = alongX ? cy0 : cx0, fhi = alongX ? cy1 : cx1;
+                if (fixed < flo || fixed >= fhi)
+                {
+                    return;
+                }
+                a = std::max(a, lo);
+                b = std::min(b, hi);
+                const int pieces = static_cast<int>(std::ceil((b - a) / 4.0f - 1.0e-3f));
+                for (int i = 0; i < pieces; ++i)
+                {
+                    const float p0 = a + (b - a) * static_cast<float>(i) / static_cast<float>(pieces);
+                    const float p1 = a + (b - a) * static_cast<float>(i + 1) / static_cast<float>(pieces);
+                    layout.m_walls.push_back(alongX ? Box{ (p0 + p1) * 0.5f, fixed, h * 0.5f, p1 - p0, t, h }
+                                                    : Box{ fixed, (p0 + p1) * 0.5f, h * 0.5f, t, p1 - p0, h });
+                }
+            };
+            auto light = [&](float x, float y, uint64_t g, float working)
+            {
+                if (!inChunk(x, y))
+                {
+                    return;
+                }
+                const float r = Unit(g);
+                const LightState state = r < working ? LightState::Working : (r < working + 0.1f ? LightState::Flickering : LightState::Dead);
+                layout.m_lights.push_back(Light{ Point{ x, y, h }, state });
+            };
+            auto put = [&](const char* name, float x, float y, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y))
+                {
+                    layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, 0.0f }, yaw, k });
+                }
+            };
+            auto beam = [&](float x, float y)
+            {
+                if (inChunk(x, y))
+                {
+                    layout.m_pillars.push_back(Box{ x, y, h * 0.5f, 0.45f, 0.45f, h });
+                }
+            };
+            const float P = 1.5707963f, Pi = 3.1415927f;
+            const int ga = static_cast<int>(std::floor(cx0 / FacPeriod)) - 1, gb = static_cast<int>(std::floor(cx1 / FacPeriod)) + 1;
+            const int ha = static_cast<int>(std::floor(cy0 / FacPeriod)) - 1, hb = static_cast<int>(std::floor(cy1 / FacPeriod)) + 1;
+            for (int gx = ga; gx <= gb; ++gx)
+            {
+                for (int gy = ha; gy <= hb; ++gy)
+                {
+                    const float X0 = static_cast<float>(gx) * FacPeriod, Y0 = static_cast<float>(gy) * FacPeriod;
+                    const float rx0 = X0 + FacHall, ry0 = Y0 + FacHall, rx1 = X0 + FacPeriod, ry1 = Y0 + FacPeriod;
+                    const uint64_t g = Hash(settings.m_seed, TagZone, gx, gy, 15);
+                    // Pitch-black stretches: whole blocks of hall and room with every light dead.
+                    const uint64_t dz = Hash(settings.m_seed, TagZone, FloorDiv(gx, 3), FloorDiv(gy, 3), 151);
+                    const float working = Unit(dz) < 0.22f ? 0.0f : 0.8f;
+                    // The halls (south and west of the room): lights down the middle, beams at the walls every 4 m.
+                    for (float a = 2.0f; a < FacPeriod; a += 6.0f)
+                    {
+                        light(X0 + a, Y0 + FacHall * 0.5f, Mix(g ^ static_cast<uint64_t>(a * 10.0f)), working);
+                        light(X0 + FacHall * 0.5f, Y0 + a + 3.0f, Mix(g ^ static_cast<uint64_t>(500 + a * 10.0f)), working);
+                    }
+                    for (float a = FacHall; a <= FacPeriod; a += 4.0f)
+                    {
+                        beam(X0 + a, Y0 + FacHall - 0.35f);
+                        beam(X0 + FacHall - 0.35f, Y0 + a);
+                    }
+                    // Corpses in lab coats, makeshift knives and spears, papers.
+                    for (int k = 0; k < 3; ++k)
+                    {
+                        const uint64_t c = Mix(g ^ (40 + k));
+                        if (Unit(c) < 0.18f)
+                        {
+                            const bool alongX = Unit(Mix(c ^ 1)) < 0.5f;
+                            const float a = 1.0f + Unit(Mix(c ^ 2)) * (FacPeriod - 2.0f), b = 0.8f + Unit(Mix(c ^ 3)) * (FacHall - 1.6f);
+                            static const char* const strewn[5] = { "BodyBag", "FallenSoldier", "Papers", "Wrenches", "RagPile" };
+                            put(strewn[Mix(c ^ 4) % 5ull], alongX ? X0 + a : X0 + b, alongX ? Y0 + b : Y0 + a, Unit(Mix(c ^ 5)) * 6.28f);
+                        }
+                    }
+                    // The room's walls: a door (2.4 m) in some sides, always one onto the south hall.
+                    const float d0 = 8.8f, d1 = 11.2f; // the door's span along a 20 m side
+                    const bool door[4] = { true, Unit(Mix(g ^ 1)) < 0.5f, Unit(Mix(g ^ 2)) < 0.5f, Unit(Mix(g ^ 3)) < 0.35f };
+                    auto side = [&](int s, float xa, float ya, float xb, float yb)
+                    {
+                        if (!door[s])
+                        {
+                            wall(xa, ya, xb, yb);
+                            return;
+                        }
+                        const bool alongX = std::fabs(yb - ya) < 1.0e-3f;
+                        if (alongX)
+                        {
+                            wall(xa, ya, xa + d0, ya);
+                            wall(xa + d1, ya, xb, yb);
+                        }
+                        else
+                        {
+                            wall(xa, ya, xa, ya + d0);
+                            wall(xa, ya + d1, xb, yb);
+                        }
+                    };
+                    side(0, rx0, ry0, rx1, ry0);   // south
+                    side(1, rx0, ry0, rx0, ry1);   // west
+                    side(2, rx0, ry1, rx1, ry1);   // north (the next block's hall)
+                    side(3, rx1, ry0, rx1, ry1);   // east
+                    // What the room is.
+                    const float r = Unit(Mix(g ^ 7));
+                    const int type = r < 0.25f ? 0 : r < 0.4f ? 1 : r < 0.5f ? 2 : r < 0.57f ? 3 : r < 0.67f ? 4 : r < 0.97f ? 5 : 6;
+                    const float mx = (rx0 + rx1) * 0.5f, my = (ry0 + ry1) * 0.5f;
+                    for (int i = 0; i < (type == 0 ? 4 : 2); ++i)
+                    {
+                        light(mx + (i % 2 ? 4.5f : -4.5f), my + (i < 2 ? -4.5f : 4.5f), Mix(g ^ (60 + i)), working);
+                    }
+                    uint64_t q = Mix(g ^ 99);
+                    auto roll = [&]() { q = Mix(q + 0x9E37ull); return Unit(q); };
+                    // Things against the north and east walls (away from the south door), facing in.
+                    auto along = [&](const char* const* names, int count, float spacing, float depth)
+                    {
+                        for (float a = rx0 + 1.2f; a < rx1 - 1.2f; a += spacing)
+                        {
+                            if (roll() < 0.6f)
+                            {
+                                put(names[static_cast<int>(roll() * count) % count], a, ry1 - depth, Pi);
+                            }
+                        }
+                        for (float a = ry0 + 1.2f; a < ry1 - 1.8f; a += spacing)
+                        {
+                            if (roll() < 0.6f && (a < ry0 + d0 - 0.5f || a > ry0 + d1 + 0.5f || !door[3]))
+                            {
+                                put(names[static_cast<int>(roll() * count) % count], rx1 - depth, a, P);
+                            }
+                        }
+                    };
+                    auto grid = [&](const char* const* names, int count, float step, float yaw)
+                    {
+                        for (float a = rx0 + 4.0f; a < rx1 - 3.0f; a += step)
+                        {
+                            for (float b = ry0 + 4.5f; b < ry1 - 3.0f; b += step)
+                            {
+                                if (roll() < 0.4f)
+                                {
+                                    put(names[static_cast<int>(roll() * count) % count], a, b, yaw + (roll() < 0.15f ? roll() * 1.2f : 0.0f));
+                                }
+                            }
+                        }
+                    };
+                    if (type == 0)
+                    {
+                        static const char* const wallMachines[6] = { "ElectricalCabinet", "GaugePanel", "ValveManifold", "BreakerPanel", "PipeJunction", "ServerRack" };
+                        static const char* const machines[6] = { "PumpUnit", "PortableGenerator", "IbcTank", "AirCompressor", "ChemicalDrums", "CableSpool" };
+                        along(wallMachines, 6, 1.4f, 0.5f);
+                        grid(machines, 6, 3.2f, 0.0f);
+                    }
+                    else if (type == 1)
+                    {
+                        static const char* const wallLab[5] = { "ServerRack", "MedicalCabinet", "HazmatSuit", "FilingCabinet", "Whiteboard" };
+                        static const char* const lab[5] = { "OfficeDesk", "Gurney", "ConferenceTable", "IvStand", "OfficeChair" };
+                        along(wallLab, 5, 1.6f, 0.45f);
+                        grid(lab, 5, 3.0f, 0.0f);
+                    }
+                    else if (type == 2)
+                    {
+                        static const char* const wallDorm[2] = { "Lockers", "Wardrobe" };
+                        static const char* const beds[2] = { "BunkBed", "ArmyCot" };
+                        along(wallDorm, 2, 1.6f, 0.4f);
+                        grid(beds, 2, 2.6f, P);
+                    }
+                    else if (type == 3)
+                    {
+                        static const char* const wallKitchen[5] = { "KitchenCounter", "Stove", "Fridge", "SinkCabinet", "Dishwasher" };
+                        static const char* const tables[2] = { "KitchenTable", "KitchenChair" };
+                        along(wallKitchen, 5, 1.3f, 0.45f);
+                        grid(tables, 2, 2.4f, 0.0f);
+                    }
+                    else if (type == 4)
+                    {
+                        static const char* const wallStore[3] = { "ShelvingRack", "StoreShelf", "FileBoxes" };
+                        static const char* const store[5] = { "WrappedCrates", "FoundationCrate", "PalletStack", "JerryCans", "CardboardBoxes" };
+                        along(wallStore, 3, 2.6f, 0.55f);
+                        grid(store, 5, 3.0f, 0.0f);
+                    }
+                    else if (type == 6)
+                    {
+                        // The cremation room: a burnt pit, bodies piled round it.
+                        put("CampfireRing", mx, my, 0.0f);
+                        for (int i = 0; i < 6; ++i)
+                        {
+                            const float a = static_cast<float>(i) * 1.047f;
+                            put("BodyBag", mx + std::cos(a) * 2.2f, my + std::sin(a) * 2.2f, a + P);
+                        }
+                    }
+                    // Most rooms empty or stripped, some with signs of a fight.
+                    if (type == 5 || roll() < 0.25f)
+                    {
+                        static const char* const fight[5] = { "TablePile", "BodyBag", "FallenSoldier", "Papers", "ChairTower" };
+                        for (int i = 0; i < 3; ++i)
+                        {
+                            if (roll() < 0.5f)
+                            {
+                                put(fight[static_cast<int>(roll() * 5) % 5], rx0 + 3.0f + roll() * 14.0f, ry0 + 3.0f + roll() * 14.0f, roll() * 6.28f);
+                            }
+                        }
+                    }
+                }
+            }
+            auto inWall = [&](float x, float y, float margin)
+            {
+                for (const Box& b : layout.m_walls)
+                {
+                    if (std::fabs(x - b.m_cx) < b.m_sx * 0.5f + margin && std::fabs(y - b.m_cy) < b.m_sy * 0.5f + margin)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            layout.m_pickups.erase(std::remove_if(layout.m_pickups.begin(), layout.m_pickups.end(),
+                [&](const ChunkLayout::Pickup& p) { return inWall(p.m_at.m_x, p.m_at.m_y, 0.4f); }), layout.m_pickups.end());
+            layout.m_noclipSpots.erase(std::remove_if(layout.m_noclipSpots.begin(), layout.m_noclipSpots.end(),
+                [&](const Point& p) { return inWall(p.m_x, p.m_y, 1.0f); }), layout.m_noclipSpots.end());
+            layout.m_decals.erase(std::remove_if(layout.m_decals.begin(), layout.m_decals.end(),
+                [&](const Decal& d) { return inWall(d.m_position.m_x, d.m_position.m_y, 0.2f); }), layout.m_decals.end());
+        }
+
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -2141,6 +2473,14 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 5)
         {
             BuildApartments(settings, layout, baseX, baseY, n, cell);
+        }
+        else if (settings.m_scene == 6)
+        {
+            BuildParadise(settings, layout, baseX, baseY, n, cell);
+        }
+        else if (settings.m_scene == 7)
+        {
+            BuildFacilityGrid(settings, layout, baseX, baseY, n, cell);
         }
         return layout;
     }

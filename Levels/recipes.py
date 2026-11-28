@@ -34,7 +34,7 @@ r(13, ceiling=2.6, cell=4.0, open=0.15, rooms=0.4, clutter=0.6, scatter=0.25, pr
 
 # ---- 14-36
 r(14, open=1.0, pillars=0.7, trees=100, houses=0, clutter=0.0)
-r(15, ceiling=4.0, cell=4.0, open=0.25, rooms=0.5, clutter=0.3, scatter=0.15, props="ServerRack:3 FlatMonitor:3 CrtMonitorPile:2 ElectricalCabinet:2 Lockers:2 AmmoCrate:1 FoundationCrate:1 GaugePanel:2")
+r(15, ceiling=4.0, cell=4.0, open=0.25, rooms=0.5, clutter=0.3, scatter=0.15, props="ElectricalCabinet:2 GaugePanel:2 ValveManifold:2 BreakerPanel:2 PipeJunction:2 ServerRack:2 PumpUnit:2 PortableGenerator:2 IbcTank:2 AirCompressor:2 ChemicalDrums:2 CableSpool:2 MedicalCabinet:2 HazmatSuit:2 FilingCabinet:2 Whiteboard:2 OfficeDesk:2 Gurney:2 ConferenceTable:2 IvStand:2 OfficeChair:2 Lockers:2 Wardrobe:2 BunkBed:2 ArmyCot:2 KitchenCounter:2 Stove:2 Fridge:2 SinkCabinet:2 Dishwasher:2 KitchenTable:2 KitchenChair:2 ShelvingRack:2 StoreShelf:2 FileBoxes:2 WrappedCrates:2 FoundationCrate:2 PalletStack:2 JerryCans:2 CardboardBoxes:2 CampfireRing:2 BodyBag:2 FallenSoldier:2 Papers:2 Wrenches:2 RagPile:2 TablePile:2 ChairTower:2")
 r(16, open=1.0, pillars=0.6, trees=100, houses=0, clutter=0.0)
 r(17, ceiling=2.4, open=0.05, clutter=0.45, scatter=0.2, props="ValveManifold:3 PipeJunction:3 ValveWheel:3 GaugePanel:3 ArmyCot:3 Lockers:2 AmmoCrate:2 FieldRadio:1 MedicalCabinet:1 FirstAidBox:1", scenes="MtfOutpost:1")
 r(18, ceiling=2.8, open=0.4, rooms=0.6, clutter=0.7, scatter=0.4, props="ToyBlocks:4 RedBall:3 Tricycle:3 RockingHorse:3 DollHouse:2 Crib:2 ToyChest:3 TeddyBear:4 BeanBag:2 SchoolDesk:2 Chalkboard:2 Balloons:1", scenes="Playroom:4 Classroom:1")

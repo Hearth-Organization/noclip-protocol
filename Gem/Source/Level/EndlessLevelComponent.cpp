@@ -1391,11 +1391,11 @@ namespace NoclipProtocol
             landmarks = landmarks && m_landmarkAssets[i].IsReady();
         }
         const size_t landmarkTickets = chunk.m_tickets.size();
-        int ticketOf[19];
+        int ticketOf[LandmarkCount];
         for (int& t : ticketOf) { t = -1; }
         if (landmarks)
         {
-            for (int i = 0; i < 19; ++i)
+            for (int i = 0; i < LandmarkCount; ++i)
             {
                 if (m_landmarkAssets[i].IsReady())
                 {
@@ -1438,7 +1438,7 @@ namespace NoclipProtocol
         {
             for (const Level0::ChunkLayout::Placed& placed : layout.m_placed)
             {
-                const int kind = AZStd::clamp(placed.m_kind, 0, 18);
+                const int kind = AZStd::clamp(placed.m_kind, 0, LandmarkCount - 1);
                 if (ticketOf[kind] < 0)
                 {
                     continue;
@@ -1812,7 +1812,7 @@ namespace NoclipProtocol
         }
         if (IsOutdoors())
         {
-            static const char* const landmarks[19] = { "prefabs/landmarks/tree.spawnable", "prefabs/landmarks/house.spawnable",
+            static const char* const landmarks[LandmarkCount] = { "prefabs/landmarks/tree.spawnable", "prefabs/landmarks/house.spawnable",
                                                       "prefabs/landmarks/streetlamp.spawnable", "prefabs/landmarks/streetlamplit.spawnable",
                                                       "prefabs/landmarks/streetlampflicker.spawnable", "prefabs/foliage/grasspatchshort.spawnable",
                                                       "prefabs/foliage/grasspatchlong.spawnable", "prefabs/foliage/grasspatchdry.spawnable",
@@ -1821,8 +1821,10 @@ namespace NoclipProtocol
                                                       "prefabs/fields/barn.spawnable", "prefabs/fields/shed.spawnable",
                                                       "prefabs/city/glasstower.spawnable", "prefabs/city/officeblock.spawnable",
                                                       "prefabs/city/brickblock.spawnable", "prefabs/city/shoprow.spawnable",
-                                                      "prefabs/city/billboard.spawnable" };
-            for (int i = 0; i < 19; ++i)
+                                                      "prefabs/city/billboard.spawnable", "prefabs/paradise/crimsongrasspatch.spawnable",
+                                                      "prefabs/paradise/reachingtree.spawnable", "prefabs/paradise/waterfall.spawnable",
+                                                      "prefabs/paradise/bones.spawnable" };
+            for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(id, &AZ::Data::AssetCatalogRequests::GetAssetIdByPath, landmarks[i],
@@ -1873,6 +1875,23 @@ namespace NoclipProtocol
             m_settings.m_scene = 3;
             static const char* const scene[3] = { "assets/materials/outdoor/suburb_road.azmaterial",
                 "assets/materials/outdoor/suburb_sidewalk.azmaterial", "assets/materials/outdoor/suburb_lawn.azmaterial" };
+            for (int i = 0; i < 3; ++i)
+            {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+            }
+        }
+        else if (AZStd::string(level.m_name) == "Futuristic Halls")
+        {
+            // Level 15, the wiki's futuristic complex (Level0Layout BuildFacilityGrid): halls, engine rooms, labs.
+            m_settings.m_scene = 7;
+        }
+        else if (AZStd::string(level.m_name) == "Paradise")
+        {
+            // Level 14, the wiki's "Paradise" (Level0Layout BuildParadise): dark soil, pools under the waterfalls.
+            m_settings.m_scene = 6;
+            static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
+                "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/field_water.azmaterial" };
             for (int i = 0; i < 3; ++i)
             {
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
@@ -2031,14 +2050,15 @@ namespace NoclipProtocol
         // Level 10 (the wiki): a flat grey overcast, always day: soft light, a dull sky, no sun to be seen.
         const bool white = m_settings.m_scene == 4; // Level 12's white abyss: sky, floor and fog one even white
         const bool overcast = m_settings.m_scene == 2 || m_settings.m_scene == 3 || white; // and Level 11's city: a grey day
-        const float moonLux = midnight ? 0.025f : (white ? 2.2f : (overcast ? 1.6f : sunLux[mood]));
+        const bool moonlit = m_settings.m_scene == 6; // Level 14: a bright full moon over Paradise, so the crimson shows
+        const float moonLux = midnight ? 0.025f : (moonlit ? 0.45f : white ? 2.2f : (overcast ? 1.6f : sunLux[mood]));
         const float skyEv = midnight ? -13.0f : (white ? 0.8f : (overcast ? -2.2f : skyExposure[mood]));
         const float iblEv = midnight ? -8.5f : iblExposure[mood];
-        const float exposureEv = midnight ? 0.8f : (white ? -0.7f : compensation[mood]);
+        const float exposureEv = midnight ? 0.8f : (moonlit ? 1.6f : white ? -0.7f : compensation[mood]);
         if (sun.IsValid())
         {
             AZ::Render::DirectionalLightRequestBus::Event(sun, &AZ::Render::DirectionalLightRequests::SetColor,
-                midnight ? AZ::Color(0.45f, 0.55f, 0.75f, 1.0f) : sunColor[mood]);
+                midnight ? AZ::Color(0.45f, 0.55f, 0.75f, 1.0f) : (moonlit ? AZ::Color(0.85f, 0.88f, 1.0f, 1.0f) : sunColor[mood]));
             AZ::Render::DirectionalLightRequestBus::Event(sun,
                 static_cast<void (AZ::Render::DirectionalLightRequests::*)(float)>(&AZ::Render::DirectionalLightRequests::SetIntensity), moonLux);
             const float yaw = AZ::DegToRad(static_cast<float>((level.m_number * 47) % 360));
