@@ -1307,8 +1307,9 @@ namespace NoclipProtocol::Level0
                     layout.m_placed.push_back({ Point{ fx, fy, 0.0f }, yaw, 21 });
                     const bool turned = (q & 1) != 0;
                     layout.m_blockers.push_back(Box{ fx, fy, 7.0f, turned ? 6.0f : 16.0f, turned ? 16.0f : 6.0f, 14.0f });
-                    // The face looks toward -Y before turning; the pool lies 7 m out from the middle.
-                    const float ox = std::sin(yaw) * 7.0f, oy = -std::cos(yaw) * 7.0f;
+                    // The water's face looks toward +Y before turning (as placed; the import turns models half round);
+                    // the pool lies 7 m out from the middle.
+                    const float ox = -std::sin(yaw) * 7.0f, oy = std::cos(yaw) * 7.0f;
                     layout.m_pools.push_back(Box{ fx + ox, fy + oy, 0.02f, turned ? 8.0f : 12.0f, turned ? 12.0f : 8.0f, 0.04f });
                 }
             }
@@ -1318,10 +1319,12 @@ namespace NoclipProtocol::Level0
         // the walls, big lights, some stretches pitch-black. Behind the doors: engine rooms full of machines (some
         // wrecked), laboratories, dormitories, kitchens, stores, empty rooms with signs of a fight; corpses in lab coats
         // and makeshift weapons about the halls. A 24 m grid in world space: 4 m halls round 20 m rooms.
-        constexpr float FacPeriod = 24.0f, FacHall = 4.0f;
 
-        void BuildFacilityGrid(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        void BuildFacilityGrid(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell, int style = 15)
         {
+            // style 15: the futuristic complex; 18: the wiki's "Memories" daycare (smaller rooms, no beams, bright).
+            const bool daycare = style == 18;
+            const float FacPeriod = daycare ? 15.0f : 24.0f, FacHall = daycare ? 3.0f : 4.0f;
             layout.m_walls.clear();
             layout.m_pillars.clear();
             layout.m_lights.clear();
@@ -1391,14 +1394,14 @@ namespace NoclipProtocol::Level0
                     const uint64_t g = Hash(settings.m_seed, TagZone, gx, gy, 15);
                     // Pitch-black stretches: whole blocks of hall and room with every light dead.
                     const uint64_t dz = Hash(settings.m_seed, TagZone, FloorDiv(gx, 3), FloorDiv(gy, 3), 151);
-                    const float working = Unit(dz) < 0.22f ? 0.0f : 0.8f;
+                    const float working = daycare ? 0.95f : (Unit(dz) < 0.22f ? 0.0f : 0.8f);
                     // The halls (south and west of the room): lights down the middle, beams at the walls every 4 m.
                     for (float a = 2.0f; a < FacPeriod; a += 6.0f)
                     {
                         light(X0 + a, Y0 + FacHall * 0.5f, Mix(g ^ static_cast<uint64_t>(a * 10.0f)), working);
                         light(X0 + FacHall * 0.5f, Y0 + a + 3.0f, Mix(g ^ static_cast<uint64_t>(500 + a * 10.0f)), working);
                     }
-                    for (float a = FacHall; a <= FacPeriod; a += 4.0f)
+                    for (float a = FacHall; !daycare && a <= FacPeriod; a += 4.0f)
                     {
                         beam(X0 + a, Y0 + FacHall - 0.35f);
                         beam(X0 + FacHall - 0.35f, Y0 + a);
@@ -1407,7 +1410,7 @@ namespace NoclipProtocol::Level0
                     for (int k = 0; k < 3; ++k)
                     {
                         const uint64_t c = Mix(g ^ (40 + k));
-                        if (Unit(c) < 0.18f)
+                        if (!daycare && Unit(c) < 0.18f)
                         {
                             const bool alongX = Unit(Mix(c ^ 1)) < 0.5f;
                             const float a = 1.0f + Unit(Mix(c ^ 2)) * (FacPeriod - 2.0f), b = 0.8f + Unit(Mix(c ^ 3)) * (FacHall - 1.6f);
@@ -1416,7 +1419,8 @@ namespace NoclipProtocol::Level0
                         }
                     }
                     // The room's walls: a door (2.4 m) in some sides, always one onto the south hall.
-                    const float d0 = 8.8f, d1 = 11.2f; // the door's span along a 20 m side
+                    const float side_ = FacPeriod - FacHall;
+                    const float d0 = side_ * 0.5f - 1.2f, d1 = side_ * 0.5f + 1.2f; // the door's span, mid-side
                     const bool door[4] = { true, Unit(Mix(g ^ 1)) < 0.5f, Unit(Mix(g ^ 2)) < 0.5f, Unit(Mix(g ^ 3)) < 0.35f };
                     auto side = [&](int s, float xa, float ya, float xb, float yb)
                     {
@@ -1445,9 +1449,9 @@ namespace NoclipProtocol::Level0
                     const float r = Unit(Mix(g ^ 7));
                     const int type = r < 0.25f ? 0 : r < 0.4f ? 1 : r < 0.5f ? 2 : r < 0.57f ? 3 : r < 0.67f ? 4 : r < 0.97f ? 5 : 6;
                     const float mx = (rx0 + rx1) * 0.5f, my = (ry0 + ry1) * 0.5f;
-                    for (int i = 0; i < (type == 0 ? 4 : 2); ++i)
+                    for (int i = 0; i < (type == 0 || daycare ? 4 : 2); ++i)
                     {
-                        light(mx + (i % 2 ? 4.5f : -4.5f), my + (i < 2 ? -4.5f : 4.5f), Mix(g ^ (60 + i)), working);
+                        light(mx + (i % 2 ? 1.0f : -1.0f) * side_ * 0.22f, my + (i < 2 ? -1.0f : 1.0f) * side_ * 0.22f, Mix(g ^ (60 + i)), working);
                     }
                     uint64_t q = Mix(g ^ 99);
                     auto roll = [&]() { q = Mix(q + 0x9E37ull); return Unit(q); };
@@ -1471,9 +1475,9 @@ namespace NoclipProtocol::Level0
                     };
                     auto grid = [&](const char* const* names, int count, float step, float yaw)
                     {
-                        for (float a = rx0 + 4.0f; a < rx1 - 3.0f; a += step)
+                        for (float a = rx0 + 3.0f; a < rx1 - 2.5f; a += step)
                         {
-                            for (float b = ry0 + 4.5f; b < ry1 - 3.0f; b += step)
+                            for (float b = ry0 + 3.5f; b < ry1 - 2.5f; b += step)
                             {
                                 if (roll() < 0.4f)
                                 {
@@ -1482,7 +1486,56 @@ namespace NoclipProtocol::Level0
                             }
                         }
                     };
-                    if (type == 0)
+                    if (daycare)
+                    {
+                        // A preschool from early childhood: playrooms, a classroom, a nap room, a snack room, a toy store.
+                        const int kind = static_cast<int>(Unit(Mix(g ^ 8)) * 5.0f);
+                        if (kind == 0)
+                        {
+                            static const char* const wallToys[5] = { "ToyChest", "DollHouse", "LowBookcase", "Chalkboard", "Aquarium" };
+                            static const char* const toys[9] = { "RockingHorse", "BeanBag", "ToyBlocks", "RedBall", "TeddyBear", "Tricycle", "Rug", "Stroller", "Balloons" };
+                            along(wallToys, 5, 1.6f, 0.35f);
+                            grid(toys, 9, 1.8f, 0.0f);
+                        }
+                        else if (kind == 1)
+                        {
+                            for (float a = rx0 + 3.0f; a < rx1 - 2.5f; a += 1.6f)
+                            {
+                                for (float b = ry0 + 3.0f; b < ry1 - 3.5f; b += 1.8f)
+                                {
+                                    put("SchoolDesk", a, b, 0.0f);
+                                }
+                            }
+                            put("Chalkboard", mx, ry1 - 0.3f, Pi);
+                            put("Globe", rx1 - 1.0f, ry1 - 1.0f, 0.0f);
+                        }
+                        else if (kind == 2)
+                        {
+                            static const char* const naps[2] = { "Crib", "Mattress" };
+                            grid(naps, 2, 1.9f, 0.0f);
+                            put("RockingChair", rx1 - 1.2f, ry0 + 1.5f, P);
+                            put("TeddyBear", mx, my, roll() * 6.28f);
+                        }
+                        else if (kind == 3)
+                        {
+                            put("PartyTable", mx - 1.5f, my, 0.0f);
+                            put("PartyTable", mx + 1.5f, my, 0.0f);
+                            for (int k = 0; k < 6; ++k)
+                            {
+                                put("PlasticChair", mx + (k % 3 - 1) * 1.5f, my + (k < 3 ? -0.8f : 0.8f), k < 3 ? 0.0f : Pi);
+                            }
+                            put("Balloons", rx0 + 1.0f, ry1 - 1.0f, 0.0f);
+                            put("GiftBoxes", mx, ry1 - 0.8f, 0.0f);
+                        }
+                        else
+                        {
+                            static const char* const wallToys[3] = { "ToyChest", "StoreShelf", "LowBookcase" };
+                            static const char* const toys[5] = { "ToyBlocks", "RedBall", "TeddyBear", "Tricycle", "RockingHorse" };
+                            along(wallToys, 3, 1.4f, 0.35f);
+                            grid(toys, 5, 2.0f, 0.0f);
+                        }
+                    }
+                    else if (type == 0)
                     {
                         static const char* const wallMachines[6] = { "ElectricalCabinet", "GaugePanel", "ValveManifold", "BreakerPanel", "PipeJunction", "ServerRack" };
                         static const char* const machines[6] = { "PumpUnit", "PortableGenerator", "IbcTank", "AirCompressor", "ChemicalDrums", "CableSpool" };
@@ -1528,7 +1581,7 @@ namespace NoclipProtocol::Level0
                         }
                     }
                     // Most rooms empty or stripped, some with signs of a fight.
-                    if (type == 5 || roll() < 0.25f)
+                    if (!daycare && (type == 5 || roll() < 0.25f))
                     {
                         static const char* const fight[5] = { "TablePile", "BodyBag", "FallenSoldier", "Papers", "ChairTower" };
                         for (int i = 0; i < 3; ++i)
@@ -1558,6 +1611,323 @@ namespace NoclipProtocol::Level0
                 [&](const Point& p) { return inWall(p.m_x, p.m_y, 1.0f); }), layout.m_noclipSpots.end());
             layout.m_decals.erase(std::remove_if(layout.m_decals.begin(), layout.m_decals.end(),
                 [&](const Decal& d) { return inWall(d.m_position.m_x, d.m_position.m_y, 0.2f); }), layout.m_decals.end());
+        }
+
+        // Level 16, the wiki's "Altered Topography" (its rainforest phase): a heavy rainforest, dense plant life, a fixed
+        // dawn in persistent fog, shade everywhere; somewhere a tree covered in sand. Kinds: 23 fern patch (8 m),
+        // 24 rainforest tree, 25 understorey bush, 26 the sand-covered tree. World-aligned 8 m patches.
+        void BuildJungle(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            constexpr float Patch = 8.0f;
+            for (int px = static_cast<int>(std::floor(cx0 / Patch)); static_cast<float>(px) * Patch < cx1; ++px)
+            {
+                for (int py = static_cast<int>(std::floor(cy0 / Patch)); static_cast<float>(py) * Patch < cy1; ++py)
+                {
+                    const float x = (static_cast<float>(px) + 0.5f) * Patch, y = (static_cast<float>(py) + 0.5f) * Patch;
+                    if (x < cx0 || x >= cx1 || y < cy0 || y >= cy1)
+                    {
+                        continue;
+                    }
+                    const uint64_t h = Hash(settings.m_seed, TagProp, px, py, 16);
+                    if (Unit(h) < 0.8f)
+                    {
+                        layout.m_placed.push_back({ Point{ x, y, 0.0f }, static_cast<float>(Mix(h ^ 1) % 4ull) * 1.5707963f, 23 });
+                    }
+                    const bool sand = Unit(Mix(h ^ 50)) < 0.004f;
+                    for (int k = 0; k < 2; ++k)
+                    {
+                        const uint64_t g = Mix(h ^ (10 + k));
+                        if (Unit(g) < 0.3f || (sand && k == 0))
+                        {
+                            const float tx = x + (Unit(Mix(g ^ 1)) - 0.5f) * (Patch - 2.0f), ty = y + (Unit(Mix(g ^ 2)) - 0.5f) * (Patch - 2.0f);
+                            layout.m_placed.push_back({ Point{ tx, ty, 0.0f }, Unit(Mix(g ^ 3)) * 6.2831853f, sand && k == 0 ? 26 : 24 });
+                            layout.m_blockers.push_back(Box{ tx, ty, 4.0f, 1.3f, 1.3f, 8.0f });
+                        }
+                    }
+                    for (int k = 0; k < 2; ++k)
+                    {
+                        const uint64_t g = Mix(h ^ (30 + k));
+                        if (Unit(g) < 0.45f)
+                        {
+                            layout.m_placed.push_back({ Point{ x + (Unit(Mix(g ^ 1)) - 0.5f) * Patch, y + (Unit(Mix(g ^ 2)) - 0.5f) * Patch, 0.0f },
+                                Unit(Mix(g ^ 3)) * 6.2831853f, 25 });
+                        }
+                    }
+                }
+            }
+        }
+
+        // Level 17, the wiki's "The Carrier": the passages of a 1940s warship, each the same naval design, lined with
+        // compartments (barracks, galleys, radio rooms, engineering stations, stores, now and then an infirmary), pipes
+        // and lights along the walls and deckhead, heavy bulkhead doors between the sections. World space: passages run
+        // along Y every 12.4 m (5 m compartments either side of a 2.4 m passage), a bulkhead every 24 m, a cross
+        // passage every 48 m.
+        constexpr float ShipPeriodX = 12.4f, ShipRoom = 5.0f, ShipHall = 2.4f, ShipBay = 4.0f, ShipBulkhead = 24.0f, ShipCross = 48.0f;
+
+        void BuildShip(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_clutter.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float h = settings.m_ceilingHeight, t = 0.15f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto wall = [&](float xa, float ya, float xb, float yb)
+            {
+                const bool alongX = std::fabs(yb - ya) < 1.0e-3f;
+                float a = alongX ? std::min(xa, xb) : std::min(ya, yb), b = alongX ? std::max(xa, xb) : std::max(ya, yb);
+                const float fixed = alongX ? ya : xa;
+                const float lo = alongX ? cx0 : cy0, hi = alongX ? cx1 : cy1, flo = alongX ? cy0 : cx0, fhi = alongX ? cy1 : cx1;
+                if (fixed < flo || fixed >= fhi)
+                {
+                    return;
+                }
+                a = std::max(a, lo);
+                b = std::min(b, hi);
+                const int pieces = static_cast<int>(std::ceil((b - a) / 2.0f - 1.0e-3f));
+                for (int i = 0; i < pieces; ++i)
+                {
+                    const float p0 = a + (b - a) * static_cast<float>(i) / static_cast<float>(pieces);
+                    const float p1 = a + (b - a) * static_cast<float>(i + 1) / static_cast<float>(pieces);
+                    layout.m_walls.push_back(alongX ? Box{ (p0 + p1) * 0.5f, fixed, h * 0.5f, p1 - p0, t, h }
+                                                    : Box{ fixed, (p0 + p1) * 0.5f, h * 0.5f, t, p1 - p0, h });
+                }
+            };
+            auto light = [&](float x, float y, uint64_t g, float working)
+            {
+                if (!inChunk(x, y))
+                {
+                    return;
+                }
+                const float r = Unit(g);
+                const LightState state = r < working ? LightState::Working : (r < working + 0.15f ? LightState::Flickering : LightState::Dead);
+                layout.m_lights.push_back(Light{ Point{ x, y, h }, state });
+            };
+            auto put = [&](const char* name, float x, float y, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y))
+                {
+                    layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, 0.0f }, yaw, k });
+                }
+            };
+            // A pipe run: a long thin box, drawn with the pillar material, cut to the chunk.
+            auto pipe = [&](float x, float ya, float yb, float z, float r)
+            {
+                if (x < cx0 || x >= cx1)
+                {
+                    return;
+                }
+                const float a = std::max(ya, cy0), b = std::min(yb, cy1);
+                if (b - a > 0.1f)
+                {
+                    layout.m_pillars.push_back(Box{ x, (a + b) * 0.5f, z, r, b - a, r });
+                }
+            };
+            const float P = 1.5707963f, Pi = 3.1415927f;
+            const int ga = static_cast<int>(std::floor(cx0 / ShipPeriodX)) - 1, gb = static_cast<int>(std::floor(cx1 / ShipPeriodX)) + 1;
+            const int ba = static_cast<int>(std::floor(cy0 / ShipBay)) - 1, bb = static_cast<int>(std::floor(cy1 / ShipBay)) + 1;
+            for (int gx = ga; gx <= gb; ++gx)
+            {
+                const float X0 = static_cast<float>(gx) * ShipPeriodX;
+                const float hx0 = X0 + ShipRoom, hx1 = hx0 + ShipHall;  // the passage
+                // Pipes down both sides of the passage under the deckhead, and a fat one over the middle.
+                pipe(hx0 + 0.25f, cy0, cy1, h - 0.25f, 0.14f);
+                pipe(hx0 + 0.25f, cy0, cy1, h - 0.5f, 0.09f);
+                pipe(hx1 - 0.25f, cy0, cy1, h - 0.3f, 0.12f);
+                pipe(hx0 + ShipHall * 0.5f, cy0, cy1, h - 0.12f, 0.22f);
+                for (int by = ba; by <= bb; ++by)
+                {
+                    const float Y0 = static_cast<float>(by) * ShipBay;
+                    const uint64_t g = Hash(settings.m_seed, TagZone, gx, by, 17);
+                    const bool cross = std::fabs(std::fmod(std::fabs(Y0), ShipCross)) < 1.0e-3f; // a cross passage in this bay
+                    const bool bulkhead = std::fabs(std::fmod(std::fabs(Y0), ShipBulkhead)) < 1.0e-3f;
+                    const uint64_t dz = Hash(settings.m_seed, TagZone, gx, FloorDiv(by, 6), 171);
+                    const float working = Unit(dz) < 0.2f ? 0.05f : 0.6f;
+                    light(hx0 + ShipHall * 0.5f, Y0 + 2.0f, Mix(g ^ 1), working);
+                    if (bulkhead && !cross)
+                    {
+                        // The bulkhead across the passage: a narrow hatch (1 m) in the middle.
+                        wall(hx0, Y0, hx0 + ShipHall * 0.5f - 0.5f, Y0);
+                        wall(hx0 + ShipHall * 0.5f + 0.5f, Y0, hx1, Y0);
+                        put("ValveWheel", hx0 + 0.4f, Y0 + 0.3f, 0.0f);
+                    }
+                    if (cross)
+                    {
+                        // This bay is a passage running athwart: no compartments, only its walls at the bay's ends.
+                        wall(X0, Y0, hx0, Y0);
+                        wall(hx1, Y0, X0 + ShipPeriodX, Y0);
+                        wall(X0, Y0 + ShipBay, hx0, Y0 + ShipBay);
+                        wall(hx1, Y0 + ShipBay, X0 + ShipPeriodX, Y0 + ShipBay);
+                        light(X0 + 2.5f, Y0 + 2.0f, Mix(g ^ 2), working);
+                        light(hx1 + 2.5f, Y0 + 2.0f, Mix(g ^ 3), working);
+                        continue;
+                    }
+                    for (int side = 0; side < 2; ++side)
+                    {
+                        // A compartment: 5 m deep off the passage, 4 m along it, a door (0.9 m) onto the passage.
+                        const float rx0 = side == 0 ? X0 : hx1, rx1 = side == 0 ? hx0 : X0 + ShipPeriodX;
+                        const float doorX = side == 0 ? hx0 : hx1;
+                        const float inward = side == 0 ? -1.0f : 1.0f; // from the door into the room along X
+                        const uint64_t c = Mix(g ^ (10 + side));
+                        const float dy = Y0 + 1.2f + Unit(Mix(c ^ 1)) * 1.6f;
+                        wall(doorX, Y0, doorX, dy - 0.45f);
+                        wall(doorX, dy + 0.45f, doorX, Y0 + ShipBay);
+                        if (side == 0)
+                        {
+                            wall(rx0, Y0, rx0, Y0 + ShipBay); // the outer side (the next passage's compartments share it)
+                        }
+                        wall(rx0, Y0 + ShipBay, rx1, Y0 + ShipBay);
+                        const float mx = (rx0 + rx1) * 0.5f, my = Y0 + ShipBay * 0.5f;
+                        light(mx, my, Mix(c ^ 2), working);
+                        const float r = Unit(Mix(c ^ 3));
+                        uint64_t q = Mix(c ^ 99);
+                        auto roll = [&]() { q = Mix(q + 0x9E37ull); return Unit(q); };
+                        // The far wall (away from the door) and the two side walls.
+                        const float farX = side == 0 ? rx0 + 0.45f : rx1 - 0.45f, farYaw = side == 0 ? -P : P;
+                        auto row = [&](const char* const* names, int count, float depth)
+                        {
+                            for (float a = Y0 + 0.7f; a < Y0 + ShipBay - 0.5f; a += 1.3f)
+                            {
+                                if (roll() < 0.75f)
+                                {
+                                    put(names[static_cast<int>(roll() * count) % count], side == 0 ? rx0 + depth : rx1 - depth, a, farYaw);
+                                }
+                            }
+                        };
+                        if (r < 0.3f)
+                        {
+                            // Barracks: bunks along the room, lockers at the far end.
+                            for (int k = 0; k < 2; ++k)
+                            {
+                                put("BunkBed", mx + inward * (k ? 0.6f : -1.1f), Y0 + ShipBay - 0.6f, Pi);
+                            }
+                            put("Lockers", farX, Y0 + 1.0f, farYaw);
+                            if (roll() < 0.5f) { put("SleepingBag", mx, Y0 + 1.0f, roll() * 6.28f); }
+                        }
+                        else if (r < 0.45f)
+                        {
+                            static const char* const galley[4] = { "KitchenCounter", "Stove", "SinkCabinet", "Fridge" };
+                            row(galley, 4, 0.4f);
+                            put("KitchenTable", mx, my, P);
+                            put("KitchenChair", mx, my - 0.7f, 0.0f);
+                            if (roll() < 0.4f) { put("DirtyDishes", mx, my + 0.6f, 0.0f); }
+                        }
+                        else if (r < 0.6f)
+                        {
+                            static const char* const radio[4] = { "RadioTransmitter", "GaugePanel", "FilingCabinet", "ElectricalCabinet" };
+                            row(radio, 4, 0.35f);
+                            put("OfficeDesk", mx, Y0 + ShipBay - 0.5f, Pi);
+                            put("FieldRadio", mx + 0.3f, Y0 + ShipBay - 1.2f, Pi);
+                            put("OfficeChair", mx, Y0 + ShipBay - 1.3f, Pi);
+                        }
+                        else if (r < 0.8f)
+                        {
+                            static const char* const engine[5] = { "ValveManifold", "PipeJunction", "BreakerPanel", "JunctionBox", "WaterHeater" };
+                            row(engine, 5, 0.3f);
+                            put("PumpUnit", mx, my, roll() < 0.5f ? 0.0f : P);
+                            if (roll() < 0.5f) { put("Toolbox", mx + 0.8f, my - 1.0f, roll() * 6.28f); }
+                        }
+                        else if (r < 0.95f)
+                        {
+                            static const char* const stores[4] = { "ShelvingRack", "WrappedCrates", "AmmoCrate", "CardboardBoxes" };
+                            row(stores, 4, 0.5f);
+                            put("FoundationCrate", mx, my, 0.0f);
+                        }
+                        else
+                        {
+                            // An infirmary: beds and the dead.
+                            put("HospitalBed", mx, Y0 + ShipBay - 1.1f, Pi);
+                            put("MedicalCabinet", farX, my, farYaw);
+                            put("BodyBag", mx, Y0 + 1.0f, P);
+                        }
+                    }
+                }
+            }
+            auto inWall = [&](float x, float y, float margin)
+            {
+                for (const Box& b : layout.m_walls)
+                {
+                    if (std::fabs(x - b.m_cx) < b.m_sx * 0.5f + margin && std::fabs(y - b.m_cy) < b.m_sy * 0.5f + margin)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            layout.m_pickups.erase(std::remove_if(layout.m_pickups.begin(), layout.m_pickups.end(),
+                [&](const ChunkLayout::Pickup& p) { return inWall(p.m_at.m_x, p.m_at.m_y, 0.4f); }), layout.m_pickups.end());
+            layout.m_noclipSpots.erase(std::remove_if(layout.m_noclipSpots.begin(), layout.m_noclipSpots.end(),
+                [&](const Point& p) { return inWall(p.m_x, p.m_y, 1.0f); }), layout.m_noclipSpots.end());
+            layout.m_decals.erase(std::remove_if(layout.m_decals.begin(), layout.m_decals.end(),
+                [&](const Decal& d) { return inWall(d.m_position.m_x, d.m_position.m_y, 0.2f); }), layout.m_decals.end());
+        }
+
+        // Level 19, the wiki's attic: odd-shaped attic spaces whose ceilings slope down to the floor (a run of sloping roof
+        // against every wall), floorboards mixed with pink insulation, no natural light: an orange glow up through some
+        // of the boards. Kinds: 27 roof slope (4 m), 28 insulation, 29 glowing boards. The plain level's rooms and walls.
+        void BuildAttic(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_pillars.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float P = 1.5707963f, Pi = 3.1415927f;
+            for (const Box& w : layout.m_walls)
+            {
+                const bool alongX = w.m_sx >= w.m_sy;
+                const float len = alongX ? w.m_sx : w.m_sy;
+                if (len < 2.0f)
+                {
+                    continue;
+                }
+                const float half = (alongX ? w.m_sy : w.m_sx) * 0.5f;
+                // Both faces; the model slopes toward -Y at yaw 0 (the import turns it half round).
+                if (alongX)
+                {
+                    layout.m_placed.push_back({ Point{ w.m_cx, w.m_cy + half, 0.0f }, Pi, 27 });
+                    layout.m_placed.push_back({ Point{ w.m_cx, w.m_cy - half, 0.0f }, 0.0f, 27 });
+                }
+                else
+                {
+                    layout.m_placed.push_back({ Point{ w.m_cx + half, w.m_cy, 0.0f }, P, 27 });
+                    layout.m_placed.push_back({ Point{ w.m_cx - half, w.m_cy, 0.0f }, -P, 27 });
+                }
+            }
+            for (int x = 0; x < n; ++x)
+            {
+                for (int y = 0; y < n; ++y)
+                {
+                    const int gx = baseX + x, gy = baseY + y;
+                    const float cx = (static_cast<float>(gx) + 0.5f) * cell, cy = (static_cast<float>(gy) + 0.5f) * cell;
+                    const uint64_t h = Hash(settings.m_seed, TagProp, gx, gy, 19);
+                    const float yaw = static_cast<float>(Mix(h ^ 1) % 4ull) * P;
+                    if (Unit(h) < 0.3f)
+                    {
+                        layout.m_placed.push_back({ Point{ cx + (Unit(Mix(h ^ 2)) - 0.5f) * 1.2f, cy + (Unit(Mix(h ^ 3)) - 0.5f) * 1.2f, 0.0f }, yaw, 28 });
+                    }
+                    else if (Unit(h) < 0.42f)
+                    {
+                        layout.m_placed.push_back({ Point{ cx, cy, 0.0f }, yaw, 29 });
+                    }
+                }
+            }
         }
 
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
@@ -2481,6 +2851,22 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 7)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell);
+        }
+        else if (settings.m_scene == 11)
+        {
+            BuildAttic(settings, layout, baseX, baseY, n, cell);
+        }
+        else if (settings.m_scene == 10)
+        {
+            BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 18);
+        }
+        else if (settings.m_scene == 8)
+        {
+            BuildJungle(settings, layout, baseX, baseY, n, cell);
+        }
+        else if (settings.m_scene == 9)
+        {
+            BuildShip(settings, layout, baseX, baseY, n, cell);
         }
         return layout;
     }

@@ -1385,7 +1385,7 @@ namespace NoclipProtocol
         }
         // Outdoors the pillars are landmarks: trees, houses and street lamps (Tripo3D models), not boxes.
         // The trees, houses and lamps must all be there; the grass is spawned only where its prefab is (else bare lawn).
-        bool landmarks = IsOutdoors();
+        bool landmarks = IsOutdoors() || m_settings.m_scene == 11; // and the attic's indoor models
         for (int i = 0; i < 5; ++i)
         {
             landmarks = landmarks && m_landmarkAssets[i].IsReady();
@@ -1810,7 +1810,7 @@ namespace NoclipProtocol
         {
             asset = {};
         }
-        if (IsOutdoors())
+        if (IsOutdoors() || AZStd::string(level.m_name) == "Attic Floorboards")
         {
             static const char* const landmarks[LandmarkCount] = { "prefabs/landmarks/tree.spawnable", "prefabs/landmarks/house.spawnable",
                                                       "prefabs/landmarks/streetlamp.spawnable", "prefabs/landmarks/streetlamplit.spawnable",
@@ -1823,7 +1823,10 @@ namespace NoclipProtocol
                                                       "prefabs/city/brickblock.spawnable", "prefabs/city/shoprow.spawnable",
                                                       "prefabs/city/billboard.spawnable", "prefabs/paradise/crimsongrasspatch.spawnable",
                                                       "prefabs/paradise/reachingtree.spawnable", "prefabs/paradise/waterfall.spawnable",
-                                                      "prefabs/paradise/bones.spawnable" };
+                                                      "prefabs/paradise/bones.spawnable", "prefabs/jungle/fernpatch.spawnable",
+                                                      "prefabs/jungle/jungletree.spawnable", "prefabs/jungle/junglebush.spawnable",
+                                                      "prefabs/jungle/sandtree.spawnable", "prefabs/attic/atticslope.spawnable",
+                                                      "prefabs/attic/insulationpatch.spawnable", "prefabs/attic/glowboards.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -1880,6 +1883,26 @@ namespace NoclipProtocol
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
+        }
+        else if (AZStd::string(level.m_name) == "Attic Floorboards")
+        {
+            // Level 19, the wiki's attic (Level0Layout BuildAttic): sloping roofs at the walls, insulation, glowing boards.
+            m_settings.m_scene = 11;
+        }
+        else if (AZStd::string(level.m_name) == "Memories")
+        {
+            // Level 18, the wiki's childhood memory (Level0Layout BuildFacilityGrid, style 18): a preschool.
+            m_settings.m_scene = 10;
+        }
+        else if (AZStd::string(level.m_name) == "The Carrier")
+        {
+            // Level 17, the wiki's warship (Level0Layout BuildShip): passages, compartments, bulkheads, pipes.
+            m_settings.m_scene = 9;
+        }
+        else if (AZStd::string(level.m_name) == "Altered Topography")
+        {
+            // Level 16, the wiki's rainforest (Level0Layout BuildJungle): the level's own grass floor under ferns and trees.
+            m_settings.m_scene = 8;
         }
         else if (AZStd::string(level.m_name) == "Futuristic Halls")
         {
@@ -2054,7 +2077,8 @@ namespace NoclipProtocol
         const float moonLux = midnight ? 0.025f : (moonlit ? 0.45f : white ? 2.2f : (overcast ? 1.6f : sunLux[mood]));
         const float skyEv = midnight ? -13.0f : (white ? 0.8f : (overcast ? -2.2f : skyExposure[mood]));
         const float iblEv = midnight ? -8.5f : iblExposure[mood];
-        const float exposureEv = midnight ? 0.8f : (moonlit ? 1.6f : white ? -0.7f : compensation[mood]);
+        const bool canopy = m_settings.m_scene == 8; // Level 16: the rainforest floor in deep shade under the canopy
+        const float exposureEv = midnight ? 0.8f : (canopy ? 1.8f : moonlit ? 1.6f : white ? -0.7f : compensation[mood]);
         if (sun.IsValid())
         {
             AZ::Render::DirectionalLightRequestBus::Event(sun, &AZ::Render::DirectionalLightRequests::SetColor,

@@ -359,6 +359,15 @@ SURFACE_FIXES = {
     90: ("plaster", "plaster", "plaster"), 95: ("wallpaper", "carpet", "ceilingtile"), 99: ("plaster", "carpet", "ceilingtile"),
 }
 SURFACE_FIXES = {MOVED.get(n, n): v for n, v in SURFACE_FIXES.items()}  # written with the old numbers
+SURFACE_FIXES[19] = ("wood", "wood", "wood")  # Level 19: dusty boards (BuildAttic)
+L[19]["tint"] = [0.7, 0.62, 0.55]
+L[19]["light_color"] = [1.0, 0.55, 0.25]  # no daylight: the orange glow
+SURFACE_FIXES[18] = ("plaster", "carpet", "ceilingtile")  # Level 18: a bright preschool (BuildFacilityGrid style 18)
+L[18]["tint"] = [1.0, 0.9, 0.72]
+L[18]["light"] = "normal"  # bright washed the pale rooms out
+SURFACE_FIXES[17] = ("metal", "metal", "metal")  # Level 17: a warship's painted steel (BuildShip)
+L[17]["tint"] = [0.62, 0.68, 0.62]
+L[17]["light_color"] = [1.0, 0.88, 0.68]  # old caged bulbs; the blue glow is Sector 217's machine
 SURFACE_FIXES[15] = ("concrete", "concrete", "concrete")  # Level 15: white and grey concrete (BuildFacilityGrid)
 L[15]["tint"] = [0.93, 0.93, 0.95]
 SURFACE_FIXES[13] = ("plaster", "wood", "plaster")  # Level 13: plaster walls, laminate floors (BuildApartments)
@@ -369,7 +378,7 @@ SURFACE_FIXES[10] = ("wood", "dirt", "sky")  # Level 10: earth between the crops
 L[10]["tint"] = [0.62, 0.5, 0.36]  # dark ploughed earth, so the pale dirt roads stand out
 # The wiki levels' own surfaces and tints, by hand from their pages (wall, floor, ceiling, tint or None to keep).
 WIKI_SURFACES = {
-    14: ("wood", "dirt", "sky", (0.32, 0.22, 0.2)), 16: ("wood", "grass", "sky", None), 20: ("plaster", "carpet", "ceilingtile", (1.0, 0.97, 0.92)),
+    14: ("wood", "dirt", "sky", (0.32, 0.22, 0.2)), 16: ("wood", "grass", "sky", (0.45, 0.42, 0.3)), 20: ("plaster", "carpet", "ceilingtile", (1.0, 0.97, 0.92)),
     21: ("plaster", "carpet", "ceilingtile", (1.0, 0.95, 0.85)), 23: ("rock", "dirt", "rock", (0.8, 1.0, 0.8)),
     24: ("rock", "sand", "sky", (0.85, 0.87, 0.9)), 25: ("wallpaper", "concrete", "ceilingtile", (0.75, 0.4, 0.4)),
     26: ("wallpaper", "carpet", "ceilingtile", (1.0, 0.9, 0.8)), 27: ("rock", "rock", "rock", (1.0, 0.97, 0.9)),
@@ -410,7 +419,7 @@ SURFACES = sorted({v for r in L for v in r["surfaces"].values()})
 # sun or a moon, and fog. Mood: 0 day, 1 dusk, 2 night (from the light, or the look's words). Fog: colour and how far
 # you see (meters).
 OUTDOOR_FOG = {  # by keyword in the name or look: (colour, distance)
-    "white abyss": ((0.96, 0.96, 0.96), 140.0),
+    "white abyss": ((0.96, 0.96, 0.96), 140.0), "rainforest": ((0.3, 0.34, 0.27), 70.0),
     "swamp": ((0.30, 0.34, 0.28), 45.0), "snow": ((0.85, 0.88, 0.92), 55.0), "beach": ((0.70, 0.72, 0.75), 320.0),
     "overcast": ((0.66, 0.68, 0.72), 300.0), "fog": ((0.55, 0.57, 0.60), 60.0), "void": ((0.0, 0.0, 0.0), 70.0),
     "wheat": ((0.78, 0.76, 0.66), 400.0), "cartoon": ((0.75, 0.85, 1.0), 450.0),
