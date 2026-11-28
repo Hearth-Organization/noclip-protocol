@@ -2,6 +2,7 @@
 #include "ClutterCatalog.h"
 #include "SuburbHouses.h"
 #include "SuburbProps.h"
+#include "LevelRecipes.h"
 #include <cstring>
 
 #include <algorithm>
@@ -235,6 +236,49 @@ namespace NoclipProtocol::Level0
         static const float working[5] = { 0.95f, 0.75f, 0.55f, 0.4f, 0.0f };
         settings.m_darkZoneShare = dark[settings.m_light];
         settings.m_workingLights = (settings.m_workingLights / 0.66f < 1.0f ? settings.m_workingLights / 0.66f : 1.0f) * working[settings.m_light];
+
+        // The level's own recipe from its wiki page (Levels/catalog.py -> LevelRecipes.h): sizes, how open, how full,
+        // and which clutter and scenes it has. Negative values keep the layout's.
+        settings.m_kindWeight = nullptr;
+        settings.m_sceneWeight = nullptr;
+        if (number < 0 || number >= Catalog::RecipeCount)
+        {
+            return;
+        }
+        const Catalog::Recipe& r = Catalog::Recipes[number];
+        if (r.m_ceiling > 0.0f) { settings.m_ceilingHeight = r.m_ceiling; }
+        if (r.m_cell > 0.0f) { settings.m_cellSize = r.m_cell; }
+        if (r.m_open >= 0.0f) { settings.m_openFraction = r.m_open; }
+        if (r.m_rooms >= 0.0f) { settings.m_roomChance = r.m_rooms; }
+        if (r.m_pillars >= 0.0f) { settings.m_pillarChance = r.m_pillars; }
+        if (r.m_clutter >= 0.0f) { settings.m_clutterChance = r.m_clutter; }
+        if (r.m_scatter >= 0.0f) { settings.m_scatterChance = r.m_scatter; }
+        if (r.m_wall >= 0.0f) { settings.m_wallHeight = r.m_wall; }
+        if (r.m_lightSpacing > 0) { settings.m_lightSpacing = r.m_lightSpacing; }
+        static short kinds[Catalog::RecipeKindCount];
+        static short scenes[Catalog::RecipeSceneCount];
+        if (r.m_propCount > 0)
+        {
+            for (short& w : kinds) { w = 0; }
+            for (short& w : scenes) { w = 0; }
+            for (int i = r.m_propFirst; i < r.m_propFirst + r.m_propCount; ++i)
+            {
+                const Catalog::RecipeProp& prop = Catalog::RecipeProps[i];
+                (prop.m_scene ? scenes : kinds)[prop.m_index] = prop.m_weight;
+            }
+            settings.m_kindWeight = kinds;
+            settings.m_sceneWeight = scenes;
+        }
+    }
+
+    int KindWeight(const Settings& settings, int kind, int level)
+    {
+        return settings.m_kindWeight ? settings.m_kindWeight[kind] : Clutter::Kinds[kind].m_weight[level];
+    }
+
+    int SceneWeight(const Settings& settings, int scene, int level)
+    {
+        return settings.m_sceneWeight ? settings.m_sceneWeight[scene] : Clutter::Scenes[scene].m_weight[level];
     }
 
     Point SpawnPoint(const Settings& settings)
@@ -1218,15 +1262,15 @@ namespace NoclipProtocol::Level0
                 int total = 0;
                 for (int k = 0; k < KindCount; ++k)
                 {
-                    if (Kinds[k].m_place == place && Kinds[k].m_weight[level] > 0 && fits(Kinds[k])) { total += Kinds[k].m_weight[level]; }
+                    if (Kinds[k].m_place == place && KindWeight(settings, k, level) > 0 && fits(Kinds[k])) { total += KindWeight(settings, k, level); }
                 }
                 if (total == 0) { return -1; }
                 int roll = static_cast<int>(Mix(h) % static_cast<uint64_t>(total));
                 for (int k = 0; k < KindCount; ++k)
                 {
-                    if (Kinds[k].m_place == place && Kinds[k].m_weight[level] > 0 && fits(Kinds[k]))
+                    if (Kinds[k].m_place == place && KindWeight(settings, k, level) > 0 && fits(Kinds[k]))
                     {
-                        roll -= Kinds[k].m_weight[level];
+                        roll -= KindWeight(settings, k, level);
                         if (roll < 0) { return k; }
                     }
                 }
@@ -1285,14 +1329,14 @@ namespace NoclipProtocol::Level0
                             if (Unit(Mix(hc ^ 3)) < 0.55f)
                             {
                                 int total = 0;
-                                for (const Scene& scene : Scenes) { total += scene.m_weight[level]; }
+                                for (const Scene& scene : Scenes) { total += SceneWeight(settings, static_cast<int>(&scene - Scenes), level); }
                                 if (total > 0)
                                 {
                                     int roll = static_cast<int>(Mix(hc ^ 4) % static_cast<uint64_t>(total));
                                     const Scene* chosen = nullptr;
                                     for (const Scene& scene : Scenes)
                                     {
-                                        roll -= scene.m_weight[level];
+                                        roll -= SceneWeight(settings, static_cast<int>(&scene - Scenes), level);
                                         if (roll < 0) { chosen = &scene; break; }
                                     }
                                     // Does it fit in this cell? Each piece's turned footprint must stay inside.

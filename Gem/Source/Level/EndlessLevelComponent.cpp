@@ -9,6 +9,7 @@
 #include "SuburbProps.h"
 #include "LevelCatalog.h"
 #include "LevelCatalogMaterials.h"
+#include "LevelRecipes.h"
 #include <AtomLyIntegration/CommonFeatures/CoreLights/AreaLightBus.h>
 #include <AtomLyIntegration/CommonFeatures/Material/MaterialComponentBus.h>
 #include <AtomLyIntegration/CommonFeatures/Material/MaterialComponentConstants.h>
@@ -874,7 +875,7 @@ namespace NoclipProtocol
             }
             // And the cars parked in its drives and at its kerbs.
             home = home || (m_settings.m_scene == 1 && AZStd::string_view(Clutter::Kinds[k].m_name).starts_with("Car"));
-            if (Clutter::Kinds[k].m_weight[m_settings.m_style] <= 0 && !home)
+            if (Level0::KindWeight(m_settings, k, m_settings.m_style) <= 0 && !home)
             {
                 continue; // never in this level
             }
@@ -892,6 +893,13 @@ namespace NoclipProtocol
             m_clutterAssets[k] = AZ::Data::AssetManager::Instance().GetAsset<AzFramework::Spawnable>(id, AZ::Data::AssetLoadBehavior::PreLoad);
         }
         AZ_Warning("NoclipProtocol", missing == 0, "Endless Level: %d clutter props not found (run Tools/Clutter/make_clutter.py)", missing);
+        int wanted = 0;
+        for (const auto& asset : m_clutterAssets)
+        {
+            wanted += asset.GetId().IsValid() ? 1 : 0;
+        }
+        AZ_Printf("NoclipProtocol", "Clutter: %d kinds for this level (style %d, own recipe %s, clutter %.2f)", wanted, m_settings.m_style,
+            m_settings.m_kindWeight ? "yes" : "no", m_settings.m_clutterChance);
     }
 
     bool EndlessLevelComponent::PieceAssetsReady() const
@@ -1823,6 +1831,12 @@ namespace NoclipProtocol
                               name.find("void") != AZStd::string::npos || name.find("snow") != AZStd::string::npos;
             m_landmarkShare[0] = town ? 15 : (bare ? 70 : 80);
             m_landmarkShare[1] = town ? 55 : (bare ? 10 : 12);
+            // The level's own recipe (its wiki page): trees and houses in every hundred landmarks, the rest street lamps.
+            if (number < Catalog::RecipeCount && Catalog::Recipes[number].m_trees >= 0)
+            {
+                m_landmarkShare[0] = Catalog::Recipes[number].m_trees;
+                m_landmarkShare[1] = AZStd::max(0, Catalog::Recipes[number].m_houses);
+            }
         }
         // Hand-built outdoor scenes from the Backrooms wiki (the owner, Nov 28: "make them look exactly like them").
         m_settings.m_scene = 0;

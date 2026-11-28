@@ -58,6 +58,10 @@ namespace NoclipProtocol::Level0
         int m_layout = 0;
         int m_light = 1;
         float m_wallHeight = 0.0f;     // walls and pillars this tall (0: up to the ceiling); outdoor levels' fences
+        // A catalog level's own clutter (Levels/catalog.py "props" and "scenes"): weight per Clutter kind and per scene,
+        // or null to use the nearest hand-made level's (Kinds[k].m_weight[m_style]).
+        const short* m_kindWeight = nullptr;
+        const short* m_sceneWeight = nullptr;
     };
 
     //! Level 1 and 2 presets: sizes, openness, pillars, rooms, lights and props for that level's look.
@@ -68,6 +72,10 @@ namespace NoclipProtocol::Level0
     //! corridors/stairs 2), that style's settings, then the layout's own sizes and the light's dark share.
     //! Keeps the seed. Sizes must match Tools/Levels/make_catalog_levels.py's LAYOUT.
     void ApplyCatalog(Settings& settings, int number, int layout, int light);
+
+    //! How common a clutter kind / scene is on this level (its own recipe, or the nearest hand-made level's).
+    int KindWeight(const Settings& settings, int kind, int level);
+    int SceneWeight(const Settings& settings, int scene, int level);
 
     //! An axis-aligned box: center and full size, in world meters. Z is up; floor top is z = 0.
     struct Box
