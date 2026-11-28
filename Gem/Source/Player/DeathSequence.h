@@ -318,6 +318,7 @@ namespace NoclipProtocol
                 r->Set("/NoclipProtocol/Death/WalkOut", false);
                 r->Set("/NoclipProtocol/Death/Phase", static_cast<double>(WalkOut));
                 r->Set("/NoclipProtocol/Monsters/Enabled", false);
+                r->Set("/NoclipProtocol/Monsters/ClearAll", true); // whatever killed the last agent is gone
             }
             const Agents::Agent agent = Agents::Load();
             SpawnBody(agent.m_female ? "prefabs/agents/agent_female.spawnable" : "prefabs/agents/agent_male.spawnable");

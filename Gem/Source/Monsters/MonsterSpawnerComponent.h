@@ -243,6 +243,19 @@ namespace NoclipProtocol
             {
                 registry->Get(paused, "/NoclipProtocol/Paused");
                 registry->Get(spawn, "/NoclipProtocol/Monsters/Spawn");
+                // The owner, Nov 28: the monster that killed you can't still be there when the next agent comes in.
+                // Monsters/ClearAll (set when the next agent walks out of the breach) takes every monster away at once.
+                bool clearAll = false;
+                if (registry->Get(clearAll, "/NoclipProtocol/Monsters/ClearAll") && clearAll)
+                {
+                    registry->Set("/NoclipProtocol/Monsters/ClearAll", false);
+                    for (auto& live : m_live)
+                    {
+                        AzFramework::SpawnableEntitiesInterface::Get()->DespawnAllEntities(*live.m_ticket);
+                    }
+                    m_live.clear();
+                    m_inLevel = 0.0f;
+                }
             }
             m_check -= deltaTime;
             const AZStd::string pending = Pending();
