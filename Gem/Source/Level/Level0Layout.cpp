@@ -960,6 +960,89 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 12, the wiki's "Matrix": a small, brightly lit white room with only a table, a chair and a locked door,
+        // its nooks opening onto an endless white abyss. Out there furniture stands about (lamps, chairs, tables,
+        // drawers), more of it and stranger the farther from the room, some sunk into the floor, and lone doors.
+        void BuildVoid(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            static const char* const things[10] = { "RoundTable", "PlasticChair", "Armchair", "FloorLamp", "KitchenTable",
+                "KitchenChair", "Dresser", "UpsideDownTable", "FloatingChair", "LoneDoor" };
+            auto put = [&](const char* name, float x, float y, float z, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0)
+                {
+                    layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, z }, yaw, k });
+                }
+            };
+            for (int x = 0; x < n; ++x)
+            {
+                for (int y = 0; y < n; ++y)
+                {
+                    const int gx = baseX + x, gy = baseY + y;
+                    const float x0 = static_cast<float>(gx) * cell, y0 = static_cast<float>(gy) * cell;
+                    if (gx == 0 && gy == 0)
+                    {
+                        // The room: white walls 3 m high round the cell, a nook (a gap) in three of them, the locked
+                        // door in the fourth, the table and the chair in the middle.
+                        const float t = 0.15f, hgt = 3.0f, s = cell, gap = 1.4f;
+                        const float side = (s - gap) * 0.5f;
+                        for (int w = 0; w < 4; ++w)
+                        {
+                            const bool alongX = w < 2;
+                            const float fixed = (w % 2 == 0) ? 0.0f : s;
+                            if (w == 1)
+                            {
+                                // the door's wall: whole
+                                layout.m_walls.push_back(Box{ x0 + s * 0.5f, y0 + s, hgt * 0.5f, s, t, hgt });
+                                continue;
+                            }
+                            for (int part = 0; part < 2; ++part)
+                            {
+                                const float a = part == 0 ? side * 0.5f : s - side * 0.5f;
+                                layout.m_walls.push_back(alongX ? Box{ x0 + a, y0 + fixed, hgt * 0.5f, side, t, hgt }
+                                                                : Box{ x0 + fixed, y0 + a, hgt * 0.5f, t, side, hgt });
+                            }
+                        }
+                        put("DoorInWall", x0 + s * 0.72f, y0 + s - 0.15f, 0.0f, 3.1415927f);
+                        put("KitchenTable", x0 + s * 0.5f, y0 + s * 0.5f, 0.0f, 0.0f);
+                        put("KitchenChair", x0 + s * 0.5f, y0 + s * 0.5f - 0.75f, 0.0f, 0.0f);
+                        continue;
+                    }
+                    const float d = std::hypot(x0 + cell * 0.5f, y0 + cell * 0.5f);
+                    const uint64_t h = Hash(settings.m_seed, TagClutter, gx, gy);
+                    // Sparse near the room, fuller (and odder) farther out.
+                    const float chance = 0.05f + std::min(d / 400.0f, 0.30f);
+                    for (int k = 0; k < 2; ++k)
+                    {
+                        const uint64_t g = Mix(h ^ (k * 7 + 1));
+                        if (Unit(g) >= chance)
+                        {
+                            continue;
+                        }
+                        int pick = static_cast<int>(Mix(g ^ 3) % 10ull);
+                        if (d < 30.0f && (pick == 7 || pick == 8))
+                        {
+                            pick = 1; // nothing upside down or floating until you're well out
+                        }
+                        const float px = x0 + 0.8f + Unit(Mix(g ^ 4)) * (cell - 1.6f);
+                        const float py = y0 + 0.8f + Unit(Mix(g ^ 5)) * (cell - 1.6f);
+                        const float sink = (d > 40.0f && pick != 9 && Unit(Mix(g ^ 6)) < 0.35f) ? -(0.15f + 0.45f * Unit(Mix(g ^ 7))) : 0.0f;
+                        put(things[pick], px, py, sink, Unit(Mix(g ^ 8)) * 6.2831853f);
+                    }
+                }
+            }
+        }
+
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -1865,6 +1948,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 3)
         {
             BuildCity(settings, layout, baseX, baseY, n, cell);
+        }
+        else if (settings.m_scene == 4)
+        {
+            BuildVoid(settings, layout, baseX, baseY, n, cell);
         }
         return layout;
     }

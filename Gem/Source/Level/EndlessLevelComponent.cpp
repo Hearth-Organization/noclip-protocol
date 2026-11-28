@@ -1879,6 +1879,11 @@ namespace NoclipProtocol
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
         }
+        else if (AZStd::string(level.m_name).find("The Matrix") != AZStd::string::npos)
+        {
+            // Level 12, the wiki's "Matrix" (Level0Layout BuildVoid): the level's own white floor, nothing else.
+            m_settings.m_scene = 4;
+        }
         else if (AZStd::string(level.m_name).find("Wheat") != AZStd::string::npos)
         {
             // Level 10, the wiki's "Bumper Crop" (Level0Layout BuildFields): dirt roads, farmyard earth, still lakes.
@@ -2019,11 +2024,12 @@ namespace NoclipProtocol
         // The suburb (the wiki): midnight, darker than any other night, the streets lit only by the few lamps that work.
         const bool midnight = m_settings.m_scene == 1;
         // Level 10 (the wiki): a flat grey overcast, always day: soft light, a dull sky, no sun to be seen.
-        const bool overcast = m_settings.m_scene == 2 || m_settings.m_scene == 3; // and Level 11's city: a grey day
-        const float moonLux = midnight ? 0.025f : (overcast ? 1.6f : sunLux[mood]);
-        const float skyEv = midnight ? -13.0f : (overcast ? -2.2f : skyExposure[mood]);
+        const bool white = m_settings.m_scene == 4; // Level 12's white abyss: sky, floor and fog one even white
+        const bool overcast = m_settings.m_scene == 2 || m_settings.m_scene == 3 || white; // and Level 11's city: a grey day
+        const float moonLux = midnight ? 0.025f : (white ? 2.2f : (overcast ? 1.6f : sunLux[mood]));
+        const float skyEv = midnight ? -13.0f : (white ? 0.8f : (overcast ? -2.2f : skyExposure[mood]));
         const float iblEv = midnight ? -8.5f : iblExposure[mood];
-        const float exposureEv = midnight ? 0.8f : compensation[mood];
+        const float exposureEv = midnight ? 0.8f : (white ? -0.7f : compensation[mood]);
         if (sun.IsValid())
         {
             AZ::Render::DirectionalLightRequestBus::Event(sun, &AZ::Render::DirectionalLightRequests::SetColor,

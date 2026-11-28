@@ -472,17 +472,17 @@
       "number": 12,
       "name": "The Matrix",
       "kind": "fan",
-      "layout": "corridors",
-      "look": "a corridor that is only a corridor, with doors to other levels",
-      "light": "normal",
+      "layout": "outdoor",
+      "look": "a small bright white room, a table, a chair, a locked door; its nooks open onto an endless white abyss of lamps, chairs, tables and drawers, some sunk into the floor, and lone doors",
+      "light": "bright",
       "danger": 1,
       "monsters": [],
-      "note": "A crossroads: each door opens onto another level",
+      "note": "Peaceful, no entities; photos come out blank white",
       "surfaces": {
-        "wall": "metal",
-        "floor": "concrete",
-        "ceiling": "metal",
-        "pillar": "metal"
+        "wall": "plaster",
+        "floor": "plaster",
+        "ceiling": "sky",
+        "pillar": "plaster"
       },
       "tint": [
         1.0,
@@ -490,11 +490,19 @@
         1.0
       ],
       "light_color": [
-        1.0,
-        0.93,
-        0.8
+        0.92,
+        0.97,
+        1.0
       ],
-      "outdoor": null
+      "outdoor": {
+        "mood": 0,
+        "fog_color": [
+          0.96,
+          0.96,
+          0.96
+        ],
+        "fog_distance": 140.0
+      }
     },
     {
       "number": 13,

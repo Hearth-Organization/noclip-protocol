@@ -58,8 +58,8 @@ add(10, "Field of Wheat", "fan", "outdoor", "a wheat field to every horizon unde
     [], "Safe and calm; crops and water: farmland for the base")
 add(11, "Endless City", "fan", "outdoor", "empty city blocks, skyscrapers, no people", "normal", 2,
     ["Wretch", "Faceling"], "Shops to loot; climbing a tower shows the city never ends")
-add(12, "The Matrix", "fan", "corridors", "a corridor that is only a corridor, with doors to other levels", "normal", 1,
-    [], "A crossroads: each door opens onto another level")
+add(12, "The Matrix", "fan", "outdoor", "a small bright white room, a table, a chair, a locked door; its nooks open onto an endless white abyss of lamps, chairs, tables and drawers, some sunk into the floor, and lone doors", "bright", 1,
+    [], "Peaceful, no entities; photos come out blank white")
 add(13, "Infinite Apartments", "fan", "rooms", "70s apartment block, the same flat over and over", "normal", 2,
     ["Faceling", "Skinstealer"], "Kitchens with food in the fridges")
 add(37, "The Poolrooms", "fan", "water", "white tiles, warm shallow pools, bright sourceless light", "bright", 1,
@@ -359,6 +359,8 @@ SURFACE_FIXES = {
     90: ("plaster", "plaster", "plaster"), 95: ("wallpaper", "carpet", "ceilingtile"), 99: ("plaster", "carpet", "ceilingtile"),
 }
 SURFACE_FIXES = {MOVED.get(n, n): v for n, v in SURFACE_FIXES.items()}  # written with the old numbers
+SURFACE_FIXES[12] = ("plaster", "plaster", "sky")  # Level 12: white paint everywhere (BuildVoid)
+L[12]["tint"] = [1.0, 1.0, 1.0]
 SURFACE_FIXES[10] = ("wood", "dirt", "sky")  # Level 10: earth between the crops (BuildFields lays the rest)
 L[10]["tint"] = [0.62, 0.5, 0.36]  # dark ploughed earth, so the pale dirt roads stand out
 # The wiki levels' own surfaces and tints, by hand from their pages (wall, floor, ceiling, tint or None to keep).
@@ -404,6 +406,7 @@ SURFACES = sorted({v for r in L for v in r["surfaces"].values()})
 # sun or a moon, and fog. Mood: 0 day, 1 dusk, 2 night (from the light, or the look's words). Fog: colour and how far
 # you see (meters).
 OUTDOOR_FOG = {  # by keyword in the name or look: (colour, distance)
+    "white abyss": ((0.96, 0.96, 0.96), 140.0),
     "swamp": ((0.30, 0.34, 0.28), 45.0), "snow": ((0.85, 0.88, 0.92), 55.0), "beach": ((0.70, 0.72, 0.75), 320.0),
     "overcast": ((0.66, 0.68, 0.72), 300.0), "fog": ((0.55, 0.57, 0.60), 60.0), "void": ((0.0, 0.0, 0.0), 70.0),
     "wheat": ((0.78, 0.76, 0.66), 400.0), "cartoon": ((0.75, 0.85, 1.0), 450.0),
