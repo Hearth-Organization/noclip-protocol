@@ -360,6 +360,7 @@ SURFACE_FIXES = {
 }
 SURFACE_FIXES = {MOVED.get(n, n): v for n, v in SURFACE_FIXES.items()}  # written with the old numbers
 L[24]["look"] = "the light grey lead-painted plastic Moon of a 1:1 model solar system; mining shafts with headframes, the PlasticWorks facility, a road to its gate; plastic planets and a lamp-lit Sun for a sky"
+L[26]["light_color"] = [0.9, 1.0, 0.82]  # a little of the green fog in the light, not all of it
 L[22]["light"] = "normal"  # the ruin's old lamps, many dead (BuildCarPark)
 L[23]["light_color"] = [0.45, 0.9, 0.85]  # the glow rooms' bioluminescence
 L[23]["light"] = "dark"

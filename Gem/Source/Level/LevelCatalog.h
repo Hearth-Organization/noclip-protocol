@@ -52,7 +52,7 @@ namespace NoclipProtocol::Catalog
         { 23, "The Petrified Garden", true, 4, 3, 3, 0x820u, { 0.45f, 0.90f, 0.85f }, "Shrieks from the trees", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 24, "The Moon", true, 3, 1, 3, 0x40u, { 1.00f, 0.93f, 0.80f }, "Dust storms; a road to a gate", 0, { 0.040f, 0.040f, 0.060f }, 1500.0f },
         { 25, "The Quarter Hub", true, 1, 2, 3, 0x3u, { 0.85f, 0.55f, 1.00f }, "Echoes and dripping pipes", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
-        { 26, "The SS Fun =)", true, 0, 1, 4, 0x1001u, { 0.60f, 1.00f, 0.60f }, "The Partygoers want you at the party", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
+        { 26, "The SS Fun =)", true, 0, 1, 4, 0x1001u, { 0.90f, 1.00f, 0.82f }, "The Partygoers want you at the party", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 27, "The Bunker Springs", true, 4, 2, 1, 0x0u, { 1.00f, 0.93f, 0.80f }, "Safe water; rest here", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 28, "Final Virtue", true, 3, 2, 3, 0x40u, { 1.00f, 0.93f, 0.80f }, "Fixed size, about 13 km across; moving lightning", 1, { 0.660f, 0.680f, 0.720f }, 300.0f },
         { 29, "Hyperian", true, 3, 0, 1, 0x0u, { 1.00f, 0.25f, 0.20f }, "A sun that never moves; friendly towns", 0, { 0.620f, 0.680f, 0.760f }, 400.0f },

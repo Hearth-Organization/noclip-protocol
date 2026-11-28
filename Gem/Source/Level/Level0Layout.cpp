@@ -1753,8 +1753,11 @@ namespace NoclipProtocol::Level0
         // passage every 48 m.
         constexpr float ShipPeriodX = 12.4f, ShipRoom = 5.0f, ShipHall = 2.4f, ShipBay = 4.0f, ShipBulkhead = 24.0f, ShipCross = 48.0f;
 
-        void BuildShip(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        void BuildShip(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell, int style = 17)
         {
+            // style 17: the warship; 26: the cruise liner's lower decks (the wiki's "SS Fun =)"): no pipes or
+            // bulkheads, staterooms and party rooms off the passages, Partygoer litter everywhere.
+            const bool cruise = style == 26;
             layout.m_walls.clear();
             layout.m_pillars.clear();
             layout.m_lights.clear();
@@ -1826,10 +1829,13 @@ namespace NoclipProtocol::Level0
                 const float X0 = static_cast<float>(gx) * ShipPeriodX;
                 const float hx0 = X0 + ShipRoom, hx1 = hx0 + ShipHall;  // the passage
                 // Pipes down both sides of the passage under the deckhead, and a fat one over the middle.
-                pipe(hx0 + 0.25f, cy0, cy1, h - 0.25f, 0.14f);
-                pipe(hx0 + 0.25f, cy0, cy1, h - 0.5f, 0.09f);
-                pipe(hx1 - 0.25f, cy0, cy1, h - 0.3f, 0.12f);
-                pipe(hx0 + ShipHall * 0.5f, cy0, cy1, h - 0.12f, 0.22f);
+                if (!cruise)
+                {
+                    pipe(hx0 + 0.25f, cy0, cy1, h - 0.25f, 0.14f);
+                    pipe(hx0 + 0.25f, cy0, cy1, h - 0.5f, 0.09f);
+                    pipe(hx1 - 0.25f, cy0, cy1, h - 0.3f, 0.12f);
+                    pipe(hx0 + ShipHall * 0.5f, cy0, cy1, h - 0.12f, 0.22f);
+                }
                 for (int by = ba; by <= bb; ++by)
                 {
                     const float Y0 = static_cast<float>(by) * ShipBay;
@@ -1837,9 +1843,9 @@ namespace NoclipProtocol::Level0
                     const bool cross = std::fabs(std::fmod(std::fabs(Y0), ShipCross)) < 1.0e-3f; // a cross passage in this bay
                     const bool bulkhead = std::fabs(std::fmod(std::fabs(Y0), ShipBulkhead)) < 1.0e-3f;
                     const uint64_t dz = Hash(settings.m_seed, TagZone, gx, FloorDiv(by, 6), 171);
-                    const float working = Unit(dz) < 0.2f ? 0.05f : 0.6f;
+                    const float working = cruise ? 0.85f : (Unit(dz) < 0.2f ? 0.05f : 0.6f);
                     light(hx0 + ShipHall * 0.5f, Y0 + 2.0f, Mix(g ^ 1), working);
-                    if (bulkhead && !cross)
+                    if (bulkhead && !cross && !cruise)
                     {
                         // The bulkhead across the passage: a narrow hatch (1 m) in the middle.
                         wall(hx0, Y0, hx0 + ShipHall * 0.5f - 0.5f, Y0);
@@ -1889,7 +1895,28 @@ namespace NoclipProtocol::Level0
                                 }
                             }
                         };
-                        if (r < 0.3f)
+                        if (cruise)
+                        {
+                            // A stateroom (made bed, nightstand) or a party room: balloons, tables of gifts, chairs,
+                            // a jukebox; litter on every floor.
+                            if (r < 0.4f)
+                            {
+                                put("SingleBed", mx, Y0 + ShipBay - 1.1f, Pi);
+                                put("Nightstand", mx + 0.9f, Y0 + ShipBay - 0.3f, Pi);
+                                put("LuggagePile", farX, Y0 + 1.0f, farYaw);
+                            }
+                            else
+                            {
+                                put("PartyTable", mx, my, P);
+                                put("GiftBoxes", mx, my + 0.9f, 0.0f);
+                                put("Balloons", farX, Y0 + 0.6f, 0.0f);
+                                put("Balloons", farX, Y0 + ShipBay - 0.6f, 0.0f);
+                                put("PlasticChair", mx + inward * 0.9f, my - 0.6f, roll() * 6.28f);
+                                if (roll() < 0.4f) { put("Jukebox", farX, my, farYaw); }
+                            }
+                            if (roll() < 0.6f) { put(roll() < 0.5f ? "TrashBags" : "Papers", mx + (roll() - 0.5f) * 2.0f, Y0 + 1.0f, roll() * 6.28f); }
+                        }
+                        else if (r < 0.3f)
                         {
                             // Barracks: bunks along the room, lockers at the far end.
                             for (int k = 0; k < 2; ++k)
@@ -2363,6 +2390,101 @@ namespace NoclipProtocol::Level0
                     }
                 }
             }
+        }
+
+        // Level 27, the wiki's "Bunker Springs": not endless. A small enclosed limestone cave round a warm clear spring
+        // pool fed by two little waterfalls from the walls, a pile of rocks rising from the water toward the way out;
+        // a tunnel from it to a vast dark cavern. Kinds: 39 spring fall, 40 rock pile. All of it round the origin.
+        void BuildSprings(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            layout.m_pickups.clear();
+            layout.m_noclipSpots.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float h = settings.m_ceilingHeight, t = 0.6f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto wall = [&](float xa, float ya, float xb, float yb)
+            {
+                const bool alongX = std::fabs(yb - ya) < 1.0e-3f;
+                float a = alongX ? std::min(xa, xb) : std::min(ya, yb), b = alongX ? std::max(xa, xb) : std::max(ya, yb);
+                const float fixed = alongX ? ya : xa;
+                const float lo = alongX ? cx0 : cy0, hi = alongX ? cx1 : cy1, flo = alongX ? cy0 : cx0, fhi = alongX ? cy1 : cx1;
+                if (fixed < flo || fixed >= fhi)
+                {
+                    return;
+                }
+                a = std::max(a, lo);
+                b = std::min(b, hi);
+                const int pieces = static_cast<int>(std::ceil((b - a) / 3.0f - 1.0e-3f));
+                for (int i = 0; i < pieces; ++i)
+                {
+                    const float p0 = a + (b - a) * static_cast<float>(i) / static_cast<float>(pieces);
+                    const float p1 = a + (b - a) * static_cast<float>(i + 1) / static_cast<float>(pieces);
+                    layout.m_walls.push_back(alongX ? Box{ (p0 + p1) * 0.5f, fixed, h * 0.5f, p1 - p0, t, h }
+                                                    : Box{ fixed, (p0 + p1) * 0.5f, h * 0.5f, t, p1 - p0, h });
+                }
+            };
+            auto light = [&](float x, float y, LightState s)
+            {
+                if (inChunk(x, y))
+                {
+                    layout.m_lights.push_back(Light{ Point{ x, y, h }, s });
+                }
+            };
+            auto place = [&](float x, float y, float yaw, int kind)
+            {
+                if (inChunk(x, y))
+                {
+                    layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, kind });
+                }
+            };
+            // The spring cave: 12 x 10 m, the way out to the north.
+            wall(-6.0f, -5.0f, 6.0f, -5.0f);
+            wall(-6.0f, -5.0f, -6.0f, 5.0f);
+            wall(6.0f, -5.0f, 6.0f, 5.0f);
+            wall(-6.0f, 5.0f, -1.3f, 5.0f);
+            wall(1.3f, 5.0f, 6.0f, 5.0f);
+            if (inChunk(0.0f, -0.5f))
+            {
+                layout.m_pools.push_back(Box{ 0.0f, -0.5f, 0.03f, 9.0f, 6.5f, 0.06f });
+            }
+            place(-2.5f, -4.7f, 0.0f, 39);          // a fall from the south wall
+            place(-5.7f, 1.0f, -1.5707963f, 39);   // and one from the west
+            place(0.0f, 3.2f, 0.0f, 40);           // the rocks up out of the water to the way out
+            light(-2.0f, -1.0f, LightState::Working);
+            light(3.0f, 2.0f, LightState::Flickering);
+            // The tunnel north, 2.6 m wide, 30 m long.
+            wall(-1.3f, 5.0f, -1.3f, 35.0f);
+            wall(1.3f, 5.0f, 1.3f, 35.0f);
+            for (float y = 11.0f; y < 35.0f; y += 8.0f)
+            {
+                light(0.0f, y, y > 25.0f ? LightState::Dead : LightState::Working);
+            }
+            // The vast cavern, its far walls lost in the dark.
+            wall(-30.0f, 35.0f, -1.3f, 35.0f);
+            wall(1.3f, 35.0f, 30.0f, 35.0f);
+            wall(-30.0f, 35.0f, -30.0f, 95.0f);
+            wall(30.0f, 35.0f, 30.0f, 95.0f);
+            wall(-30.0f, 95.0f, 30.0f, 95.0f);
+            for (int k = 0; k < 9; ++k)
+            {
+                const uint64_t g = Hash(settings.m_seed, TagProp, k, 27);
+                const float x = -24.0f + Unit(g) * 48.0f, y = 42.0f + Unit(Mix(g ^ 1)) * 46.0f;
+                if (inChunk(x, y))
+                {
+                    layout.m_pillars.push_back(Box{ x, y, h * 0.5f, 2.0f + Unit(Mix(g ^ 2)) * 2.0f, 2.0f + Unit(Mix(g ^ 3)) * 2.0f, h });
+                }
+            }
+            light(0.0f, 64.0f, LightState::Working); // the one light: down through the opening in the roof
         }
 
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
@@ -3314,6 +3436,14 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 19)
+        {
+            BuildSprings(settings, layout, baseX, baseY, n, cell);
+        }
+        else if (settings.m_scene == 18)
+        {
+            BuildShip(settings, layout, baseX, baseY, n, cell, 26);
         }
         else if (settings.m_scene == 17)
         {

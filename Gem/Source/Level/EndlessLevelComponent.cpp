@@ -1386,7 +1386,7 @@ namespace NoclipProtocol
         }
         // Outdoors the pillars are landmarks: trees, houses and street lamps (Tripo3D models), not boxes.
         // The trees, houses and lamps must all be there; the grass is spawned only where its prefab is (else bare lawn).
-        bool landmarks = IsOutdoors() || m_settings.m_scene == 11 || m_settings.m_scene == 15; // and the indoor scenes' models
+        bool landmarks = IsOutdoors() || m_settings.m_scene == 11 || m_settings.m_scene == 15 || m_settings.m_scene == 19; // and the indoor scenes' models
         for (int i = 0; i < 5; ++i)
         {
             landmarks = landmarks && m_landmarkAssets[i].IsReady();
@@ -1409,7 +1409,7 @@ namespace NoclipProtocol
         {
             for (const Level0::Box& pillar : layout.m_pillars)
             {
-                if (landmarks)
+                if (landmarks && m_settings.m_scene != 19) // the spring cavern's pillars stay rock
                 {
                     const AZ::u64 h = m_settings.m_seed ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cx)) * 0x9E3779B97F4A7C15ull)
                                     ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cy)) * 0xC2B2AE3D27D4EB4Full);
@@ -1811,7 +1811,7 @@ namespace NoclipProtocol
         {
             asset = {};
         }
-        if (IsOutdoors() || AZStd::string(level.m_name) == "Attic Floorboards" || AZStd::string(level.m_name) == "The Petrified Garden")
+        if (IsOutdoors() || AZStd::string(level.m_name) == "Attic Floorboards" || AZStd::string(level.m_name) == "The Petrified Garden" || AZStd::string(level.m_name) == "The Bunker Springs")
         {
             static const char* const landmarks[LandmarkCount] = { "prefabs/landmarks/tree.spawnable", "prefabs/landmarks/house.spawnable",
                                                       "prefabs/landmarks/streetlamp.spawnable", "prefabs/landmarks/streetlamplit.spawnable",
@@ -1831,7 +1831,8 @@ namespace NoclipProtocol
                                                       "prefabs/glowcave/glowfunguspink.spawnable", "prefabs/glowcave/glowbush.spawnable",
                                                       "prefabs/glowcave/ruincolumn.spawnable", "prefabs/glowcave/pottery.spawnable",
                                                       "prefabs/moon/headframe.spawnable", "prefabs/moon/shaftcollar.spawnable",
-                                                      "prefabs/moon/plasticworks.spawnable", "prefabs/moon/moonrocks.spawnable" };
+                                                      "prefabs/moon/plasticworks.spawnable", "prefabs/moon/moonrocks.spawnable",
+                                                      "prefabs/springs/springfall.spawnable", "prefabs/springs/rockpile.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -1888,6 +1889,23 @@ namespace NoclipProtocol
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
+        }
+        else if (AZStd::string(level.m_name) == "The Bunker Springs")
+        {
+            // Level 27, the wiki's spring cave (Level0Layout BuildSprings): not endless; the spring pool is water.
+            m_settings.m_scene = 19;
+            static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
+                "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/field_water.azmaterial" };
+            for (int i = 0; i < 3; ++i)
+            {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+            }
+        }
+        else if (AZStd::string(level.m_name) == "The SS Fun =)")
+        {
+            // Level 26, the wiki's cruise liner, its endless lower decks (Level0Layout BuildShip, style 26).
+            m_settings.m_scene = 18;
         }
         else if (AZStd::string(level.m_name) == "The Quarter Hub")
         {
