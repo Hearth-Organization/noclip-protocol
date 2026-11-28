@@ -1324,7 +1324,8 @@ namespace NoclipProtocol::Level0
         {
             // style 15: the futuristic complex; 18: the wiki's "Memories" daycare (smaller rooms, no beams, bright).
             const bool daycare = style == 18;
-            const float FacPeriod = daycare ? 15.0f : 24.0f, FacHall = daycare ? 3.0f : 4.0f;
+            const bool halls = style == 20; // Level 20's waiting halls: furnished halls, lounges, game rooms
+            const float FacPeriod = daycare ? 15.0f : (halls ? 20.0f : 24.0f), FacHall = daycare ? 3.0f : 4.0f;
             layout.m_walls.clear();
             layout.m_pillars.clear();
             layout.m_lights.clear();
@@ -1394,14 +1395,14 @@ namespace NoclipProtocol::Level0
                     const uint64_t g = Hash(settings.m_seed, TagZone, gx, gy, 15);
                     // Pitch-black stretches: whole blocks of hall and room with every light dead.
                     const uint64_t dz = Hash(settings.m_seed, TagZone, FloorDiv(gx, 3), FloorDiv(gy, 3), 151);
-                    const float working = daycare ? 0.95f : (Unit(dz) < 0.22f ? 0.0f : 0.8f);
+                    const float working = daycare ? 0.95f : (halls ? 0.8f : (Unit(dz) < 0.22f ? 0.0f : 0.8f));
                     // The halls (south and west of the room): lights down the middle, beams at the walls every 4 m.
                     for (float a = 2.0f; a < FacPeriod; a += 6.0f)
                     {
                         light(X0 + a, Y0 + FacHall * 0.5f, Mix(g ^ static_cast<uint64_t>(a * 10.0f)), working);
                         light(X0 + FacHall * 0.5f, Y0 + a + 3.0f, Mix(g ^ static_cast<uint64_t>(500 + a * 10.0f)), working);
                     }
-                    for (float a = FacHall; !daycare && a <= FacPeriod; a += 4.0f)
+                    for (float a = FacHall; !daycare && !halls && a <= FacPeriod; a += 4.0f)
                     {
                         beam(X0 + a, Y0 + FacHall - 0.35f);
                         beam(X0 + FacHall - 0.35f, Y0 + a);
@@ -1410,12 +1411,33 @@ namespace NoclipProtocol::Level0
                     for (int k = 0; k < 3; ++k)
                     {
                         const uint64_t c = Mix(g ^ (40 + k));
-                        if (!daycare && Unit(c) < 0.18f)
+                        if (!daycare && !halls && Unit(c) < 0.18f)
                         {
                             const bool alongX = Unit(Mix(c ^ 1)) < 0.5f;
                             const float a = 1.0f + Unit(Mix(c ^ 2)) * (FacPeriod - 2.0f), b = 0.8f + Unit(Mix(c ^ 3)) * (FacHall - 1.6f);
                             static const char* const strewn[5] = { "BodyBag", "FallenSoldier", "Papers", "Wrenches", "RagPile" };
                             put(strewn[Mix(c ^ 4) % 5ull], alongX ? X0 + a : X0 + b, alongX ? Y0 + b : Y0 + a, Unit(Mix(c ^ 5)) * 6.28f);
+                        }
+                    }
+                    if (halls)
+                    {
+                        // The halls themselves are furnished, more so the farther from the way in: against the room
+                        // walls, facing into the hall.
+                        const float far = std::min(1.0f, std::hypot(X0, Y0) / 300.0f);
+                        static const char* const hallThings[10] = { "Lockers", "PublicBin", "Couch", "WaitingChairs", "VendingMachine",
+                            "WaterCooler", "ReceptionDesk", "KitchenTable", "PlasticChair", "WindowToNothing" };
+                        for (float a = FacHall + 1.5f; a < FacPeriod - 1.0f; a += 2.2f)
+                        {
+                            const uint64_t c = Mix(g ^ static_cast<uint64_t>(700 + a * 10.0f));
+                            if (Unit(c) < 0.25f + 0.5f * far)
+                            {
+                                put(hallThings[Mix(c ^ 1) % 10ull], X0 + a, Y0 + FacHall - 0.5f, 3.1415927f);
+                            }
+                            const uint64_t e = Mix(g ^ static_cast<uint64_t>(900 + a * 10.0f));
+                            if (Unit(e) < 0.25f + 0.5f * far)
+                            {
+                                put(hallThings[Mix(e ^ 1) % 10ull], X0 + FacHall - 0.5f, Y0 + a, -1.5707963f);
+                            }
                         }
                     }
                     // The room's walls: a door (2.4 m) in some sides, always one onto the south hall.
@@ -1486,7 +1508,32 @@ namespace NoclipProtocol::Level0
                             }
                         }
                     };
-                    if (daycare)
+                    if (halls)
+                    {
+                        // Lounges of the waiting halls, and the game rooms behind their doors (the Electric's).
+                        const int kind = static_cast<int>(Unit(Mix(g ^ 8)) * 4.0f);
+                        if (kind == 0)
+                        {
+                            static const char* const wallLounge[5] = { "Couch", "WaitingChairs", "VendingMachine", "OfficePlant", "WindowToNothing" };
+                            static const char* const lounge[4] = { "CoffeeTable", "Armchair", "RoundTable", "PlasticChair" };
+                            along(wallLounge, 5, 2.0f, 0.45f);
+                            grid(lounge, 4, 2.6f, 0.0f);
+                            put("ReceptionDesk", mx, ry0 + 2.0f, 0.0f);
+                        }
+                        else if (kind == 1)
+                        {
+                            static const char* const games[5] = { "ArcadeCabinet", "PinballMachine", "ClawMachine", "PhotoBooth", "Jukebox" };
+                            along(games, 5, 1.2f, 0.45f);
+                            static const char* const floor[2] = { "PinballMachine", "ArcadeCabinet" };
+                            grid(floor, 2, 2.4f, 0.0f);
+                        }
+                        else if (kind == 2)
+                        {
+                            static const char* const wallLockers[2] = { "Lockers", "PublicBin" };
+                            along(wallLockers, 2, 1.3f, 0.35f);
+                        }
+                    }
+                    else if (daycare)
                     {
                         // A preschool from early childhood: playrooms, a classroom, a nap room, a snack room, a toy store.
                         const int kind = static_cast<int>(Unit(Mix(g ^ 8)) * 5.0f);
@@ -1581,7 +1628,7 @@ namespace NoclipProtocol::Level0
                         }
                     }
                     // Most rooms empty or stripped, some with signs of a fight.
-                    if (!daycare && (type == 5 || roll() < 0.25f))
+                    if (!daycare && !halls && (type == 5 || roll() < 0.25f))
                     {
                         static const char* const fight[5] = { "TablePile", "BodyBag", "FallenSoldier", "Papers", "ChairTower" };
                         for (int i = 0; i < 3; ++i)
@@ -2859,6 +2906,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 10)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 18);
+        }
+        else if (settings.m_scene == 12)
+        {
+            BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
         }
         else if (settings.m_scene == 8)
         {

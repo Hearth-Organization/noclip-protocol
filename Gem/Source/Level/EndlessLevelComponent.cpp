@@ -1884,6 +1884,11 @@ namespace NoclipProtocol
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
         }
+        else if (AZStd::string(level.m_name) == "Boreas Structure")
+        {
+            // Level 20, the wiki's waiting halls (Level0Layout BuildFacilityGrid, style 20).
+            m_settings.m_scene = 12;
+        }
         else if (AZStd::string(level.m_name) == "Attic Floorboards")
         {
             // Level 19, the wiki's attic (Level0Layout BuildAttic): sloping roofs at the walls, insulation, glowing boards.
