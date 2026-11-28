@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Noclip Protocol's 100 levels (the owner, Nov 27 2026: "Let's have 100 levels in total, pick some of the ones fans
+"""Noclip Protocol's levels: 0-99 are the Backrooms wiki's Levels 0-99, 100 and up are our own (184 in all) (the owner, Nov 27 2026: "Let's have 100 levels in total, pick some of the ones fans
 would like to see and some unique ones"; monsters must not be too common; only one level is loaded at a time).
 
 Each level is a row the game's endless-level generator reads (Levels/catalog.json, written by this script):
@@ -161,6 +161,106 @@ more = [
 for row in more:
     add(*row)
 
+# ---------------------------------------------------------------- wiki numbering (the owner, Nov 28)
+# Levels 0-99 follow the Backrooms wiki: our level N is the wiki's Level N. Levels 0-13, 37 and 94 were already the
+# wiki's; every other level of ours moves above 99 in the order it had (Level 14, SCP-3008, becomes 100, and so on).
+KEEP = set(range(14)) | {37, 94}
+MOVED = {}  # old number -> new number
+for row in sorted(L, key=lambda r: r["number"]):
+    if row["number"] not in KEEP:
+        MOVED[row["number"]] = 100 + len(MOVED)
+        row["number"] = MOVED[row["number"]]
+
+# Wiki levels 14-99 (backrooms-wiki.wikidot.com, Nov 28 2026): number, wiki name, layout, look, light, danger, monsters, note
+WIKI = [
+ (14, "Paradise", "outdoor", "night forest, wet crimson grass, trees reaching up, waterfalls, pale bones, starry sky and moon", "dim", 2, ["Hound"], "Whispering trees; never day"),
+ (15, "Futuristic Halls", "corridors", "pale grey concrete sci-fi corridors, white steel beams, heavy metal doors, big wall and floor lights", "normal", 3, ["Wretch", "Deathmoth"], "Cracked glass, old computers, makeshift weapons"),
+ (16, "Altered Topography", "outdoor", "foggy rainforest at a fixed dawn that can turn to glowing arctic ice, low gravity, small glowing orbs", "dim", 2, [], "The land shifts while you're on it"),
+ (17, "The Carrier", "corridors", "1940s warship passages split by heavy bulkhead doors, pipes overhead, maths scrawled in sludge, a blue glow far off", "dim", 3, ["Wretch", "Hound"], "Knocking in the hull, a high tone"),
+ (18, "Memories", "rooms", "a childhood daycare: bright murals, tiny chairs, toys; sometimes a bedroom, classroom or playground", "bright", 2, ["Faceling"], "Whispers; it changes to places from your past"),
+ (19, "Attic Floorboards", "rooms", "odd-shaped attics, wooden floorboards, pink insulation, warm orange light through gaps in the boards", "dim", 2, ["Deathmoth"], "Creaking floors; boxes and old sofas"),
+ (20, "Boreas Structure", "rooms", "white concrete waiting halls, brown carpet, lockers and couches, windows onto a black starry sky", "normal", 3, ["Smiler", "Faceling"], "Deeper in: black neon halls dripping orange goo"),
+ (21, "Numbered Doors", "corridors", "four long halls of numbered and sandstone doors meeting at a small square, a red neon EXIT sign", "normal", 2, ["Faceling"], "Doors lead to other levels"),
+ (22, "Ruins Left Behind", "halls", "ruined multi-storey car park, holes in the floors, rubble, rebar, gutted 1950s cars, tents and shacks", "dim", 3, ["Hound", "Wretch"], "Fall through a hole and you're a floor down"),
+ (23, "The Petrified Garden", "caves", "thick dark forest over damp glowing caverns, moss, fungus, glowworm lights, overgrown ruins with pottery", "dim", 3, ["Deathmoth", "Hound"], "Shrieks from the trees"),
+ (24, "The Moon", "outdoor", "light grey painted lunar plain, mining shafts and gantries, a model solar system for a sky, toxic mist", "normal", 3, ["Wretch"], "Dust storms; a road to a gate"),
+ (25, "The Quarter Hub", "halls", "a long-dead arcade, faded maroon mouldy walls, dusty floors, smashed and burnt 80s cabinets", "dim", 3, ["Smiler", "Faceling"], "Echoes and dripping pipes"),
+ (26, "The SS Fun =)", "rooms", "a wrecked cruise ship on grass, endless party halls below decks, balloons, party hats, green fog", "normal", 4, ["Partygoer", "Smiler"], "The Partygoers want you at the party"),
+ (27, "The Bunker Springs", "caves", "limestone cave round a warm spring pool and two little waterfalls, then a black stone plain under indigo sky", "dim", 1, [], "Safe water; rest here"),
+ (28, "Final Virtue", "outdoor", "windswept grassland under overcast sky, mountains, a creeping black tar pool, a crumbling keep, a stone circle", "dim", 3, ["Wretch"], "Fixed size, about 13 km across; moving lightning"),
+ (29, "Hyperian", "outdoor", "a big island: red trees with white leaves, wooden towns, farms, watchtowers, flowers, pale pink sky", "bright", 1, [], "A sun that never moves; friendly towns"),
+ (30, "Shifted Beyond Reality", "outdoor", "flat grassy stone islands floating in open sky, tangled bridges, squid-like things drifting in the air", "bright", 2, ["Deathmoth"], "Fall and you're somewhere else"),
+ (31, "The Roller Rink", "halls", "endless roller rink, smooth wooden floor, rough black carpet, blue walls, colourful fluorescents, a star light", "dim", 2, ["Faceling"], "Arcade, food court, small cinema; despair if you stay"),
+ (32, "Forest of the Skeleton Queen", "outdoor", "an always-dark forest under a starless sky and crescent moon, pale skeletons hanging clattering in the trees", "dark", 5, ["Hound"], "The Belle lures you to the Queen"),
+ (33, "The Infinite Mall", "halls", "endless shopping mall, clean tiled floors and storefronts that decay deeper in: mould, rust, water, ivy", "normal", 3, ["Hound", "Smiler", "Skinstealer", "Mannequin"], "Floods and hallucinations deeper in"),
+ (34, "Sewer System", "corridors", "low brick and stone sewer tunnel over dark water, no light of its own", "pitch", 3, ["Smiler", "Hound"], "Death Rats in tight spaces; the water drops you a level"),
+ (35, "An Empty Car Park", "halls", "a six-floor concrete car park, warm lights with dim green and blue ones, ambulances, hearses, school buses", "dim", 3, ["Smiler"], "Fixed size, walled by a dark abyss; never touch a hearse"),
+ (36, "Timeless Airport", "halls", "endless airport, check-in desks, baggage belts, carpeted concourses, purple signs, flickering screens", "normal", 1, [], "Time runs slow; announcements, travelators"),
+ (38, "Fold Point", "rooms", "rooms and landscapes stitched from Levels 0 to 37, brick, stone, white tiles, flooded rooms", "dim", 3, ["Faceling"], "The layout shifts; fall into other levels"),
+ (39, "Enchanted Forest", "outdoor", "a round oak forest at endless late dusk, dirt paths over leaves, moss and gravel, small ponds", "dim", 1, [], "Fixed size, about 300 km across; it lulls you to stay"),
+ (40, "Roller Rockin' Pizza!", "halls", "an 80s pizza arcade, dark blue neon carpet, blue walls, planets and stars, cabinets, glowing green sauce", "dim", 2, ["Faceling", "Clown"], "Pop music; one game makes players vanish"),
+ (41, "The Black Lake", "water", "a round lake of hot black tar in grey fog, charcoal sand, telegraph poles, pylons, sunken rooftops, piers", "dim", 4, ["Diver"], "Boiling tar and fumes; something huge in the lake"),
+ (42, "a place of interest", "outdoor", "dim violet light with no source: a black pier in fog, dry plains with floating grey pillars, a black ocean", "dark", 3, ["Watcher"], "Islands over an abyss"),
+ (43, "Water World", "water", "a sunny park, a dim aquarium, orange stone halls, then a flooded zone", "normal", 3, ["Hound", "Smiler", "Diver", "Wretch"], "Floods; fish things"),
+ (44, "Corroding Retail Outlet", "halls", "a dead retail outlet eaten by acid, half-working buzzing lights, windows showing the Frontrooms", "dim", 4, ["Wretch"], "Corrosive black fluid; moans above the ceiling"),
+ (45, "Abyss Inc.", "stairs", "skyscraper interiors in an ink-black void, styrofoam furniture, fire escapes between towers, yellow glowing birds", "dark", 4, ["Deathmoth"], "Fall and you're gone; blackouts in the outer towers"),
+ (46, "Arabian Desert", "outdoor", "a hot sand desert with ruins, sandstone doors and oases", "bright", 3, ["Hound"], "Scorching days, freezing nights, sandstorms"),
+ (47, "The Adderwood", "outdoor", "old-growth forest, moss and lichen on everything, day fog, full moon and stars at night, a winding trail", "dim", 4, ["Hound", "Scarecrow"], "Wolves howl; never hurt a snake"),
+ (48, "The Sunset Beach", "outdoor", "a sandy beach at endless sunset, a warm sea, luxury hotels on the shore, a tropical forest behind", "bright", 1, [], "Calm; strange bright animals"),
+ (49, "The Unfilled River of Phlegethon", "outdoor", "endless war trenches: rotten wood, rusted iron, sandbags, barbed wire, mud, bunkers and gun emplacements", "dim", 4, ["Wretch", "Burnt"], "Artillery and snipers; rations and rifles to find"),
+ (50, "The moribund Highway", "outdoor", "a straight endless highway through pale desert, stopped cars across the lanes, bright afternoon sun", "bright", 1, [], "Silence; cars to search"),
+ (51, "The Forgotten City", "caves", "a ruined ancient city in a cavern, marble, gold zigzag floors, grapevines, candles, a temple with waterfalls", "dim", 3, ["Deathmoth", "Crawler"], "Technology fails; black ooze from holes in the roof"),
+ (52, "DESTINATION REACHED", "caves", "a low limestone cavern, red-brown drawings and handprints, claw marks, an old campfire", "pitch", 3, ["Watcher"], "No way back the way you came"),
+ (53, "Alone", "rooms", "one house in early-morning light, a red front door, a concrete basement, a TV that works", "bright", 1, ["Faceling"], "The windows show a street that loops back inside"),
+ (54, "Stairwell Of Spirals", "stairs", "an endless spiral stairwell, peeling light-blue mouldy walls, rotten wooden steps on metal, blue ocean windows", "dim", 3, ["Smiler", "Hound", "Skinstealer", "Crawler"], "Rotten steps give way"),
+ (55, "Pit Stop", "rooms", "endless rustic restaurant rooms, cracked brick, flaking wallpaper, creaking floorboards, golden sunlight", "bright", 1, [], "Silent and safe; the sunlight makes you sleepy"),
+ (56, "Frostbite", "caves", "a round cave of smooth blue ice and wet rock glowing from inside the ice, frozen fossils, supply crates", "dim", 4, ["Deathmoth", "Frostwraith"], "Extreme cold, falling icicles"),
+ (57, "Diurnal Art Gallery", "rooms", "an ever-changing art gallery, wood, canvas and paint, soft blue and white light, paintings, sculptures", "normal", 2, [], "Paintings can take you to other places"),
+ (58, "Water Wonder", "water", "an endless indoor waterpark, dingy concrete halls, rusted metal, blue tiles, plastic toy trees", "dim", 3, ["Smiler", "Wretch"], "Weak beams and blackouts"),
+ (59, "Drownsong", "water", "an open sea under a bright moon, silver light on the waves", "dark", 3, ["Diver"], "Nothing but water"),
+ (60, "The Baywalk", "outdoor", "an endless concrete bay walk at night over black sand and sea, broken streetlights, staircases", "dark", 4, ["Smiler"], "Smiler swarms; the sea breeze lulls you"),
+ (61, "The Backrooms Country Club", "outdoor", "a sunny golf course, lush grass, log cabins, a gold-trimmed club house, loud music kiosks, snowy foggy parts", "bright", 2, [], "Kiosks drop you through the floor"),
+ (62, "Jungle Backyard", "outdoor", "an overgrown backyard of a run-down house in rising brick walls, a gap onto a vast jungle", "dim", 3, ["Hound", "Deathmoth"], "A well-kept dog house"),
+ (63, "Tranquility", "outdoor", "oak bridges, platforms, ladders and monkey bars over a void, green vine walls, sun moving across the sky", "bright", 1, [], "Benches at quiet meditation points; falling just moves you"),
+ (64, "The Lurking Darkness", "rooms", "an endless dusty, mouldy house of rooms and stairs where darkness swallows light, rooms full of clocks", "pitch", 5, ["Crawler"], "Lurkers can't hear but hate light; ticking"),
+ (65, "Bloodstained Garden", "outdoor", "a foggy forest at twilight, blood-red leaves, flesh-lined pits, blood-apple trees, a black stump", "dim", 4, ["Crawler"], "Never eat the apples; screams in the wind"),
+ (66, "Exhibit", "water", "an endless dark walk-through aquarium, rubber floors, fake rocks and plants, glowing empty tanks, glass tunnels", "dim", 2, ["Watcher"], "Salt smell; footsteps with no one there"),
+ (67, "Desire Bakery", "rooms", "a 1980s bakery that takes on your favourite colour, a pastry counter, masks on the walls", "normal", 2, ["Faceling"], "Fixed size, one shop; mind the queue"),
+ (68, "Theater The Eater", "halls", "a huge cinema of fungal, organic halls, red seats coated in slime", "dark", 4, ["Clump"], "Sit down and you're stuck; the films kill"),
+ (69, "The Road Trip of Affliction", "outdoor", "an endless highway between weathered concrete walls in thick fog and pitch darkness, cars", "pitch", 4, ["Smiler", "Wretch"], "Stay with a car: it keeps the fog away"),
+ (70, "Froidetown", "outdoor", "a snowbound North American city, everything white, heavy snow, -15 to -45 degrees", "dim", 4, ["Smiler", "Deathmoth", "Hound", "Skinstealer", "Frostwraith"], "Fixed size, a planetoid; living cars"),
+ (71, "Void Basement", "rooms", "an endless dark cold basement", "pitch", 3, ["Watcher"], "You slowly stop feeling your limbs"),
+ (72, "The Pit", "caves", "caves below a pitfall, rock and salty muddy water, neon mushrooms that fade, a dim bog", "dark", 4, ["Crawler", "Clump"], "Walls shift; falling rock; deep water"),
+ (73, "The Redlands", "outdoor", "an island of crimson-stained black ground round a gothic stone castle under a full moon", "dark", 5, ["Smiler", "Deathmoth", "Clump", "Hound", "Skinstealer"], "Swarms hunt here; keep your light off"),
+ (74, "Stage Fright", "halls", "a theatre stage and twenty rows of seats, eight doors to looping brick halls with tiled floors, trapdoors", "dim", 3, ["Dancer"], "Walls close in the longer you stay"),
+ (75, "Liminality", "rooms", "rooms and halls with yellow sand on the floors, cracked blue, cream and red paint, beams of sunlight", "bright", 1, [], "Rain you can hear but never see; dry air"),
+ (76, "Back from the Charwood Brink", "outdoor", "humid highland tea fields, green peaks, damp soil, grey clouds, wooden wagons, stone statues", "bright", 2, [], "The edges loop round"),
+ (77, "Oh, Shenandoah", "outdoor", "rolling grassy hills in daylight, sheep, fences, an estate, a night-dark forest at the border", "bright", 3, ["Wretch"], "Fixed size, 25 square km; deadly near the border"),
+ (78, "Space Station", "corridors", "a space station of metal halls with dead buttons and screens, Level 0 wallpaper, yellow padded pod bays", "dim", 3, ["Clump", "Wretch", "Deathmoth"], "Weightless; singing from the portholes"),
+ (79, "Ghosts in the Machine", "rooms", "a small mid-century clinic, seven rooms off one corridor, X-ray and dialysis machines, black yellow and grey", "dim", 3, ["Patient", "Nurse"], "Fixed size; sobbing, knocking, tremors"),
+ (80, "Sententia Oblita", "outdoor", "a murky swamp, mud, dead trees, half-sunken unfinished buildings, a huge wall round it", "dim", 3, ["Faceling"], "Sinking mud; an orchestra somewhere"),
+ (81, "Afterhours Ending", "rooms", "soft sleepy rooms, carpets, blankets, framed paintings of willows and fields, dim lamps, rain on a window", "dim", 1, [], "Owls and a faint tune; rest here"),
+ (82, "Self-Automated Trade", "halls", "an endless Victorian market hall, stalls on cold stone, cloudy glass roof, halogen lamps", "normal", 3, ["Smiler", "Hound", "Clump", "Wretch", "Faceling"], "Lamps go out at closing; never cheat a trader"),
+ (83, "The Sunken Submarine", "corridors", "inside a sunken nuclear submarine 600 m down, metal, bunks, a canteen, murky water outside", "normal", 3, ["Diver"], "Something huge looks in the windows"),
+ (84, "The Shifting Hedge Maze", "outdoor", "a hedge maze of tall dark green walls, light fog, safe parks with trees and concrete walks", "dim", 3, ["Smiler", "Hound", "Skinstealer"], "The walls move; raids at night"),
+ (85, "Brilliant Evermore", "outdoor", "plastic-grass plains, rocky hills, roads, polluted water and beaches under brown smog and harsh sun", "bright", 3, [], "Heat, lightning, smog; robot pets"),
+ (86, "Rivergate Tower", "rooms", "a 31-floor office tower, shiny lobby, cubicles, meeting rooms, maze corridors", "normal", 2, ["Faceling"], "Fixed size; floor 14 is hostile"),
+ (87, "Hallways of Time", "corridors", "hallways for miles, locked doors, tables with keys", "normal", 3, [], "Time loops: your past self may attack"),
+ (88, "Muted Lake", "outdoor", "a dense dark forest down to a still cold lake at night", "dark", 4, ["Diver"], "Lose your voice; something below the water"),
+ (89, "Dreaded Park", "outdoor", "a park of narrow paths, metal fences, autumn trees dropping yellow leaves, street lights, dark nights", "dim", 3, ["Skinstealer"], "Something follows you; public toilets, tents"),
+ (90, "Newly Renovated Home", "rooms", "a two-storey house with an attic, two bedrooms, two bathrooms, an oak tree out back", "normal", 2, [], "Fixed size, one house"),
+ (91, "But a Memory", "outdoor", "a small quiet island, a hill to a cliff, a plain wooden cabin with a veranda, bright cool daylight", "bright", 1, [], "Waves and seabirds"),
+ (92, "Fallout Shelter", "corridors", "a vast bunker of dark concrete and steel tunnels, pipes of murky water, old computers, radios, beds", "dim", 4, ["Clump", "Hound", "Smiler"], "Radiation; firearms and armour to find"),
+ (93, "The Summit", "outdoor", "a snowy mountain with no bottom, ice, rock, red and yellow tents, frozen bodies", "bright", 4, ["Hound", "Wretch", "Frostwraith"], "Avalanches, blizzards, thin air"),
+ (95, "Come, Sweet Agape", "corridors", "iron corridors of gears and oil all running to one centre, warm metal", "dim", 4, [], "The oil makes you part of the machine"),
+ (96, "Solace", "rooms", "a dusty carpeted house, peeling doorways, etched windows onto mountains", "normal", 1, [], "Silence and stillness"),
+ (97, "Lighthouse", "outdoor", "a small island at night, grass, mossy rocks, weathered gravestones, thick fog, a white lighthouse", "dark", 4, ["Wretch"], "Never let the beam touch you"),
+ (98, "Downtown Diner", "outdoor", "a looping brick street at night with one diner under a yellow sign", "dim", 1, [], "Familiar faces that vanish as you come close"),
+ (99, "Ghoul Town", "outdoor", "an orange-sky desert of rusted copper and iron sand, a small town, a door floating above the ground", "bright", 2, [], "Rusty air: bring oxygen"),
+]
+for number, name, layout, look, light, danger, monsters, note in WIKI:
+    add(number, name, "fan", layout, look, light, danger, list(monsters), note)
+
 
 # ---------------------------------------------------------------- the 16 monsters made for these levels (Nov 27)
 NEW_MONSTERS = {
@@ -171,7 +271,8 @@ NEW_MONSTERS = {
 }
 
 L.sort(key=lambda r: r["number"])
-assert len(L) == 100 and len({r["number"] for r in L}) == 100, (len(L), sorted(set(range(100)) - {r["number"] for r in L}))
+assert len(L) == 184 and [r["number"] for r in L] == list(range(184)), (len(L), sorted(set(range(184)) - {r["number"] for r in L}))
+NEW_MONSTERS = {kind: [MOVED.get(n, n) for n in numbers] for kind, numbers in NEW_MONSTERS.items()}
 assert all(r["layout"] in LAYOUTS for r in L)
 
 
@@ -256,6 +357,42 @@ SURFACE_FIXES = {
     46: ("wood", "wood", "plaster"), 53: ("glass", "concrete", "sky"), 80: ("tile", "tile", "plaster"),
     90: ("plaster", "plaster", "plaster"), 95: ("wallpaper", "carpet", "ceilingtile"), 99: ("plaster", "carpet", "ceilingtile"),
 }
+SURFACE_FIXES = {MOVED.get(n, n): v for n, v in SURFACE_FIXES.items()}  # written with the old numbers
+# The wiki levels' own surfaces and tints, by hand from their pages (wall, floor, ceiling, tint or None to keep).
+WIKI_SURFACES = {
+    14: ("wood", "grass", "sky", (1.0, 0.5, 0.5)), 16: ("wood", "grass", "sky", None), 20: ("plaster", "carpet", "ceilingtile", (1.0, 0.97, 0.92)),
+    21: ("plaster", "carpet", "ceilingtile", (1.0, 0.95, 0.85)), 23: ("rock", "dirt", "rock", (0.8, 1.0, 0.8)),
+    24: ("rock", "sand", "sky", (0.85, 0.87, 0.9)), 25: ("wallpaper", "concrete", "ceilingtile", (0.75, 0.4, 0.4)),
+    26: ("wallpaper", "carpet", "ceilingtile", (1.0, 0.9, 0.8)), 27: ("rock", "rock", "rock", (1.0, 0.97, 0.9)),
+    28: ("rock", "grass", "sky", (0.8, 0.82, 0.8)), 29: ("wood", "grass", "sky", (1.0, 0.92, 0.92)),
+    31: ("plaster", "wood", "ceilingtile", (0.7, 0.8, 1.0)), 33: ("tile", "tile", "ceilingtile", None),
+    35: ("concrete", "concrete", "concrete", None), 36: ("plaster", "carpet", "ceilingtile", (0.9, 0.85, 1.0)),
+    40: ("plaster", "carpet", "ceilingtile", (0.6, 0.7, 1.0)), 41: ("rock", "water", "sky", (0.3, 0.3, 0.32)),
+    42: ("rock", "grass", "sky", (0.8, 0.7, 1.0)), 44: ("tile", "tile", "ceilingtile", (0.8, 0.75, 0.6)),
+    45: ("glass", "carpet", "ceilingtile", (0.9, 0.9, 0.8)), 46: ("rock", "sand", "sky", (1.0, 0.92, 0.75)),
+    48: ("wood", "sand", "sky", None), 49: ("wood", "dirt", "sky", (0.75, 0.65, 0.5)), 50: ("concrete", "sand", "sky", None),
+    51: ("rock", "tile", "rock", (1.0, 0.95, 0.8)), 53: ("wallpaper", "wood", "plaster", None),
+    54: ("plaster", "wood", "plaster", (0.75, 0.85, 1.0)), 55: ("brick", "wood", "plaster", (1.0, 0.9, 0.75)),
+    56: ("snow", "snow", "snow", (0.75, 0.88, 1.0)), 57: ("plaster", "wood", "plaster", (0.9, 0.95, 1.0)),
+    58: ("tile", "water", "concrete", (0.75, 0.85, 1.0)), 59: ("rock", "water", "sky", (0.7, 0.8, 1.0)),
+    60: ("concrete", "sand", "sky", (0.4, 0.4, 0.42)), 61: ("wood", "grass", "sky", None), 62: ("brick", "grass", "sky", None),
+    63: ("wood", "wood", "sky", None), 64: ("wallpaper", "wood", "plaster", (0.5, 0.45, 0.4)), 65: ("hedge", "dirt", "sky", (1.0, 0.45, 0.42)),
+    66: ("glass", "rock", "rock", (0.6, 0.8, 1.0)), 67: ("wallpaper", "tile", "plaster", (1.0, 0.9, 0.85)),
+    68: ("flesh", "carpet", "flesh", (1.0, 0.6, 0.55)), 69: ("concrete", "concrete", "sky", (0.6, 0.6, 0.62)),
+    71: ("concrete", "concrete", "concrete", (0.6, 0.6, 0.62)), 73: ("rock", "dirt", "sky", (1.0, 0.5, 0.45)),
+    74: ("brick", "tile", "plaster", (0.9, 0.6, 0.55)), 75: ("plaster", "sand", "plaster", (1.0, 0.92, 0.8)),
+    76: ("wood", "grass", "sky", (0.85, 1.0, 0.85)), 79: ("tile", "tile", "plaster", (0.95, 0.92, 0.75)),
+    80: ("concrete", "dirt", "sky", (0.7, 0.72, 0.65)), 81: ("wallpaper", "carpet", "plaster", (1.0, 0.93, 0.85)),
+    82: ("brick", "rock", "glass", None), 84: ("hedge", "grass", "sky", None), 85: ("rock", "grass", "sky", (0.95, 0.9, 0.75)),
+    86: ("plaster", "carpet", "ceilingtile", None), 87: ("wallpaper", "carpet", "ceilingtile", None),
+    88: ("hedge", "dirt", "sky", None), 89: ("hedge", "grass", "sky", (1.0, 0.92, 0.7)), 90: ("wallpaper", "wood", "plaster", None),
+    91: ("rock", "grass", "sky", None), 93: ("rock", "snow", "sky", (1.0, 1.0, 1.0)), 96: ("wallpaper", "carpet", "plaster", (0.9, 0.85, 0.8)),
+    97: ("rock", "grass", "sky", (0.8, 0.82, 0.85)), 98: ("brick", "concrete", "sky", None), 99: ("metal", "sand", "sky", (1.0, 0.6, 0.4)),
+}
+for number, (wall, floor, ceiling, tint) in WIKI_SURFACES.items():
+    SURFACE_FIXES[number] = (wall, floor, ceiling)
+    if tint:
+        L[number]["tint"] = list(tint)
 for number, (wall, floor, ceiling) in SURFACE_FIXES.items():
     L[number]["surfaces"] = dict(wall=wall, floor=floor, ceiling=ceiling, pillar=wall)
 SURFACES = sorted({v for r in L for v in r["surfaces"].values()})

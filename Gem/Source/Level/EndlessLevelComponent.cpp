@@ -170,7 +170,7 @@ namespace NoclipProtocol
                         ->Attribute(AZ::Edit::Attributes::Min, 0.05f)
                         ->Attribute(AZ::Edit::Attributes::Max, 0.9f)
                     ->DataElement(AZ::Edit::UIHandlers::Slider, &EndlessLevelComponent::m_styleField, "Level",
-                        "Which level this generates: 0 = yellow rooms, 1 = concrete warehouse, 2 = pipe tunnels, 3 = the intro facility (Sublevel 4), 4 = a catalog level (Levels 3-99, picked by /NoclipProtocol/Level/Number)")
+                        "Which level this generates: 0 = yellow rooms, 1 = concrete warehouse, 2 = pipe tunnels, 3 = the intro facility (Sublevel 4), 4 = a catalog level (Levels 3-183, picked by /NoclipProtocol/Level/Number)")
                         ->Attribute(AZ::Edit::Attributes::Min, 0)
                         ->Attribute(AZ::Edit::Attributes::Max, 4)
                     ->DataElement(AZ::Edit::UIHandlers::Slider, &EndlessLevelComponent::m_humShareField, "Humming lights",
@@ -341,7 +341,7 @@ namespace NoclipProtocol
         }
         AZ_CONSOLEFREEFUNC("exit_go", ExitGo, AZ::ConsoleFunctorFlags::Null, "exit_go [door|stairs|water]: stand in front of the nearest one (testing)");
 
-        // level_go N: straight to catalog level N (0-99), as if you had noclipped into it (testing).
+        // level_go N: straight to catalog level N (0-99 the wiki's, 100 and up ours), as if you had noclipped into it (testing).
         void LevelGo(const AZ::ConsoleCommandContainer& arguments)
         {
             const int number = arguments.empty() ? 3 : AZStd::clamp(std::atoi(AZStd::string(arguments[0]).c_str()), 0, Catalog::LevelCount - 1);
@@ -358,7 +358,7 @@ namespace NoclipProtocol
                 }
             });
         }
-        AZ_CONSOLEFREEFUNC("level_go", LevelGo, AZ::ConsoleFunctorFlags::Null, "level_go N goes straight to catalog level N, 0-99 (testing)");
+        AZ_CONSOLEFREEFUNC("level_go", LevelGo, AZ::ConsoleFunctorFlags::Null, "level_go N goes straight to catalog level N (0-99 the wiki's levels, 100-183 ours) (testing)");
 
         AZ_CONSOLEFREEFUNC("noclip_cross", NoclipCross, AZ::ConsoleFunctorFlags::Null, "noclip_cross arrives in Level 0 as if through Breach 4-A (testing)");
     } // namespace

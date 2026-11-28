@@ -3,7 +3,7 @@
 The owner, Nov 28: "We need to generate more enemies as well, use the wiki to see what's in each level".
 Our own short notes (not the wiki's text). Pages: https://backrooms-wiki.wikidot.com/entity-N and each level's page.
 
-## By level (0-30 so far)
+## By level (0-30)
 
 | Level | Entities on the wiki page |
 |---|---|
@@ -65,3 +65,75 @@ Not hostile (wildlife and guides), also to make:
 
 Still to read: Growlers, Woodlins, Cannibal Cuisines, Nguithr'xurh, Lucky Cranes, The Observer, The Frayed, Tiny,
 The Thing on Level 7, and the entities of Levels 20-99.
+
+## By level (31-99)
+
+| Level | Entities on the wiki page |
+|---|---|
+| 31 | Facelings (docile), The Coach |
+| 32 | The Belle, the Skeleton Queen |
+| 33 | Hounds, Dullers, Death Rats, a Skin-Stealer, Smilers, Anithikas |
+| 34 | Smilers, Hounds, Death Rats (Skin-Stealer unconfirmed) |
+| 35 | Smilers (in the school buses) |
+| 36 | none hostile |
+| 38 | Facelings, the Level 22 Entity |
+| 39 | none |
+| 40 | Pat (friendly), the Customers, Facelings, Scrambler raiders |
+| 41 | Collagen Leviathans |
+| 42 | unnamed shapeless beings |
+| 43 | Facelings, Death Rats, Hounds, Smilers, Skin-Stealers, Dullers, Watchers, Wretches, a Fish Creature, Crustors |
+| 44 | Wranglers |
+| 45 | Deathmoths, Curabitur Birds |
+| 46 | Sand Spirits, the Ancient Ones (gone) |
+| 47 | the Great Adder, black wolves, elk, hooded cultists |
+| 48 | languars, veraffes, pinkthers, zapes, qarrots, The Shadow |
+| 49 | Trenchcleaner 49/1, unseen snipers |
+| 50 | none |
+| 51 | Deathmoths, Death Rats, Crawlers |
+| 52 | unseen watchers (only drawings) |
+| 53 | faceless tall visitors (harmless) |
+| 54 | Smilers, Hounds, Skin-Stealers, Camo Crawlers, Sky-Fish, Crustors |
+| 55 | none |
+| 56 | Death Rats, Deathmoths, a spider-like thing |
+| 57 | The Painter (friendly), The Muralist |
+| 58 | Smilers, Dullers, Windows, a Wretch |
+| 59 | none |
+| 60 | Smilers (swarms) |
+| 61 | Caddies (pickpockets), Greenskeepers |
+| 62 | Deathmoths, Hounds |
+| 63 | none |
+| 64 | Lurkers (blind to sound, hate light) |
+| 65 | giant centipedes, the black stump |
+| 66 | unseen figures |
+| 67 | Facelings, a faceless clerk, Jelly, Coco, the Childhood Friends |
+| 68 | none named (the seats) |
+| 69 | Smilers, Wretches, Beings From Above |
+| 70 | Smilers, Deathmoths, Hounds, Froidlings, Skin-Stealers, Nguithr'xurhs, Crawlers, Death Rats, Scrambies, Drowners |
+| 71 | none |
+| 72 | Shelf Crawlers, The Repeater, The Long One |
+| 73 | Windows, Smilers, Deathmoths, Clumps, Dullers, Hounds, Skin-Stealers, Death Rats, Camo Crawlers, Coran |
+| 74 | none named (figures on stage) |
+| 75 | none |
+| 76 | the Saola |
+| 77 | Nguithr'xurh, Shenandoah Sheep |
+| 78 | Clumps, Dullers, Wretches, the Combine, Deathmoths |
+| 79 | linked entities only |
+| 80 | faceless figures and three named people |
+| 81 | none |
+| 82 | Smilers, Hounds, Bursters, Reviooks, Animations, Dentists, Clumps, Wretches, Stranglers, Facelings |
+| 83 | the Great Observer (a huge squid) |
+| 84 | Smilers, Hounds, rare Skin-Stealers and Facelings |
+| 85 | RoboPets |
+| 86 | Facelings, maybe The Artist |
+| 87 | none (the Gearmaker steps in) |
+| 88 | a black shapeless mass in the lake |
+| 89 | an unknown child, something that follows |
+| 90 | none now (Death Rats once) |
+| 91 | none |
+| 92 | Clumps, Hounds, Smilers |
+| 93 | Hounds, Wretches |
+| 95 | the machine god |
+| 96 | none |
+| 97 | ghouls |
+| 98 | familiar out-of-focus patrons |
+| 99 | passive ghouls, two mayors, a talking tumbleweed |
