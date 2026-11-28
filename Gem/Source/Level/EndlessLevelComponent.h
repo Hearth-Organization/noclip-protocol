@@ -92,6 +92,7 @@ namespace NoclipProtocol
             AZStd::vector<AzFramework::EntitySpawnTicket> m_tickets;
             int m_pieces = 0; // walls, pillars, lights, stains... spawned for this chunk
             AZStd::vector<Level0::Box> m_solids; // what a body can't pass: walls, pillars, props, the breach frame
+            AZStd::vector<Level0::Box> m_walkables; // physics floors only (stair steps): no wall push-out
             AZStd::vector<AzPhysics::SimulatedBodyHandle> m_solidBodies; // their real-size physics boxes
             AZStd::vector<AZ::Vector3> m_noclipSpots;
             AZStd::vector<Level0::ChunkLayout::Exit> m_exits;              // doors, stairs, drops into water
@@ -202,7 +203,7 @@ namespace NoclipProtocol
         bool m_outdoorSet = false;        // its sun, sky and fog have been set for this level
         float m_outdoorTries = 0.0f;
         void SetUpOutdoors(float deltaTime);
-        AZ::Data::Asset<AzFramework::Spawnable> m_houseAssets[4]; // Level 9's houses (SuburbHouses.h)
+        AZ::Data::Asset<AzFramework::Spawnable> m_houseAssets[6]; // Level 9's houses (SuburbHouses.h: HouseCount)
         AZStd::vector<AZ::Data::Asset<AzFramework::Spawnable>> m_suburbPropAssets; // and its street and yard props (SuburbProps.h)
         AZ::Data::Asset<AzFramework::Spawnable> m_landmarkAssets[8]; // tree, house, street lamp; lit and flickering street lamps; grass (short, long, dry)
         AZ::Data::AssetId m_sceneMaterials[3];

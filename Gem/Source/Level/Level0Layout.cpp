@@ -431,8 +431,16 @@ namespace NoclipProtocol::Level0
                         const Point c = HouseToWorld(b.m_cx, b.m_cy, cx, cy, west);
                         layout.m_blockers.push_back(Box{ c.m_x, c.m_y, b.m_cz, b.m_sy, b.m_sx, b.m_sz });
                     }
-                    // Most of its furniture is still there; some is gone.
-                    for (int i = 0; i < house.m_furnitureCount; ++i)
+                    for (int i = 0; i < house.m_walkableCount; ++i)
+                    {
+                        const Suburb::LocalBox& b = house.m_walkables[i];
+                        const Point c = HouseToWorld(b.m_cx, b.m_cy, cx, cy, west);
+                        layout.m_walkables.push_back(Box{ c.m_x, c.m_y, b.m_cz, b.m_sy, b.m_sx, b.m_sz });
+                    }
+                    // Most of its furniture is still there and some is gone; now and then the house is empty (the wiki:
+                    // furnished and fairly new, but some are empty).
+                    const bool emptied = Unit(Mix(h ^ 99)) < 0.15f;
+                    for (int i = 0; i < house.m_furnitureCount && !emptied; ++i)
                     {
                         const Suburb::Furniture& f = house.m_furniture[i];
                         if (Unit(Mix(h ^ (100 + i))) < 0.2f)
@@ -440,7 +448,7 @@ namespace NoclipProtocol::Level0
                             continue;
                         }
                         const Point at = HouseToWorld(f.m_x, f.m_y, cx, cy, west);
-                        layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ at.m_x, at.m_y, 0.0f }, f.m_yaw + yaw, f.m_kind });
+                        layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ at.m_x, at.m_y, f.m_z }, f.m_yaw + yaw, f.m_kind });
                     }
                     const Point c0 = HouseToWorld(house.m_minX, house.m_minY, cx, cy, west);
                     const Point c1 = HouseToWorld(house.m_maxX, house.m_maxY, cx, cy, west);

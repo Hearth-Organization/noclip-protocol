@@ -160,7 +160,7 @@ def textures():
     material("sign_back", flat((0.55, 0.56, 0.56), 0.4, 1.0))
     # The playground's windows: white light, the only thing glowing on the street (the wiki).
     material("glow", flat((0.9, 0.92, 0.95), 0.5, 0.0, {"emissive.enable": True, "emissive.color": [0.92, 0.95, 1.0, 1.0],
-                                                        "emissive.intensity": 6.0, "emissive.unit": "Ev100"}))
+                                                        "emissive.intensity": 8.0, "general.doubleSided": True}))
 
 
 # --- shape helpers -----------------------------------------------------------------------------------------------

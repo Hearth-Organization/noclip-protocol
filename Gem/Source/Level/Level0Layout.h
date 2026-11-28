@@ -149,6 +149,7 @@ namespace NoclipProtocol::Level0
         };
         std::vector<PropPlaced> m_suburbProps;
         std::vector<Box> m_blockers;  // solid but drawn by their models (houses, trunks, lamp posts)
+        std::vector<Box> m_walkables; // physics floors only (stair steps): stood on, never pushed out of like a wall
         std::vector<Point> m_noclipSpots; // on the floor, in the middle of a cell
         //! Ways into other levels besides the tears (owner, Nov 27: "doorways or stairs or a drop off into water").
         struct Exit

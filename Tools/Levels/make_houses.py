@@ -49,7 +49,8 @@ class House:
     def __init__(self):
         self.parts = {}      # part -> list of (verts, faces, uvs)
         self.solids = []     # (cx, cy, cz, sx, sy, sz)
-        self.furniture = []  # (kind name, x, y, yaw)
+        self.walkables = []  # stair steps: physics floors only, never walls to the game's own wall check
+        self.furniture = []  # (kind name, x, y, yaw[, z])
 
     # --- geometry -------------------------------------------------------------------------------------------
     def box(self, part, x0, y0, z0, x1, y1, z1, solid=False, fit=False):
@@ -73,7 +74,9 @@ class House:
                     uv.append((p[a] / t, p[b] / t))
             out.append((idx, uv))
         self.parts.setdefault(part, []).append((v, out))
-        if solid:
+        if solid == "walk":
+            self.walkables.append(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0))
+        elif solid:
             self.solids.append(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0))
 
     def poly(self, part, pts, uv_axes):
@@ -84,7 +87,7 @@ class House:
         self.parts.setdefault(part, []).append((pts, [(tuple(range(len(pts))), uv)]))
 
     # --- walls ----------------------------------------------------------------------------------------------
-    def wall(self, axis, at, lo, hi, openings, kind, outside=0):
+    def wall(self, axis, at, lo, hi, openings, kind, outside=0, z0=0.0, height=H):
         """A wall along x (axis 'x', at = its y) or y (axis 'y', at = its x), from lo to hi.
         openings: (centre, width, sill, head, what) with what 'door', 'window', 'arch' or 'garage'.
         kind: 'ext' (siding outside, drywall inside; outside = +1/-1, the side the siding faces) or 'int'.
@@ -92,7 +95,10 @@ class House:
         th = EXT if kind == "ext" else INT
         ops = sorted(openings)
 
+        base = z0
+
         def piece(a0, a1, z0, z1, solid=True):
+            z0, z1 = z0 + base, z1 + base
             if a1 - a0 < 1e-3 or z1 - z0 < 1e-3:
                 return
             if kind == "int":
@@ -114,13 +120,13 @@ class House:
         cur = lo
         for (c, w, sill, head, what) in ops:
             a0, a1 = c - w / 2, c + w / 2
-            piece(cur, a0, 0.0, H)
-            piece(a0, a1, head, H)           # over it
+            piece(cur, a0, 0.0, height)
+            piece(a0, a1, head, height)      # over it
             if sill > 0:
                 piece(a0, a1, 0.0, sill)     # under a window
-            self._casing(axis, at, th, a0, a1, sill, head, what)
+            self._casing(axis, at, th, a0, a1, sill + base, head + base, what, base)
             cur = a1
-        piece(cur, hi, 0.0, H)
+        piece(cur, hi, 0.0, height)
 
     def _slab(self, part, axis, t0, t1, a0, a1, z0, z1, solid):
         if axis == "x":
@@ -134,19 +140,21 @@ class House:
         else:
             self.solids.append(((t0 + t1) / 2, (a0 + a1) / 2, (z0 + z1) / 2, t1 - t0, a1 - a0, z1 - z0))
 
-    def _casing(self, axis, at, th, a0, a1, sill, head, what):
+    def _casing(self, axis, at, th, a0, a1, sill, head, what, base=0.0):
         """White trim round the opening, both faces; glass in a window."""
         if what == "garage":
             return
         tw, td = 0.08, 0.025   # trim width, how far it stands out
+        low = sill > base + 1e-3   # a window (a sill to trim), not a door down to the floor
         for side in (-1, 1):
             f0 = at + side * th / 2
             f1 = f0 + side * td
             t0, t1 = sorted((f0, f1))
-            self._slab("trim", axis, t0, t1, a0 - tw, a0, max(0.0, sill - (tw if sill > 0 else 0)), head + tw, False)
-            self._slab("trim", axis, t0, t1, a1, a1 + tw, max(0.0, sill - (tw if sill > 0 else 0)), head + tw, False)
+            bottom = sill - tw if low else sill
+            self._slab("trim", axis, t0, t1, a0 - tw, a0, bottom, head + tw, False)
+            self._slab("trim", axis, t0, t1, a1, a1 + tw, bottom, head + tw, False)
             self._slab("trim", axis, t0, t1, a0 - tw, a1 + tw, head, head + tw, False)
-            if sill > 0:
+            if low:
                 self._slab("trim", axis, t0, t1, a0 - tw, a1 + tw, sill - tw, sill, False)
         if what == "window":
             # Sash: a glass pane in the middle of the wall and a muntin bar across.
@@ -157,9 +165,10 @@ class House:
             self._solid(axis, at - th / 2, at + th / 2, a0, a1, sill, head)
 
     # --- roof -----------------------------------------------------------------------------------------------
-    def roof(self, x0, x1, y0, y1):
-        """A gable roof, ridge along x, eaves past the walls; gable ends in siding; soffits and fascia in trim."""
-        top = H + 0.08
+    def roof(self, x0, x1, y0, y1, plate=H):
+        """A gable roof, ridge along x, eaves past the walls; gable ends in siding; soffits and fascia in trim.
+        plate: the top of the walls it sits on."""
+        top = plate + 0.08
         half = (y1 - y0) / 2 + EAVE
         rise = half * math.tan(PITCH)
         yc = (y0 + y1) / 2
@@ -192,7 +201,7 @@ class House:
                 pts = [(x + s * EAVE, edge, eave_z), (x + s * EAVE, yc, ridge), (x + s * EAVE, yc, ridge + th), (x + s * EAVE, edge, eave_z + th)]
                 self.poly("trim", pts if (s * side) > 0 else pts[::-1], (1, 2))
         # The attic floor seen from below: the ceiling (drywall) over the whole house, just under the plates.
-        self.box("drywall", x0 + EXT, y0 + EXT, H - 0.04, x1 - EXT, y1 - EXT, H, False)
+        self.box("drywall", x0 + EXT, y0 + EXT, plate - 0.04, x1 - EXT, y1 - EXT, plate, False)
 
     # --- export ---------------------------------------------------------------------------------------------
     def mirrored(self):
@@ -203,7 +212,8 @@ class House:
                 nf = [(idx[::-1], uv[::-1]) for idx, uv in faces]
                 m.parts.setdefault(part, []).append((nv, nf))
         m.solids = [(-cx, cy, cz, sx, sy, sz) for (cx, cy, cz, sx, sy, sz) in self.solids]
-        m.furniture = [(k, -x, y, -yaw) for (k, x, y, yaw) in self.furniture]
+        m.walkables = [(-cx, cy, cz, sx, sy, sz) for (cx, cy, cz, sx, sy, sz) in self.walkables]
+        m.furniture = [(f[0], -f[1], f[2], -f[3]) + tuple(f[4:]) for f in self.furniture]
         return m
 
 
@@ -284,6 +294,96 @@ def ranch(garage):
     return h, (X0, x1, y0, y1)
 
 
+def colonial():
+    """The two-storey colonial: 11 x 8.5 m. Downstairs a hall with the stairs, living and dining rooms on one side,
+    a den and the kitchen on the other; upstairs three bedrooms and a bathroom off the landing."""
+    h = House()
+    W, D = 11.0, 8.5
+    x0, x1, y0, y1 = -W / 2, W / 2, -D / 2, D / 2
+    slab0, slab1 = H, H + 0.25           # the floor between storeys
+    up = slab1                           # upstairs floor level (structure)
+    upf = up + FLOOR                     # upstairs floor top
+    tall = slab1                         # ground-floor outside walls run up to the slab's top, so the facade is whole
+    yi0, yi1 = y0 + EXT, y1 - EXT
+    # Ground floor, outside.
+    h.wall("x", y1 - EXT / 2, x0, x1, [(0.0, 0.95, 0, DOOR_H, "door"), (-3.6, 1.3, 0.9, DOOR_H, "window"),
+                                      (3.4, 1.3, 0.9, DOOR_H, "window")], "ext", +1, height=tall)
+    h.wall("x", y0 + EXT / 2, x0, x1, [(-3.6, 1.3, 0.9, DOOR_H, "window"), (2.4, 1.1, 1.2, DOOR_H, "window"),
+                                      (4.2, 0.9, 0, DOOR_H, "door")], "ext", -1, height=tall)
+    h.wall("y", x0 + EXT / 2, yi0, yi1, [(2.2, 1.2, 0.9, DOOR_H, "window"), (-2.2, 1.2, 0.9, DOOR_H, "window")], "ext", -1, height=tall)
+    h.wall("y", x1 - EXT / 2, yi0, yi1, [(2.6, 1.2, 0.9, DOOR_H, "window"), (-2.0, 1.0, 1.2, DOOR_H, "window")], "ext", +1, height=tall)
+    # Ground floor, inside.
+    h.wall("y", -1.1, yi0, yi1, [(2.2, 1.2, 0, DOOR_H, "arch"), (-2.2, 1.2, 0, DOOR_H, "arch")], "int")
+    h.wall("y", 1.1, yi0, yi1, [(2.9, 0.85, 0, DOOR_H, "door"), (-3.4, 0.85, 0, DOOR_H, "door")], "int")
+    h.wall("x", 0.5, 1.1 + INT / 2, x1 - EXT, [], "int")
+    h.wall("x", 0.0, x0 + EXT, -3.5, [], "int")
+    h.box("floor_wood", x0 + EXT, yi0, 0.0, -1.1, yi1, FLOOR)       # living and dining
+    h.box("floor_wood", -1.1, yi0, 0.0, 1.1, yi1, FLOOR)            # hall
+    h.box("floor_carpet", 1.1, 0.5, 0.0, x1 - EXT, yi1, FLOOR)      # den
+    h.box("floor_tile", 1.1, yi0, 0.0, x1 - EXT, 0.5, FLOOR)        # kitchen
+    # The stairs: 16 steps of 18.4 cm, 26 cm deep, from the front of the hall up towards the back; each one solid.
+    sx0, sx1, top_y = 0.0, 1.04, 1.6
+    steps, rise, run = 16, slab1 / 16, 0.26
+    for i in range(steps):
+        ya, yb = top_y - (i + 1) * run, top_y - i * run
+        h.box("floor_wood", sx0, ya, 0.0, sx1, yb, (i + 1) * rise, solid="walk")
+    hole_y0, hole_y1 = top_y - steps * run, top_y
+    # A handrail up the open side.
+    for i in range(steps):
+        ya = top_y - (i + 0.5) * run
+        h.box("trim", sx0 - 0.03, ya - 0.02, (i + 1) * rise, sx0 + 0.0, ya + 0.02, (i + 1) * rise + 0.9)
+    h.box("trim", sx0 - 0.04, hole_y0, slab1 + 0.9, sx0 + 0.01, hole_y1, slab1 + 0.95)
+    # The floor between: solid all over but the stairwell, drywall seen from below.
+    for (ax0, ay0, ax1, ay1) in ((x0 + EXT, yi0, sx0, yi1), (sx1, yi0, x1 - EXT, yi1), (sx0, yi0, sx1, hole_y0), (sx0, hole_y1, sx1, yi1)):
+        h.box("drywall", ax0, ay0, slab0, ax1, ay1, slab1, solid=True)
+    # Upstairs, outside.
+    h.wall("x", y1 - EXT / 2, x0, x1, [(-3.6, 1.2, 0.9, DOOR_H, "window"), (0.0, 0.9, 0.9, DOOR_H, "window"),
+                                      (3.4, 0.7, 1.4, DOOR_H, "window")], "ext", +1, z0=up)
+    h.wall("x", y0 + EXT / 2, x0, x1, [(-3.6, 1.2, 0.9, DOOR_H, "window"), (3.4, 1.2, 0.9, DOOR_H, "window")], "ext", -1, z0=up)
+    h.wall("y", x0 + EXT / 2, yi0, yi1, [(2.2, 1.0, 0.9, DOOR_H, "window"), (-2.2, 1.0, 0.9, DOOR_H, "window")], "ext", -1, z0=up)
+    h.wall("y", x1 - EXT / 2, yi0, yi1, [(2.6, 0.6, 1.4, DOOR_H, "window"), (-2.0, 1.0, 0.9, DOOR_H, "window")], "ext", +1, z0=up)
+    # Upstairs, inside: the landing between x -1.1 and 1.1, its rail round the stairwell.
+    h.wall("y", -1.1, yi0, yi1, [(1.8, 0.85, 0, DOOR_H, "door"), (-1.6, 0.85, 0, DOOR_H, "door")], "int", z0=up)
+    h.wall("x", 0.5, x0 + EXT, -1.1 - INT / 2, [], "int", z0=up)
+    h.wall("y", 1.1, yi0, yi1, [(2.6, 0.75, 0, DOOR_H, "door"), (-3.4, 0.85, 0, DOOR_H, "door")], "int", z0=up)
+    h.wall("x", 0.8, 1.1 + INT / 2, x1 - EXT, [], "int", z0=up)
+    h.box("trim", sx0 - 0.03, hole_y0 + 0.3, up, sx0 + 0.03, hole_y1, up + 0.95, solid=True)     # rail along the open side
+    h.box("trim", sx0, hole_y1 - 0.06, up, sx1, hole_y1, up + 0.95, solid=True)                 # and across its end
+    h.box("floor_carpet", x0 + EXT, 0.5, up, -1.1, yi1, upf)        # front bedroom
+    h.box("floor_carpet", x0 + EXT, yi0, up, -1.1, 0.5, upf)        # back bedroom
+    h.box("floor_wood", -1.1, yi0, up, sx0, yi1, upf)               # landing
+    h.box("floor_wood", sx0, yi0, up, 1.1, hole_y0, upf)
+    h.box("floor_wood", sx0, hole_y1, up, 1.1, yi1, upf)
+    h.box("floor_tile", 1.1, 0.8, up, x1 - EXT, yi1, upf)           # bathroom
+    h.box("floor_carpet", 1.1, yi0, up, x1 - EXT, 0.8, upf)         # third bedroom
+    # Steps at the doors, and the front door hung open.
+    h.box("concrete", -0.9, y1, 0.0, 0.9, y1 + 1.2, 0.15)
+    h.box("concrete", 3.6, y0 - 0.9, 0.0, 4.8, y0, 0.12)
+    hinge_x, hinge_y = 0.475, y1 - EXT
+    leaf = House()
+    leaf.box("front_door", -0.9, -0.045, 0.0, 0.0, 0.0, 2.05, fit=True)
+    ang = math.radians(-100.0)
+    for verts, faces in leaf.parts["front_door"]:
+        nv = [(hinge_x + p[0] * math.cos(ang) - p[1] * math.sin(ang), hinge_y + p[0] * math.sin(ang) + p[1] * math.cos(ang), p[2] + FLOOR)
+              for p in verts]
+        h.parts.setdefault("front_door", []).append((nv, faces))
+    q = math.pi / 2
+    h.furniture += [
+        ("Couch", x0 + EXT + 0.45, 2.2, -q), ("CoffeeTable", -3.6, 2.2, q), ("CrtTv", -1.1 - INT / 2 - 0.27, 3.4, q),
+        ("FloorLamp", -5.0, 3.8, 0.0), ("KitchenTable", -3.3, -2.2, 0.0), ("KitchenChair", -3.3, -1.55, math.pi),
+        ("KitchenChair", -3.3, -2.85, 0.0), ("Bookshelf", x1 - EXT - 0.16, 2.0, q), ("Armchair", 3.0, 2.4, 0.4),
+        ("Stove", 2.2, yi0 + 0.34, 0.0), ("KitchenCounter", 3.2, yi0 + 0.34, 0.0), ("Fridge", x1 - EXT - 0.39, -0.4, q),
+        ("SinkCabinet", x1 - EXT - 0.3, -2.0 + 1.1, q),
+        ("SingleBed", x0 + EXT + 1.0, 2.6, -q, upf), ("Nightstand", x0 + EXT + 0.23, 3.9, -q, upf),
+        ("Dresser", -1.1 - INT / 2 - 0.28, 3.4, q, upf), ("BunkBed", x0 + EXT + 1.0, -2.0, -q, upf),
+        ("ToyChest", -3.0, yi0 + 0.28, 0.0, upf), ("TeddyBear", -3.4, -0.6, 2.0, upf),
+        ("Crib", 4.6, -3.2, 0.0, upf), ("Wardrobe", 3.0, 0.8 - INT / 2 - 0.32, math.pi, upf), ("RockingChair", 2.2, -2.6, 0.5, upf),
+        ("Bathtub", 3.6, yi1 - 0.41, q, upf), ("Toilet", x1 - EXT - 0.35, 1.5, q, upf), ("PedestalSink", 1.1 + INT / 2 + 0.21, 1.6, -q, upf),
+    ]
+    h.roof(x0, x1, y0, y1, plate=up + H)
+    return h, (x0, x1, y0, y1)
+
+
 def write_part(name, part, items):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     verts, polys, uvs = [], [], []
@@ -320,15 +420,18 @@ def clutter_index():
     return {n: i for i, n in enumerate(names)}
 
 
-SIDING = {"HouseRanchA": "white", "HouseRanchB": "cream", "HouseGarageA": "blue", "HouseGarageB": "sage"}
+SIDING = {"HouseRanchA": "white", "HouseRanchB": "cream", "HouseGarageA": "blue", "HouseGarageB": "sage",
+          "HouseColonialA": "sage", "HouseColonialB": "white"}
 
 
 def main():
     index = clutter_index()
     a, ext_a = ranch(False)
     g, ext_g = ranch(True)
+    c, ext_c = colonial()
     houses = {"HouseRanchA": (a, ext_a), "HouseRanchB": (a.mirrored(), (-ext_a[1], -ext_a[0], ext_a[2], ext_a[3])),
-              "HouseGarageA": (g, ext_g), "HouseGarageB": (g.mirrored(), (-ext_g[1], -ext_g[0], ext_g[2], ext_g[3]))}
+              "HouseGarageA": (g, ext_g), "HouseGarageB": (g.mirrored(), (-ext_g[1], -ext_g[0], ext_g[2], ext_g[3])),
+              "HouseColonialA": (c, ext_c), "HouseColonialB": (c.mirrored(), (-ext_c[1], -ext_c[0], ext_c[2], ext_c[3]))}
     lines = []
     for name, (house, (hx0, hx1, hy0, hy1)) in houses.items():
         for part, items in house.parts.items():
@@ -337,27 +440,32 @@ def main():
         gx = (hx0 + 3.0) if (garage and name.endswith("A")) else ((hx1 - 3.0) if garage else 0.0)
         solids = ",\n        ".join(f"{{ {cx:.3f}f, {cy:.3f}f, {cz:.3f}f, {sx:.3f}f, {sy:.3f}f, {sz:.3f}f }}"
                                     for (cx, cy, cz, sx, sy, sz) in house.solids)
-        furn = ",\n        ".join(f"{{ {index[k]}, {x:.3f}f, {y:.3f}f, {yaw:.4f}f }} /* {k} */" for (k, x, y, yaw) in house.furniture)
-        door = -2.4 if name.endswith("A") else 2.4
-        lines.append((name, hx0, hx1, hy0, hy1, garage, gx, solids, furn, len(house.solids), len(house.furniture), door))
+        furn = ",\n        ".join(f"{{ {index[f[0]]}, {f[1]:.3f}f, {f[2]:.3f}f, {f[3]:.4f}f, {(f[4] if len(f) > 4 else FLOOR):.3f}f }} /* {f[0]} */"
+                                  for f in house.furniture)
+        door = 0.0 if "Colonial" in name else (-2.4 if name.endswith("A") else 2.4)
+        walks = ", ".join(f"{{ {cx:.3f}f, {cy:.3f}f, {cz:.3f}f, {sx:.3f}f, {sy:.3f}f, {sz:.3f}f }}" for (cx, cy, cz, sx, sy, sz) in house.walkables)
+        lines.append((name, hx0, hx1, hy0, hy1, garage, gx, solids, furn, len(house.solids), len(house.furniture), door, walks, len(house.walkables)))
         print(name, {p: len(i) for p, i in house.parts.items()}, len(house.solids), "solids")
     with open(HEADER, "w") as f:
         f.write("#pragma once\n\n// Generated by Tools/Levels/make_houses.py: Level 9's houses, their solid boxes and furniture spots.\n")
         f.write("// Local frame: x across the front, y towards the street (front door on +y), z up; metres.\n\n")
         f.write("namespace NoclipProtocol::Suburb\n{\n")
         f.write("    struct LocalBox { float m_cx, m_cy, m_cz, m_sx, m_sy, m_sz; };\n")
-        f.write("    struct Furniture { int m_kind; float m_x, m_y, m_yaw; }; // ClutterCatalog kind; front +y at yaw 0\n\n")
-        for (name, hx0, hx1, hy0, hy1, garage, gx, solids, furn, ns, nf, door) in lines:
+        f.write("    struct Furniture { int m_kind; float m_x, m_y, m_yaw, m_z; }; // ClutterCatalog kind; front +y at yaw 0; z: its floor\n\n")
+        for (name, hx0, hx1, hy0, hy1, garage, gx, solids, furn, ns, nf, door, walks, nw) in lines:
             f.write(f"    constexpr LocalBox {name}Solids[{ns}] = {{\n        {solids}\n    }};\n")
             f.write(f"    constexpr Furniture {name}Furniture[{nf}] = {{\n        {furn}\n    }};\n")
+            if nw:
+                f.write(f"    constexpr LocalBox {name}Walkables[{nw}] = {{ {walks} }};\n")
         f.write("\n    struct House\n    {\n        const char* m_prefab;\n        float m_minX, m_maxX, m_minY, m_maxY; // the walls' footprint\n")
         f.write("        bool m_garage;\n        float m_garageX;  // the garage door's middle (the driveway), when it has one\n")
         f.write("        float m_doorX;    // the front door's middle (the front walk)\n")
-        f.write("        const LocalBox* m_solids;\n        int m_solidCount;\n        const Furniture* m_furniture;\n        int m_furnitureCount;\n    };\n\n")
+        f.write("        const LocalBox* m_solids;\n        int m_solidCount;\n        const Furniture* m_furniture;\n        int m_furnitureCount;\n")
+        f.write("        const LocalBox* m_walkables; // stair steps: floors to stand on, not walls\n        int m_walkableCount;\n    };\n\n")
         f.write(f"    constexpr int HouseCount = {len(lines)};\n    constexpr House Houses[HouseCount] = {{\n")
-        for (name, hx0, hx1, hy0, hy1, garage, gx, solids, furn, ns, nf, door) in lines:
+        for (name, hx0, hx1, hy0, hy1, garage, gx, solids, furn, ns, nf, door, walks, nw) in lines:
             f.write(f'        {{ "prefabs/suburb/{name.lower()}.spawnable", {hx0:.2f}f, {hx1:.2f}f, {hy0:.2f}f, {hy1:.2f}f, '
-                    f'{"true" if garage else "false"}, {gx:.2f}f, {door:.2f}f, {name}Solids, {ns}, {name}Furniture, {nf} }},\n')
+                    f'{"true" if garage else "false"}, {gx:.2f}f, {door:.2f}f, {name}Solids, {ns}, {name}Furniture, {nf}, {(name + "Walkables") if nw else "nullptr"}, {nw} }},\n')
         f.write("    };\n} // namespace NoclipProtocol::Suburb\n")
     print("wrote", HEADER.relative_to(ROOT))
 

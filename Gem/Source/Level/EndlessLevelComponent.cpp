@@ -495,8 +495,10 @@ namespace NoclipProtocol
             return;
         }
         auto collider = AZStd::make_shared<Physics::ColliderConfiguration>();
-        chunk.m_solidBodies.reserve(chunk.m_solids.size());
-        for (const Level0::Box& b : chunk.m_solids)
+        chunk.m_solidBodies.reserve(chunk.m_solids.size() + chunk.m_walkables.size());
+        AZStd::vector<Level0::Box> bodies(chunk.m_solids.begin(), chunk.m_solids.end());
+        bodies.insert(bodies.end(), chunk.m_walkables.begin(), chunk.m_walkables.end());
+        for (const Level0::Box& b : bodies)
         {
             AzPhysics::StaticRigidBodyConfiguration body;
             body.m_debugName = "LevelSolid";
@@ -1667,6 +1669,7 @@ namespace NoclipProtocol
         {
             chunk.m_solids.push_back(blocker);
         }
+        chunk.m_walkables.assign(layout.m_walkables.begin(), layout.m_walkables.end());
         AddSolidBodies(chunk);
         m_chunks.emplace(Key(chunkX, chunkY), AZStd::move(chunk));
     }
@@ -1854,6 +1857,7 @@ namespace NoclipProtocol
             }
         }
         // Level 9's houses (Tools/Levels/make_houses.py, make_house_prefabs.py).
+        static_assert(Suburb::HouseCount <= 6, "m_houseAssets is too small for SuburbHouses.h");
         for (int i = 0; i < Suburb::HouseCount; ++i)
         {
             m_houseAssets[i] = {};

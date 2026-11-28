@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Tools" / "Monsters"))
 from make_monster_prefab import _guid  # noqa: E402
 
-SIDING = {"HouseRanchA": "white", "HouseRanchB": "cream", "HouseGarageA": "blue", "HouseGarageB": "sage"}
+SIDING = {"HouseRanchA": "white", "HouseRanchB": "cream", "HouseGarageA": "blue", "HouseGarageB": "sage",
+          "HouseColonialA": "sage", "HouseColonialB": "white"}
 MATERIAL = {"drywall": "drywall", "floor_wood": "wood_floor", "floor_carpet": "carpet", "floor_tile": "tile",
             "roof": "roof", "concrete": "concrete", "trim": "trim", "glass": "glass", "front_door": "front_door",
             "garage_door": "garage_door"}
