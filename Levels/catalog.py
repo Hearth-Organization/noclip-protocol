@@ -54,7 +54,7 @@ add(8, "Cave System", "fan", "caves", "wet rock tunnels, stalactites, rope bridg
     ["Hound", "Scp939", "Clump"], "Echoes: shots carry twice as far")
 add(9, "The Suburbs", "fan", "outdoor", "endless night-time suburbs, every house the same, streetlights", "dim", 4,
     ["Skinstealer", "Hound", "Faceling"], "Houses are rooms to search; never stay out after the streetlights die")
-add(10, "Field of Wheat", "fan", "outdoor", "a wheat field to every horizon under an overcast sky, a few barns", "bright", 1,
+add(10, "Field of Wheat", "fan", "outdoor", "a wheat field to every horizon under an overcast sky, a few barns", "normal", 1,
     [], "Safe and calm; crops and water: farmland for the base")
 add(11, "Endless City", "fan", "outdoor", "empty city blocks, skyscrapers, no people", "normal", 2,
     ["Wretch", "Faceling"], "Shops to loot; climbing a tower shows the city never ends")
@@ -359,6 +359,7 @@ SURFACE_FIXES = {
     90: ("plaster", "plaster", "plaster"), 95: ("wallpaper", "carpet", "ceilingtile"), 99: ("plaster", "carpet", "ceilingtile"),
 }
 SURFACE_FIXES = {MOVED.get(n, n): v for n, v in SURFACE_FIXES.items()}  # written with the old numbers
+SURFACE_FIXES[10] = ("wood", "dirt", "sky")  # Level 10: earth between the crops (BuildFields lays the rest)
 # The wiki levels' own surfaces and tints, by hand from their pages (wall, floor, ceiling, tint or None to keep).
 WIKI_SURFACES = {
     14: ("wood", "grass", "sky", (1.0, 0.5, 0.5)), 16: ("wood", "grass", "sky", None), 20: ("plaster", "carpet", "ceilingtile", (1.0, 0.97, 0.92)),

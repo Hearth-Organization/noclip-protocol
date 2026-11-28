@@ -205,7 +205,7 @@ namespace NoclipProtocol
         void SetUpOutdoors(float deltaTime);
         AZ::Data::Asset<AzFramework::Spawnable> m_houseAssets[6]; // Level 9's houses (SuburbHouses.h: HouseCount)
         AZStd::vector<AZ::Data::Asset<AzFramework::Spawnable>> m_suburbPropAssets; // and its street and yard props (SuburbProps.h)
-        AZ::Data::Asset<AzFramework::Spawnable> m_landmarkAssets[8]; // tree, house, street lamp; lit and flickering street lamps; grass (short, long, dry)
+        AZ::Data::Asset<AzFramework::Spawnable> m_landmarkAssets[14]; // tree, house, street lamp; lit and flickering street lamps; grass (short, long, dry); Level 10: wheat, barley, field tree, shrub, barn, shed
         AZ::Data::AssetId m_sceneMaterials[3];
         // The sun or moon you can see (the owner, Nov 28: "make the moon and sun visible"): a glowing disc far off,
         // opposite the way the sunlight falls, kept round the player like the sky.

@@ -35,7 +35,7 @@ namespace NoclipProtocol::Level0
         float m_darkZoneShare = 0.4f;  // share of the world inside dark zones (dead / missing lights)
         float m_darkZoneScale = 3.5f;  // dark zones are about this many cells across
         float m_decalChance = 0.3f;    // chance a cell gets a floor stain
-        int m_scene = 0;               // a hand-built outdoor scene instead of the open ground: 1 = Level 9's suburb (the wiki's)
+        int m_scene = 0;               // a hand-built outdoor scene instead of the open ground: 1 = Level 9's suburb, 2 = Level 10's fields (the wiki's)
         float m_lightShare = 1.0f;     // share of the lights that would work which really do, every level (owner, Nov 28: "turn off some lights on every level ... so it's not all blown out")
         float m_workingLights = 0.66f; // share of lights in lit areas that work; lower = more dead and flickering (ray tracing uses 0.33)
 
@@ -132,6 +132,7 @@ namespace NoclipProtocol::Level0
         // Outdoor scenes (m_scene): road surface, raised sidewalks, and the things standing on them.
         std::vector<Box> m_roads;
         std::vector<Box> m_sidewalks;
+        std::vector<Box> m_pools;     // still water surfaces (Level 10's lakes), drawn with the scene's third material
         struct Placed
         {
             Point m_at;

@@ -15,7 +15,7 @@ namespace NoclipProtocol::Catalog
         { "assets/materials/catalog/tile_387a6196.azmaterial", "assets/materials/catalog/water_ab6b1d73.azmaterial", "assets/materials/catalog/plaster_f4c8adfe.azmaterial" },  // Level 7
         { "assets/materials/catalog/rock_ca9ee1d4.azmaterial", "assets/materials/catalog/rock_12bcfd2a.azmaterial", "assets/materials/catalog/rock_12bcfd2a.azmaterial" },  // Level 8
         { "assets/materials/catalog/concrete_71266075.azmaterial", "assets/materials/catalog/grass_59901813.azmaterial", "assets/materials/catalog/sky_9958827a.azmaterial" },  // Level 9
-        { "assets/materials/catalog/wood_3ac6520c.azmaterial", "assets/materials/catalog/grass_abd098a8.azmaterial", "assets/materials/catalog/sky_5f280a4b.azmaterial" },  // Level 10
+        { "assets/materials/catalog/wood_3ac6520c.azmaterial", "assets/materials/catalog/dirt_8df4932b.azmaterial", "assets/materials/catalog/sky_1ab8d4e2.azmaterial" },  // Level 10
         { "assets/materials/catalog/concrete_71266075.azmaterial", "assets/materials/catalog/concrete_60eff111.azmaterial", "assets/materials/catalog/sky_1ab8d4e2.azmaterial" },  // Level 11
         { "assets/materials/catalog/metal_f8bf54ca.azmaterial", "assets/materials/catalog/concrete_b76e51b7.azmaterial", "assets/materials/catalog/metal_f41feff2.azmaterial" },  // Level 12
         { "assets/materials/catalog/wallpaper_fd02a9ee.azmaterial", "assets/materials/catalog/carpet_beda9eb9.azmaterial", "assets/materials/catalog/ceilingtile_2d8a273d.azmaterial" },  // Level 13

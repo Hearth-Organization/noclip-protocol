@@ -1391,10 +1391,10 @@ namespace NoclipProtocol
             landmarks = landmarks && m_landmarkAssets[i].IsReady();
         }
         const size_t landmarkTickets = chunk.m_tickets.size();
-        int ticketOf[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+        int ticketOf[14] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
         if (landmarks)
         {
-            for (int i = 0; i < 8; ++i)
+            for (int i = 0; i < 14; ++i)
             {
                 if (m_landmarkAssets[i].IsReady())
                 {
@@ -1429,11 +1429,15 @@ namespace NoclipProtocol
         {
             SpawnBox(chunk.m_tickets[PieceFloor], walk, true, 0.0f, false, 5);
         }
+        for (const Level0::Box& pool : layout.m_pools)
+        {
+            SpawnBox(chunk.m_tickets[PieceFloor], pool, true, 0.0f, false, 6);
+        }
         if (landmarks)
         {
             for (const Level0::ChunkLayout::Placed& placed : layout.m_placed)
             {
-                const int kind = AZStd::clamp(placed.m_kind, 0, 7);
+                const int kind = AZStd::clamp(placed.m_kind, 0, 13);
                 if (ticketOf[kind] < 0)
                 {
                     continue;
@@ -1807,11 +1811,14 @@ namespace NoclipProtocol
         }
         if (IsOutdoors())
         {
-            static const char* const landmarks[8] = { "prefabs/landmarks/tree.spawnable", "prefabs/landmarks/house.spawnable",
+            static const char* const landmarks[14] = { "prefabs/landmarks/tree.spawnable", "prefabs/landmarks/house.spawnable",
                                                       "prefabs/landmarks/streetlamp.spawnable", "prefabs/landmarks/streetlamplit.spawnable",
                                                       "prefabs/landmarks/streetlampflicker.spawnable", "prefabs/foliage/grasspatchshort.spawnable",
-                                                      "prefabs/foliage/grasspatchlong.spawnable", "prefabs/foliage/grasspatchdry.spawnable" };
-            for (int i = 0; i < 8; ++i)
+                                                      "prefabs/foliage/grasspatchlong.spawnable", "prefabs/foliage/grasspatchdry.spawnable",
+                                                      "prefabs/fields/wheatpatch.spawnable", "prefabs/fields/barleypatch.spawnable",
+                                                      "prefabs/fields/fieldtree.spawnable", "prefabs/fields/fieldshrub.spawnable",
+                                                      "prefabs/fields/barn.spawnable", "prefabs/fields/shed.spawnable" };
+            for (int i = 0; i < 14; ++i)
             {
                 AZ::Data::AssetId id;
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(id, &AZ::Data::AssetCatalogRequests::GetAssetIdByPath, landmarks[i],
@@ -1854,6 +1861,19 @@ namespace NoclipProtocol
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
                 AZ_Warning("NoclipProtocol", m_sceneMaterials[i].IsValid(), "Suburb: '%s' not found", scene[i]);
+            }
+        }
+        else if (AZStd::string(level.m_name).find("Wheat") != AZStd::string::npos)
+        {
+            // Level 10, the wiki's "Bumper Crop" (Level0Layout BuildFields): dirt roads, farmyard earth, still lakes.
+            m_settings.m_scene = 2;
+            static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
+                "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/field_water.azmaterial" };
+            for (int i = 0; i < 3; ++i)
+            {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+                AZ_Warning("NoclipProtocol", m_sceneMaterials[i].IsValid(), "Fields: '%s' not found", scene[i]);
             }
         }
         // Level 9's street and yard props (Tools/Levels/make_suburb_props.py).

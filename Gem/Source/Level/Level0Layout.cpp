@@ -647,6 +647,148 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 10, the wiki's "Bumper Crop": endless wheat and barley in 50 m plots split by rows of trees and shrubs,
+        // a dirt road every third line, still lakes, empty barns and sheds. Kinds: 5-7 grass, 8 wheat, 9 barley,
+        // 10 tree, 11 shrub, 12 barn, 13 shed (EndlessLevelComponent's landmarks). Every fifth cell (10 m) is a line.
+        constexpr int FieldPeriod = 5;
+
+        void BuildPlot(const Settings& settings, ChunkLayout& layout, int px, int py, float cell)
+        {
+            const float x0 = (static_cast<float>(px * FieldPeriod) + 1.0f) * cell;
+            const float y0 = (static_cast<float>(py * FieldPeriod) + 1.0f) * cell;
+            const float size = static_cast<float>(FieldPeriod - 1) * cell; // 40 m
+            const uint64_t h = Hash(settings.m_seed, TagProp, px * 7919 + 13, py * 104729 + 7);
+            const float roll = Unit(h);
+            const int crop = roll < 0.52f ? 8 : (roll < 0.8f ? 9 : (roll < 0.87f ? 0 : (roll < 0.93f ? 1 : 2))); // 0 fallow, 1 lake, 2 farmyard
+            struct Rect { float x0, y0, x1, y1; };
+            std::vector<Rect> bare;
+            if (crop == 1)
+            {
+                // A still lake: dark glassy water in the middle, a margin of long grass.
+                const float lake = 28.0f;
+                layout.m_pools.push_back(Box{ x0 + size * 0.5f, y0 + size * 0.5f, 0.03f, lake, lake, 0.02f });
+                bare.push_back(Rect{ x0 + (size - lake) * 0.5f + 0.5f, y0 + (size - lake) * 0.5f + 0.5f, x0 + (size + lake) * 0.5f - 0.5f, y0 + (size + lake) * 0.5f - 0.5f });
+            }
+            if (crop == 2)
+            {
+                // A farmyard in one corner: bare earth, an empty barn with its doors open, a tool shed.
+                const int corner = static_cast<int>(Mix(h ^ 3) % 4ull);
+                const float yx = corner & 1 ? x0 + size - 22.0f : x0, yy = corner & 2 ? y0 + size - 22.0f : y0;
+                layout.m_sidewalks.push_back(Box{ yx + 11.0f, yy + 11.0f, 0.015f, 22.0f, 22.0f, 0.01f });
+                bare.push_back(Rect{ yx, yy, yx + 22.0f, yy + 22.0f });
+                const int q = static_cast<int>(Mix(h ^ 4) % 2ull) * 2;           // barn doors face along Y, either way
+                const float bx = yx + 8.0f, by = yy + 11.0f;
+                layout.m_placed.push_back({ Point{ bx, by, 0.0f }, static_cast<float>(q) * 1.5707963f, 12 });
+                // Its walls (10 x 14 m, 4.2 m high): the long sides whole, each gable end with a 3.6 m doorway.
+                layout.m_blockers.push_back(Box{ bx - 4.91f, by, 2.1f, 0.18f, 14.0f, 4.2f });
+                layout.m_blockers.push_back(Box{ bx + 4.91f, by, 2.1f, 0.18f, 14.0f, 4.2f });
+                for (float end : { -6.91f, 6.91f })
+                {
+                    layout.m_blockers.push_back(Box{ bx - 3.4f, by + end, 2.1f, 3.2f, 0.18f, 4.2f });
+                    layout.m_blockers.push_back(Box{ bx + 3.4f, by + end, 2.1f, 3.2f, 0.18f, 4.2f });
+                }
+                const float sx = yx + 18.5f, sy = yy + (corner & 2 ? 4.0f : 18.0f);
+                layout.m_placed.push_back({ Point{ sx, sy, 0.0f }, static_cast<float>(Mix(h ^ 5) % 4ull) * 1.5707963f, 13 });
+                layout.m_blockers.push_back(Box{ sx, sy, 1.2f, 3.4f, 3.4f, 2.4f });
+            }
+            // The crop (or grass) in 8 m patches, never on the yard or the water; quarter turns so patches meet.
+            const float patch = 8.0f;
+            const int count = static_cast<int>(size / patch);
+            for (int i = 0; i < count; ++i)
+            {
+                for (int j = 0; j < count; ++j)
+                {
+                    const float cx = x0 + (static_cast<float>(i) + 0.5f) * patch, cy = y0 + (static_cast<float>(j) + 0.5f) * patch;
+                    bool clear = true;
+                    for (const Rect& r : bare)
+                    {
+                        clear = clear && !(cx + patch * 0.5f > r.x0 && cx - patch * 0.5f < r.x1 && cy + patch * 0.5f > r.y0 && cy - patch * 0.5f < r.y1);
+                    }
+                    const uint64_t g = Mix(h ^ (100 + i * count + j));
+                    const float yaw = static_cast<float>((g >> 20) & 3ull) * 1.5707963f;
+                    if (!clear)
+                    {
+                        if (crop == 1)
+                        {
+                            continue;
+                        }
+                        continue;
+                    }
+                    int kind = crop == 8 || crop == 9 ? crop : (Unit(g) < 0.6f ? 6 : 7);
+                    if (crop == 1 || crop == 2)
+                    {
+                        kind = Unit(g) < 0.5f ? 8 : 6; // round a lake or a yard: some wheat, some grass
+                    }
+                    layout.m_placed.push_back({ Point{ cx, cy, 0.0f }, yaw, kind });
+                }
+            }
+        }
+
+        void BuildFields(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            auto line = [](int g) { return Mod(g, FieldPeriod) == 0; };
+            auto roadLine = [](int g) { return Mod(FloorDiv(g, FieldPeriod), 3) == 0; };
+            for (int x = 0; x < n; ++x)
+            {
+                for (int y = 0; y < n; ++y)
+                {
+                    const int gx = baseX + x, gy = baseY + y;
+                    const float x0 = static_cast<float>(gx) * cell, y0 = static_cast<float>(gy) * cell;
+                    const float cx = x0 + cell * 0.5f, cy = y0 + cell * 0.5f;
+                    const bool lx = line(gx), ly = line(gy);
+                    const uint64_t h = Hash(settings.m_seed, TagProp, gx, gy);
+                    if (!lx && !ly)
+                    {
+                        if (Mod(gx, FieldPeriod) == 1 && Mod(gy, FieldPeriod) == 1)
+                        {
+                            BuildPlot(settings, layout, FloorDiv(gx, FieldPeriod), FloorDiv(gy, FieldPeriod), cell);
+                        }
+                        continue;
+                    }
+                    const bool roadX = lx && roadLine(gx), roadY = ly && roadLine(gy);
+                    if (roadX || roadY)
+                    {
+                        // A dirt road 5 m wide down the middle of the line (a crossing is a square), short grass either side.
+                        const float wx = roadX ? 5.0f : cell, wy = roadY ? 5.0f : cell;
+                        layout.m_roads.push_back(Box{ cx, cy, 0.012f, roadX && roadY ? 5.0f : wx, roadX && roadY ? 5.0f : wy, 0.02f });
+                        if (roadX && roadY)
+                        {
+                            layout.m_roads.push_back(Box{ cx, cy, 0.012f, cell, 5.0f, 0.02f });
+                            layout.m_roads.push_back(Box{ cx, cy, 0.012f, 5.0f, cell, 0.02f });
+                        }
+                        continue;
+                    }
+                    // A row of trees and shrubs along the line, long grass at their feet.
+                    const bool alongY = lx; // the line x = gx runs along Y
+                    for (int k = 0; k < 2; ++k)
+                    {
+                        const float t = (static_cast<float>(k) + 0.5f) * cell * 0.5f;
+                        const float px = alongY ? cx + (Unit(Mix(h ^ (10 + k))) - 0.5f) * 1.2f : x0 + t;
+                        const float py = alongY ? y0 + t : cy + (Unit(Mix(h ^ (10 + k))) - 0.5f) * 1.2f;
+                        const float pick = Unit(Mix(h ^ (20 + k)));
+                        if (pick < 0.12f)
+                        {
+                            continue; // a gap in the row
+                        }
+                        const int kind = pick < 0.55f ? 10 : 11;
+                        layout.m_placed.push_back({ Point{ px, py, 0.0f }, Unit(Mix(h ^ (30 + k))) * 6.2831853f, kind });
+                        if (kind == 10)
+                        {
+                            layout.m_blockers.push_back(Box{ px, py, 2.4f, 0.7f, 0.7f, 4.8f });
+                        }
+                        layout.m_placed.push_back({ Point{ alongY ? cx : x0 + t, alongY ? y0 + t : cy, 0.0f },
+                            static_cast<float>(Mix(h ^ (40 + k)) % 4ull) * 1.5707963f, Unit(Mix(h ^ (50 + k))) < 0.7f ? 6 : 7 });
+                    }
+                }
+            }
+        }
+
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -1544,6 +1686,10 @@ namespace NoclipProtocol::Level0
         if (settings.m_scene == 1)
         {
             BuildSuburb(settings, layout, baseX, baseY, n, cell);
+        }
+        else if (settings.m_scene == 2)
+        {
+            BuildFields(settings, layout, baseX, baseY, n, cell);
         }
         return layout;
     }

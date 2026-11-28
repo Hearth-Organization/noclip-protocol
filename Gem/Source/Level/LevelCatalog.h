@@ -36,7 +36,7 @@ namespace NoclipProtocol::Catalog
         { 7, "Thalassophobia", true, 5, 3, 4, 0x10800u, { 1.00f, 0.93f, 0.80f }, "Swim through; something big moves below (never seen)", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 8, "Cave System", true, 4, 3, 4, 0x1200620u, { 1.00f, 0.93f, 0.80f }, "Echoes: shots carry twice as far", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 9, "The Suburbs", true, 3, 2, 4, 0xa2u, { 0.55f, 0.70f, 1.00f }, "Houses are rooms to search; never stay out after the streetlights die", 2, { 0.020f, 0.025f, 0.045f }, 55.0f },
-        { 10, "Field of Wheat", true, 3, 0, 1, 0x0u, { 1.00f, 0.93f, 0.80f }, "Safe and calm; crops and water: farmland for the base", 0, { 0.660f, 0.680f, 0.720f }, 300.0f },
+        { 10, "Field of Wheat", true, 3, 1, 1, 0x0u, { 1.00f, 0.93f, 0.80f }, "Safe and calm; crops and water: farmland for the base", 0, { 0.660f, 0.680f, 0.720f }, 300.0f },
         { 11, "Endless City", true, 3, 1, 2, 0x42u, { 1.00f, 0.93f, 0.80f }, "Shops to loot; climbing a tower shows the city never ends", 0, { 0.620f, 0.680f, 0.760f }, 400.0f },
         { 12, "The Matrix", true, 2, 1, 1, 0x0u, { 1.00f, 0.93f, 0.80f }, "A crossroads: each door opens onto another level", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 13, "Infinite Apartments", true, 0, 1, 2, 0x82u, { 1.00f, 0.93f, 0.80f }, "Kitchens with food in the fridges", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
