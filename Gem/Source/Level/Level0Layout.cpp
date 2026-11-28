@@ -1977,6 +1977,282 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 21, the wiki's "Numbered Doors": four long hallways meeting at a small open square that holds chairs and a
+        // desk. Doors line both sides of the halls at random intervals: numbered, sandstone, plain, some with a smiley
+        // face. In the hall to the right of the desk, a door under a red neon EXIT sign. The square: 12 m, at the origin.
+        void BuildDoorHalls(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_clutter.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float h = settings.m_ceilingHeight, t = 0.2f, Sq = 6.0f, Hw = 1.6f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto wall = [&](float xa, float ya, float xb, float yb)
+            {
+                const bool alongX = std::fabs(yb - ya) < 1.0e-3f;
+                float a = alongX ? std::min(xa, xb) : std::min(ya, yb), b = alongX ? std::max(xa, xb) : std::max(ya, yb);
+                const float fixed = alongX ? ya : xa;
+                const float lo = alongX ? cx0 : cy0, hi = alongX ? cx1 : cy1, flo = alongX ? cy0 : cx0, fhi = alongX ? cy1 : cx1;
+                if (fixed < flo || fixed >= fhi)
+                {
+                    return;
+                }
+                a = std::max(a, lo);
+                b = std::min(b, hi);
+                const int pieces = static_cast<int>(std::ceil((b - a) / 3.0f - 1.0e-3f));
+                for (int i = 0; i < pieces; ++i)
+                {
+                    const float p0 = a + (b - a) * static_cast<float>(i) / static_cast<float>(pieces);
+                    const float p1 = a + (b - a) * static_cast<float>(i + 1) / static_cast<float>(pieces);
+                    layout.m_walls.push_back(alongX ? Box{ (p0 + p1) * 0.5f, fixed, h * 0.5f, p1 - p0, t, h }
+                                                    : Box{ fixed, (p0 + p1) * 0.5f, h * 0.5f, t, p1 - p0, h });
+                }
+            };
+            auto put = [&](const char* name, float x, float y, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y))
+                {
+                    layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, 0.0f }, yaw, k });
+                }
+            };
+            const float P = 1.5707963f, Pi = 3.1415927f;
+            // The square's walls, open where the four halls leave it.
+            for (int s = 0; s < 4; ++s)
+            {
+                const float sx = (s & 1) ? 1.0f : -1.0f;
+                if (s < 2)
+                {
+                    wall(sx * Sq, -Sq, sx * Sq, -Hw);
+                    wall(sx * Sq, Hw, sx * Sq, Sq);
+                }
+                else
+                {
+                    wall(-Sq, sx * Sq, -Hw, sx * Sq);
+                    wall(Hw, sx * Sq, Sq, sx * Sq);
+                }
+            }
+            put("OfficeDesk", 0.0f, 1.0f, 0.0f);
+            put("OfficeChair", 0.0f, 0.2f, 0.0f);
+            put("PlasticChair", -3.0f, -3.0f, 0.8f);
+            put("PlasticChair", 3.2f, -2.6f, -0.6f);
+            put("PlasticChair", -2.6f, 3.4f, 2.4f);
+            if (inChunk(2.0f, 2.0f)) { layout.m_lights.push_back(Light{ Point{ 2.0f, 2.0f, h }, LightState::Working }); }
+            if (inChunk(-2.0f, -2.0f)) { layout.m_lights.push_back(Light{ Point{ -2.0f, -2.0f, h }, LightState::Working }); }
+            // The four halls: walls either side out to forever, doors in them, lights down the middle.
+            static const char* const doors[3] = { "DoorInWall", "DoorInWall", "LoneDoor" };
+            for (int dir = 0; dir < 4; ++dir)
+            {
+                const bool alongX = dir < 2;
+                const float sign = (dir % 2 == 0) ? 1.0f : -1.0f;
+                // The span of this hall inside the chunk, along its length.
+                const float lo = alongX ? cx0 : cy0, hi = alongX ? cx1 : cy1;
+                const float a0 = sign > 0 ? std::max(lo, Sq) : lo, a1 = sign > 0 ? hi : std::min(hi, -Sq);
+                if (a1 <= a0)
+                {
+                    continue;
+                }
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    if (alongX)
+                    {
+                        wall(a0, side * Hw, a1, side * Hw);
+                    }
+                    else
+                    {
+                        wall(side * Hw, a0, side * Hw, a1);
+                    }
+                }
+                for (float a = std::ceil(a0 / 2.0f) * 2.0f; a < a1; a += 2.0f)
+                {
+                    const uint64_t g = Hash(settings.m_seed, TagExit, dir, static_cast<int64_t>(a), 21);
+                    if (std::fmod(std::fabs(a), 8.0f) < 0.5f)
+                    {
+                        const float r = Unit(Mix(g ^ 5));
+                        const LightState state = r < 0.75f ? LightState::Working : (r < 0.88f ? LightState::Flickering : LightState::Dead);
+                        if (alongX ? inChunk(a, 0.0f) : inChunk(0.0f, a))
+                        {
+                            layout.m_lights.push_back(Light{ alongX ? Point{ a, 0.0f, h } : Point{ 0.0f, a, h }, state });
+                        }
+                    }
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        const uint64_t d = Mix(g ^ static_cast<uint64_t>(side + 2));
+                        if (Unit(d) > 0.4f)
+                        {
+                            continue;
+                        }
+                        // On the wall's face, facing into the hall.
+                        const float off = side * (Hw - 0.15f);
+                        const float yaw = alongX ? (side > 0 ? Pi : 0.0f) : (side > 0 ? P : -P);
+                        put(doors[Mix(d ^ 1) % 3ull], alongX ? a : off, alongX ? off : a, yaw);
+                    }
+                }
+            }
+            // The EXIT: in the hall to the right of the desk (+X), 10 m along, under its red neon sign.
+            if (inChunk(10.0f, Hw))
+            {
+                layout.m_exits.push_back(ChunkLayout::Exit{ Point{ 10.0f, Hw - 0.1f, 0.0f }, 0.0f, 0, 0.0f, 0.0f });
+            }
+        }
+
+        // Level 22, the wiki's ruined car park: an endless multi-storey car park gone to ruin. Concrete pillars and low
+        // slabs, rows of parking bays full of rusted, gutted 1950s cars, shopping trolleys of supplies, rubble, girders
+        // and rebar everywhere, and the camps of those who lived here: tents and shacks, sleeping bags, cookers.
+        // World space: a 6 m driving lane every 16 m along Y, 5 m bays either side, pillars every 7.5 m on the bay lines.
+        void BuildCarPark(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_clutter.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float h = settings.m_ceilingHeight;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto put = [&](const char* name, float x, float y, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y))
+                {
+                    layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, 0.0f }, yaw, k });
+                }
+            };
+            const float P = 1.5707963f, Pi = 3.1415927f;
+            constexpr float Row = 16.0f, Bay = 2.5f, Span = 7.5f;
+            for (int ry = static_cast<int>(std::floor(cy0 / Row)) - 1; static_cast<float>(ry) * Row < cy1 + Row; ++ry)
+            {
+                const float Y0 = static_cast<float>(ry) * Row; // bays y 0..5, lane 5..11, bays 11..16
+                for (int bx = static_cast<int>(std::floor(cx0 / Bay)); static_cast<float>(bx) * Bay < cx1; ++bx)
+                {
+                    const float x = (static_cast<float>(bx) + 0.5f) * Bay;
+                    for (int side = 0; side < 2; ++side)
+                    {
+                        const float y = side == 0 ? Y0 + 2.6f : Y0 + 13.4f;
+                        const uint64_t g = Hash(settings.m_seed, TagProp, bx, ry * 2 + side, 22);
+                        const float r = Unit(g);
+                        // Nose in toward the bay's back, facing the lane... or what is left of them.
+                        const float yaw = (side == 0 ? 0.0f : Pi) + (Unit(Mix(g ^ 1)) - 0.5f) * 0.25f;
+                        if (r < 0.42f)
+                        {
+                            put("WreckedCar", x, y, yaw);
+                        }
+                        else if (r < 0.5f)
+                        {
+                            put(Unit(Mix(g ^ 2)) < 0.5f ? "CarGrey" : "CarBlue", x, y, yaw);
+                        }
+                        else if (r < 0.58f)
+                        {
+                            put("ShoppingCart", x + (Unit(Mix(g ^ 3)) - 0.5f), y, Unit(Mix(g ^ 4)) * 6.28f);
+                        }
+                    }
+                }
+                // Pillars on the bay lines (back of the bays, both rows), every 7.5 m.
+                for (int px = static_cast<int>(std::floor(cx0 / Span)); static_cast<float>(px) * Span < cx1; ++px)
+                {
+                    const float x = static_cast<float>(px) * Span;
+                    for (float y : { Y0 + 0.3f, Y0 + 5.2f, Y0 + 10.8f })
+                    {
+                        if (inChunk(x, y))
+                        {
+                            const uint64_t g = Hash(settings.m_seed, TagProp, px, static_cast<int64_t>(y * 10.0f), 221);
+                            if (Unit(g) < 0.08f)
+                            {
+                                // A pillar mined away to a stump, its rubble round it.
+                                layout.m_pillars.push_back(Box{ x, y, 0.4f, 0.8f, 0.8f, 0.8f });
+                                put("RebarBundle", x + 0.9f, y, Unit(Mix(g ^ 1)) * 6.28f);
+                                put("CinderBlocks", x - 0.8f, y + 0.6f, 0.0f);
+                                continue;
+                            }
+                            layout.m_pillars.push_back(Box{ x, y, h * 0.5f, 0.8f, 0.8f, h });
+                        }
+                    }
+                    // Lights over the lane, most dead.
+                    if (inChunk(x, Y0 + 8.0f))
+                    {
+                        const float r = Unit(Hash(settings.m_seed, TagLight, px, ry, 22));
+                        layout.m_lights.push_back(Light{ Point{ x, Y0 + 8.0f, h }, r < 0.6f ? LightState::Working : (r < 0.75f ? LightState::Flickering : LightState::Dead) });
+                    }
+                    // Rubble, girders and junk in the lanes.
+                    const uint64_t j = Hash(settings.m_seed, TagClutter, px, ry, 22);
+                    if (Unit(j) < 0.3f)
+                    {
+                        static const char* const junk[6] = { "CinderBlocks", "RebarBundle", "CementBags", "TireStack", "OilBarrel", "TrashBags" };
+                        put(junk[Mix(j ^ 1) % 6ull], x + Unit(Mix(j ^ 2)) * Span, Y0 + 6.0f + Unit(Mix(j ^ 3)) * 4.0f, Unit(Mix(j ^ 4)) * 6.28f);
+                    }
+                }
+                // Camps: now and then a stretch of lane taken over by tents and shacks.
+                for (int cxi = static_cast<int>(std::floor(cx0 / 30.0f)); static_cast<float>(cxi) * 30.0f < cx1; ++cxi)
+                {
+                    const uint64_t c = Hash(settings.m_seed, TagZone, cxi, ry, 22);
+                    if (Unit(c) > 0.3f)
+                    {
+                        continue;
+                    }
+                    const float mx = static_cast<float>(cxi) * 30.0f + 8.0f + Unit(Mix(c ^ 1)) * 14.0f, my = Y0 + 8.0f;
+                    static const char* const camp[7] = { "CampTent", "PalletPile", "SleepingBag", "CampfireRing", "Lantern", "CoolerBox", "Backpack" };
+                    for (int k = 0; k < 7; ++k)
+                    {
+                        const float a = static_cast<float>(k) * 0.9f + Unit(Mix(c ^ (10 + k)));
+                        put(camp[k], mx + std::cos(a) * (k == 3 ? 0.0f : 2.2f), my + std::sin(a) * (k == 3 ? 0.0f : 1.8f), a + P);
+                    }
+                }
+            }
+        }
+
+        // Level 23, the wiki's "Petrified Garden": its glow rooms, big damp caverns like underground forests (the caves'
+        // rock columns become trees), lit by glowing growths of many colours: fungi and bushes. Deep in, overgrown ruins
+        // (broken columns) with pottery. Kinds: 30, 31 glowing fungi (blue, pink), 32 glowing bush, 33 ruined column,
+        // 34 pottery. The plain cave layout under it.
+        void BuildGlowCave(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_placed.clear();
+            for (int x = 0; x < n; ++x)
+            {
+                for (int y = 0; y < n; ++y)
+                {
+                    const int gx = baseX + x, gy = baseY + y;
+                    const float cx = (static_cast<float>(gx) + 0.5f) * cell, cy = (static_cast<float>(gy) + 0.5f) * cell;
+                    const uint64_t h = Hash(settings.m_seed, TagProp, gx, gy, 23);
+                    for (int k = 0; k < 3; ++k)
+                    {
+                        const uint64_t g = Mix(h ^ (k + 1));
+                        const float r = Unit(g);
+                        const float px = cx + (Unit(Mix(g ^ 1)) - 0.5f) * cell * 0.8f, py = cy + (Unit(Mix(g ^ 2)) - 0.5f) * cell * 0.8f;
+                        const float yaw = Unit(Mix(g ^ 3)) * 6.2831853f;
+                        if (r < 0.18f)
+                        {
+                            layout.m_placed.push_back({ Point{ px, py, 0.0f }, yaw, Unit(Mix(g ^ 4)) < 0.5f ? 30 : 31 });
+                        }
+                        else if (r < 0.28f)
+                        {
+                            layout.m_placed.push_back({ Point{ px, py, 0.0f }, yaw, 32 });
+                        }
+                    }
+                    // Ruins: a whole patch of the cave now and then, a row of broken columns and pottery.
+                    const uint64_t z = Hash(settings.m_seed, TagZone, FloorDiv(gx, 5), FloorDiv(gy, 5), 23);
+                    if (Unit(z) < 0.18f && Mod(gy, 5) == 2 && Unit(Mix(h ^ 40)) < 0.7f)
+                    {
+                        layout.m_placed.push_back({ Point{ cx, cy, 0.0f }, static_cast<float>(Mix(h ^ 41) % 4ull) * 1.5707963f, 33 });
+                        layout.m_blockers.push_back(Box{ cx, cy, 1.5f, 1.2f, 1.2f, 3.0f });
+                        if (Unit(Mix(h ^ 42)) < 0.5f)
+                        {
+                            layout.m_placed.push_back({ Point{ cx + 1.6f, cy - 1.2f, 0.0f }, Unit(Mix(h ^ 43)) * 6.28f, 34 });
+                        }
+                    }
+                }
+            }
+        }
+
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -2906,6 +3182,18 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 10)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 18);
+        }
+        else if (settings.m_scene == 15)
+        {
+            BuildGlowCave(settings, layout, baseX, baseY, n, cell);
+        }
+        else if (settings.m_scene == 14)
+        {
+            BuildCarPark(settings, layout, baseX, baseY, n, cell);
+        }
+        else if (settings.m_scene == 13)
+        {
+            BuildDoorHalls(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 12)
         {

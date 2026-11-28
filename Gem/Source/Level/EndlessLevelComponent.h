@@ -205,8 +205,8 @@ namespace NoclipProtocol
         void SetUpOutdoors(float deltaTime);
         AZ::Data::Asset<AzFramework::Spawnable> m_houseAssets[6]; // Level 9's houses (SuburbHouses.h: HouseCount)
         AZStd::vector<AZ::Data::Asset<AzFramework::Spawnable>> m_suburbPropAssets; // and its street and yard props (SuburbProps.h)
-        static constexpr int LandmarkCount = 30;
-        AZ::Data::Asset<AzFramework::Spawnable> m_landmarkAssets[LandmarkCount]; // tree, house, street lamp; lit and flickering street lamps; grass (short, long, dry); Level 10: wheat, barley, field tree, shrub, barn, shed; Level 11: glass tower, office, brick block, shop row, billboard; Level 14: crimson grass, reaching tree, waterfall, bones; Level 16: ferns, rainforest tree, bush, sand tree; Level 19: roof slope, insulation, glowing boards
+        static constexpr int LandmarkCount = 35;
+        AZ::Data::Asset<AzFramework::Spawnable> m_landmarkAssets[LandmarkCount]; // tree, house, street lamp; lit and flickering street lamps; grass (short, long, dry); Level 10: wheat, barley, field tree, shrub, barn, shed; Level 11: glass tower, office, brick block, shop row, billboard; Level 14: crimson grass, reaching tree, waterfall, bones; Level 16: ferns, rainforest tree, bush, sand tree; Level 19: roof slope, insulation, glowing boards; Level 23: glowing fungi (blue, pink), glowing bush, ruined column, pottery
         AZ::Data::AssetId m_sceneMaterials[3];
         // The sun or moon you can see (the owner, Nov 28: "make the moon and sun visible"): a glowing disc far off,
         // opposite the way the sunlight falls, kept round the player like the sky.

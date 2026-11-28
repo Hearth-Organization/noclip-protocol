@@ -359,6 +359,10 @@ SURFACE_FIXES = {
     90: ("plaster", "plaster", "plaster"), 95: ("wallpaper", "carpet", "ceilingtile"), 99: ("plaster", "carpet", "ceilingtile"),
 }
 SURFACE_FIXES = {MOVED.get(n, n): v for n, v in SURFACE_FIXES.items()}  # written with the old numbers
+L[22]["light"] = "normal"  # the ruin's old lamps, many dead (BuildCarPark)
+L[23]["light_color"] = [0.45, 0.9, 0.85]  # the glow rooms' bioluminescence
+L[23]["light"] = "dark"
+L[21]["light_color"] = [1.0, 0.92, 0.8]  # the halls' own light; only the EXIT sign is red
 SURFACE_FIXES[20] = ("concrete", "carpet", "ceilingtile")  # Level 20: white concrete, brown carpet, grey tiles
 L[20]["tint"] = [0.95, 0.9, 0.84]
 SURFACE_FIXES[19] = ("wood", "wood", "wood")  # Level 19: dusty boards (BuildAttic)
@@ -381,7 +385,7 @@ L[10]["tint"] = [0.62, 0.5, 0.36]  # dark ploughed earth, so the pale dirt roads
 # The wiki levels' own surfaces and tints, by hand from their pages (wall, floor, ceiling, tint or None to keep).
 WIKI_SURFACES = {
     14: ("wood", "dirt", "sky", (0.32, 0.22, 0.2)), 16: ("wood", "grass", "sky", (0.45, 0.42, 0.3)), 20: ("concrete", "carpet", "ceilingtile", (0.95, 0.9, 0.84)),
-    21: ("plaster", "carpet", "ceilingtile", (1.0, 0.95, 0.85)), 23: ("rock", "dirt", "rock", (0.8, 1.0, 0.8)),
+    21: ("plaster", "carpet", "ceilingtile", (1.0, 0.95, 0.85)), 23: ("rock", "dirt", "rock", (0.45, 0.55, 0.5)),
     24: ("rock", "sand", "sky", (0.85, 0.87, 0.9)), 25: ("wallpaper", "concrete", "ceilingtile", (0.75, 0.4, 0.4)),
     26: ("wallpaper", "carpet", "ceilingtile", (1.0, 0.9, 0.8)), 27: ("rock", "rock", "rock", (1.0, 0.97, 0.9)),
     28: ("rock", "grass", "sky", (0.8, 0.82, 0.8)), 29: ("wood", "grass", "sky", (1.0, 0.92, 0.92)),

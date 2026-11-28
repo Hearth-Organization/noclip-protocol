@@ -1385,7 +1385,7 @@ namespace NoclipProtocol
         }
         // Outdoors the pillars are landmarks: trees, houses and street lamps (Tripo3D models), not boxes.
         // The trees, houses and lamps must all be there; the grass is spawned only where its prefab is (else bare lawn).
-        bool landmarks = IsOutdoors() || m_settings.m_scene == 11; // and the attic's indoor models
+        bool landmarks = IsOutdoors() || m_settings.m_scene == 11 || m_settings.m_scene == 15; // and the indoor scenes' models
         for (int i = 0; i < 5; ++i)
         {
             landmarks = landmarks && m_landmarkAssets[i].IsReady();
@@ -1810,7 +1810,7 @@ namespace NoclipProtocol
         {
             asset = {};
         }
-        if (IsOutdoors() || AZStd::string(level.m_name) == "Attic Floorboards")
+        if (IsOutdoors() || AZStd::string(level.m_name) == "Attic Floorboards" || AZStd::string(level.m_name) == "The Petrified Garden")
         {
             static const char* const landmarks[LandmarkCount] = { "prefabs/landmarks/tree.spawnable", "prefabs/landmarks/house.spawnable",
                                                       "prefabs/landmarks/streetlamp.spawnable", "prefabs/landmarks/streetlamplit.spawnable",
@@ -1826,7 +1826,9 @@ namespace NoclipProtocol
                                                       "prefabs/paradise/bones.spawnable", "prefabs/jungle/fernpatch.spawnable",
                                                       "prefabs/jungle/jungletree.spawnable", "prefabs/jungle/junglebush.spawnable",
                                                       "prefabs/jungle/sandtree.spawnable", "prefabs/attic/atticslope.spawnable",
-                                                      "prefabs/attic/insulationpatch.spawnable", "prefabs/attic/glowboards.spawnable" };
+                                                      "prefabs/attic/insulationpatch.spawnable", "prefabs/attic/glowboards.spawnable", "prefabs/glowcave/glowfungusblue.spawnable",
+                                                      "prefabs/glowcave/glowfunguspink.spawnable", "prefabs/glowcave/glowbush.spawnable",
+                                                      "prefabs/glowcave/ruincolumn.spawnable", "prefabs/glowcave/pottery.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -1883,6 +1885,21 @@ namespace NoclipProtocol
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
+        }
+        else if (AZStd::string(level.m_name) == "The Petrified Garden")
+        {
+            // Level 23, the wiki's glow rooms (Level0Layout BuildGlowCave): the caves, glowing growths, ruins.
+            m_settings.m_scene = 15;
+        }
+        else if (AZStd::string(level.m_name) == "Ruins Left Behind")
+        {
+            // Level 22, the wiki's ruined car park (Level0Layout BuildCarPark).
+            m_settings.m_scene = 14;
+        }
+        else if (AZStd::string(level.m_name) == "Numbered Doors")
+        {
+            // Level 21, the wiki's four halls of doors (Level0Layout BuildDoorHalls).
+            m_settings.m_scene = 13;
         }
         else if (AZStd::string(level.m_name) == "Boreas Structure")
         {
