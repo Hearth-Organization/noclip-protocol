@@ -2487,6 +2487,112 @@ namespace NoclipProtocol::Level0
             light(0.0f, 64.0f, LightState::Working); // the one light: down through the opening in the roof
         }
 
+        // Level 28, the wiki's "Final Virtue": not endless. Windswept grassland under a permanent overcast with a faint
+        // blue glow; the safe zone about 13.5 km across, ringed by mountains, the black tar of the Living Abyss beyond
+        // them; Stormstone Keep near the middle, the Stormstone Circle of six rune stones 1.6 km from it; now and then
+        // a stand of trees. Kinds: 5-7 grass, 10 tree, 41 keep, 42 rune stone, 43 broken stone, 44 mountain.
+        void BuildVirtue(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            constexpr float Safe = 6750.0f, Ring = 6850.0f, Patch = 8.0f;
+            constexpr float KeepX = 0.0f, KeepY = 70.0f, CircleX = 1130.0f, CircleY = 1200.0f;
+            // Beyond the mountains: the tar, a black glossy sheet over everything.
+            for (int gx = baseX; gx < baseX + n; ++gx)
+            {
+                for (int gy = baseY; gy < baseY + n; ++gy)
+                {
+                    const float x = (static_cast<float>(gx) + 0.5f) * cell, y = (static_cast<float>(gy) + 0.5f) * cell;
+                    if (std::hypot(x, y) > Ring + 120.0f)
+                    {
+                        layout.m_pools.push_back(Box{ x, y, 0.03f, cell, cell, 0.06f });
+                    }
+                }
+            }
+            // The grass, and here and there a stand of trees.
+            for (int px = static_cast<int>(std::floor(cx0 / Patch)); static_cast<float>(px) * Patch < cx1; ++px)
+            {
+                for (int py = static_cast<int>(std::floor(cy0 / Patch)); static_cast<float>(py) * Patch < cy1; ++py)
+                {
+                    const float x = (static_cast<float>(px) + 0.5f) * Patch, y = (static_cast<float>(py) + 0.5f) * Patch;
+                    if (!inChunk(x, y) || std::hypot(x, y) > Safe || (std::fabs(x - KeepX) < 30.0f && std::fabs(y - KeepY) < 30.0f))
+                    {
+                        continue;
+                    }
+                    const uint64_t h = Hash(settings.m_seed, TagProp, px, py, 28);
+                    const float r = Unit(h);
+                    if (r < 0.75f)
+                    {
+                        layout.m_placed.push_back({ Point{ x, y, 0.0f }, static_cast<float>(Mix(h ^ 1) % 4ull) * 1.5707963f, r < 0.25f ? 6 : (r < 0.6f ? 5 : 7) });
+                    }
+                    const uint64_t f = Hash(settings.m_seed, TagZone, FloorDiv(px, 12), FloorDiv(py, 12), 28);
+                    if (Unit(f) < 0.08f && Unit(Mix(h ^ 2)) < 0.4f)
+                    {
+                        const float tx = x + (Unit(Mix(h ^ 3)) - 0.5f) * 5.0f, ty = y + (Unit(Mix(h ^ 4)) - 0.5f) * 5.0f;
+                        layout.m_placed.push_back({ Point{ tx, ty, 0.0f }, Unit(Mix(h ^ 5)) * 6.28f, 10 });
+                        layout.m_blockers.push_back(Box{ tx, ty, 2.4f, 0.7f, 0.7f, 4.8f });
+                    }
+                }
+            }
+            // Stormstone Keep.
+            if (inChunk(KeepX, KeepY))
+            {
+                layout.m_placed.push_back({ Point{ KeepX, KeepY, 0.0f }, 0.0f, 41 });
+            }
+            // Its walls are solid (the gate on the south side, the breach in the east wall open).
+            const Box keepWalls[6] = { { KeepX, KeepY + 21.0f, 5.0f, 44.0f, 2.0f, 10.0f }, { KeepX - 21.0f, KeepY, 5.0f, 2.0f, 44.0f, 10.0f },
+                                       { KeepX - 12.5f, KeepY - 21.0f, 5.0f, 19.0f, 2.0f, 10.0f }, { KeepX + 12.5f, KeepY - 21.0f, 5.0f, 19.0f, 2.0f, 10.0f },
+                                       { KeepX + 21.0f, KeepY - 10.0f, 5.0f, 2.0f, 24.0f, 10.0f }, { KeepX + 21.0f, KeepY + 15.0f, 5.0f, 2.0f, 14.0f, 10.0f } };
+            for (const Box& b : keepWalls)
+            {
+                if (inChunk(b.m_cx, b.m_cy))
+                {
+                    layout.m_blockers.push_back(b);
+                }
+            }
+            // The Stormstone Circle: six stones, two of them broken.
+            for (int k = 0; k < 6; ++k)
+            {
+                const float a = static_cast<float>(k) * 1.0471976f + 0.3f;
+                const float x = CircleX + std::cos(a) * 9.0f, y = CircleY + std::sin(a) * 9.0f;
+                if (inChunk(x, y))
+                {
+                    layout.m_placed.push_back({ Point{ x, y, 0.0f }, a + 1.5707963f, (k == 2 || k == 5) ? 43 : 42 });
+                    layout.m_blockers.push_back(Box{ x, y, 2.0f, 1.4f, 1.4f, 4.0f });
+                }
+            }
+            // The mountains: a peak every 160 m round the ring, a little in and out; solid.
+            const float r0 = std::hypot(std::max(std::fabs(cx0), std::fabs(cx1)), std::max(std::fabs(cy0), std::fabs(cy1)));
+            const float r1 = std::hypot(std::min(std::fabs(cx0), std::fabs(cx1)) * (cx0 * cx1 > 0 ? 1.0f : 0.0f),
+                                        std::min(std::fabs(cy0), std::fabs(cy1)) * (cy0 * cy1 > 0 ? 1.0f : 0.0f));
+            if (r0 > Ring - 200.0f && r1 < Ring + 200.0f)
+            {
+                const int count = static_cast<int>(6.2831853f * Ring / 160.0f);
+                for (int k = 0; k < count; ++k)
+                {
+                    const uint64_t g = Hash(settings.m_seed, TagZone, k, 2828);
+                    const float a = 6.2831853f * static_cast<float>(k) / static_cast<float>(count);
+                    const float rr = Ring + (Unit(g) - 0.5f) * 80.0f;
+                    const float x = std::cos(a) * rr, y = std::sin(a) * rr;
+                    if (inChunk(x, y))
+                    {
+                        layout.m_placed.push_back({ Point{ x, y, 0.0f }, Unit(Mix(g ^ 1)) * 6.28f, 44 });
+                        layout.m_blockers.push_back(Box{ x, y, 60.0f, 170.0f, 170.0f, 120.0f });
+                    }
+                }
+            }
+        }
+
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -3436,6 +3542,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 20)
+        {
+            BuildVirtue(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 19)
         {

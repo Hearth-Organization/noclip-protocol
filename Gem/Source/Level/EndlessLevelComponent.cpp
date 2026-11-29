@@ -1832,7 +1832,9 @@ namespace NoclipProtocol
                                                       "prefabs/glowcave/ruincolumn.spawnable", "prefabs/glowcave/pottery.spawnable",
                                                       "prefabs/moon/headframe.spawnable", "prefabs/moon/shaftcollar.spawnable",
                                                       "prefabs/moon/plasticworks.spawnable", "prefabs/moon/moonrocks.spawnable",
-                                                      "prefabs/springs/springfall.spawnable", "prefabs/springs/rockpile.spawnable" };
+                                                      "prefabs/springs/springfall.spawnable", "prefabs/springs/rockpile.spawnable",
+                                                      "prefabs/virtue/stormstonekeep.spawnable", "prefabs/virtue/runestone.spawnable",
+                                                      "prefabs/virtue/brokenstone.spawnable", "prefabs/virtue/mountain.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -1884,6 +1886,19 @@ namespace NoclipProtocol
             m_settings.m_scene = 3;
             static const char* const scene[3] = { "assets/materials/outdoor/suburb_road.azmaterial",
                 "assets/materials/outdoor/suburb_sidewalk.azmaterial", "assets/materials/outdoor/suburb_lawn.azmaterial" };
+            for (int i = 0; i < 3; ++i)
+            {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+            }
+        }
+        else if (AZStd::string(level.m_name) == "Final Virtue")
+        {
+            // Level 28, the wiki's safe zone (Level0Layout BuildVirtue): not endless; grass, the keep, the circle,
+            // mountains, the tar beyond.
+            m_settings.m_scene = 20;
+            static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
+                "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/tar.azmaterial" };
             for (int i = 0; i < 3; ++i)
             {
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
@@ -2199,18 +2214,18 @@ namespace NoclipProtocol
         const bool midnight = m_settings.m_scene == 1;
         // Level 10 (the wiki): a flat grey overcast, always day: soft light, a dull sky, no sun to be seen.
         const bool white = m_settings.m_scene == 4; // Level 12's white abyss: sky, floor and fog one even white
-        const bool overcast = m_settings.m_scene == 2 || m_settings.m_scene == 3 || white; // and Level 11's city: a grey day
+        const bool overcast = m_settings.m_scene == 2 || m_settings.m_scene == 3 || m_settings.m_scene == 20 || white; // and Level 11's city: a grey day
         const bool moonlit = m_settings.m_scene == 6; // Level 14: a bright full moon over Paradise, so the crimson shows
         const bool space = m_settings.m_scene == 16; // Level 24: a dark sky round the planets, the Sun's lamp bright
         const float moonLux = midnight ? 0.025f : (moonlit ? 0.45f : white ? 2.2f : (overcast ? 1.6f : sunLux[mood]));
-        const float skyEv = midnight ? -13.0f : (space ? -9.0f : white ? 0.8f : (overcast ? -2.2f : skyExposure[mood]));
+        const float skyEv = midnight ? -13.0f : (m_settings.m_scene == 20 ? -4.5f : space ? -9.0f : white ? 0.8f : (overcast ? -2.2f : skyExposure[mood]));
         const float iblEv = midnight ? -8.5f : iblExposure[mood];
         const bool canopy = m_settings.m_scene == 8; // Level 16: the rainforest floor in deep shade under the canopy
-        const float exposureEv = midnight ? 0.8f : (space ? -1.5f : canopy ? 1.8f : moonlit ? 1.6f : white ? -0.7f : compensation[mood]);
+        const float exposureEv = midnight ? 0.8f : (m_settings.m_scene == 20 ? 0.9f : space ? -1.5f : canopy ? 1.8f : moonlit ? 1.6f : white ? -0.7f : compensation[mood]);
         if (sun.IsValid())
         {
             AZ::Render::DirectionalLightRequestBus::Event(sun, &AZ::Render::DirectionalLightRequests::SetColor,
-                midnight ? AZ::Color(0.45f, 0.55f, 0.75f, 1.0f) : (moonlit ? AZ::Color(0.85f, 0.88f, 1.0f, 1.0f) : sunColor[mood]));
+                midnight ? AZ::Color(0.45f, 0.55f, 0.75f, 1.0f) : (moonlit ? AZ::Color(0.85f, 0.88f, 1.0f, 1.0f) : (m_settings.m_scene == 20 ? AZ::Color(0.62f, 0.72f, 1.0f, 1.0f) : sunColor[mood])));
             AZ::Render::DirectionalLightRequestBus::Event(sun,
                 static_cast<void (AZ::Render::DirectionalLightRequests::*)(float)>(&AZ::Render::DirectionalLightRequests::SetIntensity), moonLux);
             const float yaw = AZ::DegToRad(static_cast<float>((level.m_number * 47) % 360));

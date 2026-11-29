@@ -390,7 +390,7 @@ WIKI_SURFACES = {
     21: ("plaster", "carpet", "ceilingtile", (1.0, 0.95, 0.85)), 23: ("rock", "dirt", "rock", (0.45, 0.55, 0.5)),
     24: ("rock", "concrete", "sky", (0.78, 0.78, 0.78)), 25: ("wallpaper", "concrete", "ceilingtile", (0.75, 0.4, 0.4)),
     26: ("wallpaper", "carpet", "ceilingtile", (1.0, 0.9, 0.8)), 27: ("rock", "rock", "rock", (1.0, 0.97, 0.9)),
-    28: ("rock", "grass", "sky", (0.8, 0.82, 0.8)), 29: ("wood", "grass", "sky", (1.0, 0.92, 0.92)),
+    28: ("rock", "grass", "sky", (0.62, 0.7, 0.62)), 29: ("wood", "grass", "sky", (1.0, 0.92, 0.92)),
     31: ("plaster", "wood", "ceilingtile", (0.7, 0.8, 1.0)), 33: ("tile", "tile", "ceilingtile", None),
     35: ("concrete", "concrete", "concrete", None), 36: ("plaster", "carpet", "ceilingtile", (0.9, 0.85, 1.0)),
     40: ("plaster", "carpet", "ceilingtile", (0.6, 0.7, 1.0)), 41: ("rock", "water", "sky", (0.3, 0.3, 0.32)),
@@ -427,7 +427,7 @@ SURFACES = sorted({v for r in L for v in r["surfaces"].values()})
 # sun or a moon, and fog. Mood: 0 day, 1 dusk, 2 night (from the light, or the look's words). Fog: colour and how far
 # you see (meters).
 OUTDOOR_FOG = {  # by keyword in the name or look: (colour, distance)
-    "white abyss": ((0.96, 0.96, 0.96), 140.0), "solar system": ((0.04, 0.04, 0.06), 1500.0), "rainforest": ((0.3, 0.34, 0.27), 70.0),
+    "white abyss": ((0.96, 0.96, 0.96), 140.0), "windswept": ((0.42, 0.48, 0.6), 1600.0), "solar system": ((0.04, 0.04, 0.06), 1500.0), "rainforest": ((0.3, 0.34, 0.27), 70.0),
     "swamp": ((0.30, 0.34, 0.28), 45.0), "snow": ((0.85, 0.88, 0.92), 55.0), "beach": ((0.70, 0.72, 0.75), 320.0),
     "overcast": ((0.66, 0.68, 0.72), 300.0), "fog": ((0.55, 0.57, 0.60), 60.0), "void": ((0.0, 0.0, 0.0), 70.0),
     "wheat": ((0.78, 0.76, 0.66), 400.0), "cartoon": ((0.75, 0.85, 1.0), 450.0),

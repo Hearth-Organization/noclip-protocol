@@ -47,7 +47,7 @@ r(24, open=1.0, pillars=0.0, trees=0, houses=0, clutter=0.0, props="CableSpool:1
 r(25, ceiling=4.5, cell=4.0, open=0.4, rooms=0.7, clutter=0.6, scatter=0.25, props="ArcadeCabinet:8 PinballMachine:3 ClawMachine:2 FallenVendingMachine:2 WaterHeater:2 CardboardBoxes:2 ShelvingRack:1")
 r(26, ceiling=2.7, cell=4.0, open=0.3, rooms=0.6, clutter=0.6, scatter=0.4, props="Balloons:3 PartyTable:3 GiftBoxes:3 PlasticChair:2 Jukebox:1 SingleBed:2 Nightstand:2 LuggagePile:2 TrashBags:2 Papers:2")
 r(27, ceiling=6.0, cell=4.0, open=0.5, pillars=0.0, trees=0, houses=0, clutter=0.0, scatter=0.0, props="Lantern:1")
-r(28, open=1.0, pillars=0.08, wall=1.2, trees=10, houses=0, clutter=0.0)
+r(28, open=1.0, pillars=0.0, trees=0, houses=0, clutter=0.0)
 r(29, open=1.0, pillars=0.5, trees=70, houses=30, clutter=0.03, props="ParkBench PalletStack")
 r(30, open=1.0, pillars=0.15, trees=80, houses=0, clutter=0.02, props="ParkBench")
 r(31, ceiling=5.0, cell=8.0, open=0.85, rooms=0.9, pillars=0.2, clutter=0.35, scatter=0.25, props="ArcadeCabinet:4 PlasticChair:3 RoundTable:3 SnackShelf:2 Jukebox:1 PublicBin:2 ClawMachine:1 PairOfShoes:3", scenes="Party:1")
