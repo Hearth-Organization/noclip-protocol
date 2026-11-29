@@ -7,7 +7,7 @@ fn main() {
     let header = concat!(env!("CARGO_MANIFEST_DIR"), "/../../Gem/Source/Level/ClutterCatalog.h");
     println!("cargo:rerun-if-changed={header}");
     let text = std::fs::read_to_string(header).expect("ClutterCatalog.h");
-    let num = |s: &str| s.trim().trim_end_matches('f').to_string() + if s.contains('.') { "" } else { "" };
+    let num = |s: &str| s.trim().trim_end_matches('f').to_string();
     let mut out = String::new();
     // Kinds: { "Name", Place::Wall, w, d, h, { a, b, c }, true },
     let kinds_at = text.find("Kinds[KindCount] = {").expect("Kinds");
