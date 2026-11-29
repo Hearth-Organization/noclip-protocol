@@ -1,0 +1,15 @@
+# Noclip Protocol on the Rust Hearth Engine (hearth-engine/hearth-rust): its levels first. This crate is the Backrooms
+# map generator (Gem/Source/Level/Level0Layout.cpp) in Rust, making exactly the same chunks from the same seed;
+# tests/parity.py builds the C++ one beside it on GitHub and compares every wall, light, pickup and prop.
+# No version line: the owner picks every version number.
+[package]
+name = "noclip-level"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[[bin]]
+name = "noclip-level-dump"
+path = "src/bin/dump.rs"
+
+[dependencies]

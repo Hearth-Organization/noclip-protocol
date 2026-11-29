@@ -1,0 +1,43 @@
+# The map generator in Rust (rust/noclip-level) must make exactly the chunks the C++ one does (Gem/Source/Level):
+# both are built here on GitHub's free runners and every wall, light, pickup and prop is compared.
+name: Noclip level (Rust parity)
+
+on:
+  push:
+    paths:
+      - rust/noclip-level/**
+      - Gem/Source/Level/Level0Layout.*
+      - Gem/Source/Level/ClutterCatalog.h
+      - .github/workflows/noclip-level.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: rust/noclip-level
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/noclip-level
+      - name: Clippy
+        run: cargo clippy --release -- -D warnings
+      - name: Build both
+        run: |
+          cargo build --release
+          g++ -std=c++20 -O2 -o ../../dump-cpp tests/cpp/dump.cpp ../../Gem/Source/Level/Level0Layout.cpp
+      - name: Compare every chunk
+        run: |
+          ../../dump-cpp tests/cases.txt > cpp.txt
+          target/release/noclip-level-dump tests/cases.txt > rust.txt
+          wc -l cpp.txt rust.txt
+          python3 tests/parity.py cpp.txt rust.txt
