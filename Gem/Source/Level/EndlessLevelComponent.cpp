@@ -1842,7 +1842,7 @@ namespace NoclipProtocol
                                                       "prefabs/virtue/brokenstone.spawnable", "prefabs/virtue/mountain.spawnable",
                                                       "prefabs/hyperia/redtree.spawnable", "prefabs/hyperia/flowerpatch.spawnable",
                                                       "prefabs/hyperia/woodhouse.spawnable", "prefabs/hyperia/woodhut.spawnable",
-                                                      "prefabs/hyperia/watchtower.spawnable" };
+                                                      "prefabs/hyperia/watchtower.spawnable", "prefabs/skeleton/hangingskeleton.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -1899,6 +1899,18 @@ namespace NoclipProtocol
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
+        }
+        else if (AZStd::string(level.m_name) == "The Roller Rink")
+        {
+            m_settings.m_scene = 23; // Level 31 (Level0Layout BuildFacilityGrid, style 31)
+        }
+        else if (AZStd::string(level.m_name) == "Forest of the Skeleton Queen")
+        {
+            m_settings.m_scene = 24; // Level 32 (Level0Layout BuildSkeletonForest)
+        }
+        else if (AZStd::string(level.m_name) == "The Infinite Mall")
+        {
+            m_settings.m_scene = 25; // Level 33 (Level0Layout BuildFacilityGrid, style 33)
         }
         else if (AZStd::string(level.m_name) == "Shifted Beyond Reality")
         {

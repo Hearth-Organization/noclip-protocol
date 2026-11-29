@@ -1326,7 +1326,11 @@ namespace NoclipProtocol::Level0
             const bool daycare = style == 18;
             const bool halls = style == 20; // Level 20's waiting halls: furnished halls, lounges, game rooms
             const bool arcade = style == 25; // Level 25's dead arcade: big play rooms packed with cabinets
-            const float FacPeriod = daycare ? 15.0f : (halls ? 20.0f : (arcade ? 28.0f : 24.0f)), FacHall = daycare ? 3.0f : (arcade ? 3.5f : 4.0f);
+            const bool rink = style == 31;   // Level 31's roller rink: rinks, arcade, food court, a little cinema
+            const bool mall = style == 33;   // Level 33's mall: shops off wide concourses, decaying deeper in
+            const float FacPeriod = daycare ? 15.0f : (halls ? 20.0f : (arcade ? 28.0f : (rink ? 32.0f : (mall ? 26.0f : 24.0f))));
+            const float FacHall = daycare ? 3.0f : (arcade ? 3.5f : (rink ? 4.0f : (mall ? 7.0f : 4.0f)));
+            const bool plain = daycare || halls || arcade || rink || mall; // no beams, no corpses, own furnishing
             layout.m_walls.clear();
             layout.m_pillars.clear();
             layout.m_lights.clear();
@@ -1366,7 +1370,7 @@ namespace NoclipProtocol::Level0
                     return;
                 }
                 const float r = Unit(g);
-                const LightState state = r < working ? LightState::Working : (r < working + 0.1f ? LightState::Flickering : LightState::Dead);
+                const LightState state = r < working ? LightState::Working : (!mall && r < working + 0.1f ? LightState::Flickering : LightState::Dead);
                 layout.m_lights.push_back(Light{ Point{ x, y, h }, state });
             };
             auto put = [&](const char* name, float x, float y, float yaw)
@@ -1396,14 +1400,16 @@ namespace NoclipProtocol::Level0
                     const uint64_t g = Hash(settings.m_seed, TagZone, gx, gy, 15);
                     // Pitch-black stretches: whole blocks of hall and room with every light dead.
                     const uint64_t dz = Hash(settings.m_seed, TagZone, FloorDiv(gx, 3), FloorDiv(gy, 3), 151);
-                    const float working = daycare ? 0.95f : (halls ? 0.8f : (arcade ? 0.45f : (Unit(dz) < 0.22f ? 0.0f : 0.8f)));
+                    const float decay = mall ? std::min(1.0f, std::hypot(X0, Y0) / 400.0f) : 0.0f; // the mall rots the farther in
+                    const float working = daycare ? 0.95f : (halls ? 0.8f : (arcade ? 0.45f : (rink ? 0.85f : (mall ? 0.9f - 0.6f * decay :
+                        (Unit(dz) < 0.22f ? 0.0f : 0.8f)))));
                     // The halls (south and west of the room): lights down the middle, beams at the walls every 4 m.
                     for (float a = 2.0f; a < FacPeriod; a += 6.0f)
                     {
                         light(X0 + a, Y0 + FacHall * 0.5f, Mix(g ^ static_cast<uint64_t>(a * 10.0f)), working);
                         light(X0 + FacHall * 0.5f, Y0 + a + 3.0f, Mix(g ^ static_cast<uint64_t>(500 + a * 10.0f)), working);
                     }
-                    for (float a = FacHall; !daycare && !halls && !arcade && a <= FacPeriod; a += 4.0f)
+                    for (float a = FacHall; !plain && a <= FacPeriod; a += 4.0f)
                     {
                         beam(X0 + a, Y0 + FacHall - 0.35f);
                         beam(X0 + FacHall - 0.35f, Y0 + a);
@@ -1412,12 +1418,35 @@ namespace NoclipProtocol::Level0
                     for (int k = 0; k < 3; ++k)
                     {
                         const uint64_t c = Mix(g ^ (40 + k));
-                        if (!daycare && !halls && !arcade && Unit(c) < 0.18f)
+                        if (!plain && Unit(c) < 0.18f)
                         {
                             const bool alongX = Unit(Mix(c ^ 1)) < 0.5f;
                             const float a = 1.0f + Unit(Mix(c ^ 2)) * (FacPeriod - 2.0f), b = 0.8f + Unit(Mix(c ^ 3)) * (FacHall - 1.6f);
                             static const char* const strewn[5] = { "BodyBag", "FallenSoldier", "Papers", "Wrenches", "RagPile" };
                             put(strewn[Mix(c ^ 4) % 5ull], alongX ? X0 + a : X0 + b, alongX ? Y0 + b : Y0 + a, Unit(Mix(c ^ 5)) * 6.28f);
+                        }
+                    }
+                    if (mall)
+                    {
+                        // The concourses: benches, bins, kiosks and planters down the middle; deeper in, wet floor signs,
+                        // trolleys left about, the planters run wild (ivy).
+                        static const char* const concourse[6] = { "ParkBench", "PublicBin", "InfoKiosk", "OfficePlant", "Stanchions", "PottedFern" };
+                        for (float a = FacHall + 3.0f; a < FacPeriod; a += 6.5f)
+                        {
+                            const uint64_t c = Mix(g ^ static_cast<uint64_t>(700 + a * 10.0f));
+                            if (Unit(c) < 0.7f)
+                            {
+                                put(concourse[Mix(c ^ 1) % 6ull], X0 + a, Y0 + FacHall * 0.5f, 0.0f);
+                            }
+                            if (Unit(Mix(c ^ 2)) < 0.7f)
+                            {
+                                put(concourse[Mix(c ^ 3) % 6ull], X0 + FacHall * 0.5f, Y0 + a, 1.5707963f);
+                            }
+                            if (Unit(Mix(c ^ 4)) < decay * 0.6f)
+                            {
+                                static const char* const rot[4] = { "WetFloorSign", "ShoppingCart", "TrashBags", "FallenCeilingTiles" };
+                                put(rot[Mix(c ^ 5) % 4ull], X0 + a + 1.5f, Y0 + 1.0f + Unit(Mix(c ^ 6)) * (FacHall - 2.0f), Unit(Mix(c ^ 7)) * 6.28f);
+                            }
                         }
                     }
                     if (halls)
@@ -1509,7 +1538,84 @@ namespace NoclipProtocol::Level0
                             }
                         }
                     };
-                    if (arcade)
+                    if (rink)
+                    {
+                        // Most blocks a rink: the open wooden floor with benches round its edge; the others the arcade,
+                        // the food court, the little cinema, the skate counter.
+                        const float k = Unit(Mix(g ^ 8));
+                        if (k < 0.5f)
+                        {
+                            static const char* const edge[2] = { "ParkBench", "PublicBin" };
+                            along(edge, 2, 3.0f, 0.4f);
+                        }
+                        else if (k < 0.65f)
+                        {
+                            static const char* const games[4] = { "ArcadeCabinet", "ClawMachine", "PinballMachine", "Jukebox" };
+                            along(games, 4, 1.0f, 0.45f);
+                            static const char* const floor[2] = { "ArcadeCabinet", "PinballMachine" };
+                            grid(floor, 2, 2.6f, 0.0f);
+                        }
+                        else if (k < 0.82f)
+                        {
+                            static const char* const counter[3] = { "SnackShelf", "IceMachine", "VendingMachine" };
+                            along(counter, 3, 1.4f, 0.4f);
+                            static const char* const tables[2] = { "RoundTable", "PlasticChair" };
+                            grid(tables, 2, 1.8f, 0.0f);
+                        }
+                        else if (k < 0.93f)
+                        {
+                            // The little cinema: rows of seats facing the screen on the north wall.
+                            put("ProjectorScreen", mx, ry1 - 0.3f, Pi);
+                            for (float b = ry0 + 3.0f; b < ry1 - 5.0f; b += 1.6f)
+                            {
+                                for (float a = rx0 + 4.0f; a < rx1 - 4.0f; a += 1.8f)
+                                {
+                                    put("WaitingChairs", a, b, 0.0f);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            static const char* const desk[3] = { "CheckoutCounter", "StoreShelf", "PairOfShoes" };
+                            along(desk, 3, 1.4f, 0.4f);
+                            grid(desk + 2, 1, 1.5f, 0.0f);
+                        }
+                    }
+                    else if (mall)
+                    {
+                        // A shop: racks and shelves, mannequins, a checkout by the door; deeper in, emptied and rotting.
+                        const float k = Unit(Mix(g ^ 8));
+                        static const char* const clothes[3] = { "ClothesRack", "Mannequin", "MannequinTorso" };
+                        static const char* const shelves[3] = { "StoreShelf", "SnackShelf", "ShelvingRack" };
+                        const bool stripped = roll() < decay * 0.7f;
+                        if (k < 0.5f)
+                        {
+                            along(shelves, 3, 2.4f, 0.4f);
+                            if (!stripped) { grid(clothes, 3, 3.4f, 0.0f); }
+                        }
+                        else if (k < 0.85f)
+                        {
+                            along(shelves, 3, 2.4f, 0.4f);
+                            if (!stripped) { grid(shelves, 2, 3.6f, 0.0f); }
+                        }
+                        else
+                        {
+                            static const char* const food[3] = { "KitchenCounter", "IceMachine", "SnackShelf" };
+                            along(food, 3, 2.2f, 0.4f);
+                            static const char* const tables[2] = { "RoundTable", "PlasticChair" };
+                            grid(tables, 2, 2.8f, 0.0f);
+                        }
+                        put("CheckoutCounter", rx0 + 2.5f, ry0 + 1.6f, 0.0f);
+                        if (stripped || roll() < decay)
+                        {
+                            static const char* const rot[4] = { "TrashBags", "FallenCeilingTiles", "PottedFern", "ShoppingCart" };
+                            for (int i = 0; i < 4; ++i)
+                            {
+                                put(rot[static_cast<int>(roll() * 4) % 4], rx0 + 2.0f + roll() * (rx1 - rx0 - 4.0f), ry0 + 2.0f + roll() * (ry1 - ry0 - 4.0f), roll() * 6.28f);
+                            }
+                        }
+                    }
+                    else if (arcade)
                     {
                         // Most rooms are play rooms packed with 80s cabinets in back-to-back rows, many smashed, burnt
                         // or knocked over; now and then a back room: boxes and an old cold boiler.
@@ -1659,7 +1765,7 @@ namespace NoclipProtocol::Level0
                         }
                     }
                     // Most rooms empty or stripped, some with signs of a fight.
-                    if (!daycare && !halls && !arcade && (type == 5 || roll() < 0.25f))
+                    if (!plain && (type == 5 || roll() < 0.25f))
                     {
                         static const char* const fight[5] = { "TablePile", "BodyBag", "FallenSoldier", "Papers", "ChairTower" };
                         for (int i = 0; i < 3; ++i)
@@ -2809,6 +2915,57 @@ namespace NoclipProtocol::Level0
                 [&](const ChunkLayout::Pickup& p) { return onLand(p.m_at.m_x, p.m_at.m_y) == 0; }), layout.m_pickups.end());
         }
 
+        // Level 32, the wiki's "Forest of the Skeleton Queen": an always-dark forest under a starless sky and a crescent
+        // moon, pale skeletons hanging in the trees. Kinds: 10 field tree, 20 reaching tree, 5-7 grass, 50 skeleton.
+        void BuildSkeletonForest(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            constexpr float Patch = 8.0f;
+            for (int px = static_cast<int>(std::floor(cx0 / Patch)); static_cast<float>(px) * Patch < cx1; ++px)
+            {
+                for (int py = static_cast<int>(std::floor(cy0 / Patch)); static_cast<float>(py) * Patch < cy1; ++py)
+                {
+                    const float x = (static_cast<float>(px) + 0.5f) * Patch, y = (static_cast<float>(py) + 0.5f) * Patch;
+                    if (x < cx0 || x >= cx1 || y < cy0 || y >= cy1)
+                    {
+                        continue;
+                    }
+                    const uint64_t h = Hash(settings.m_seed, TagProp, px, py, 32);
+                    if (Unit(h) < 0.55f)
+                    {
+                        layout.m_placed.push_back({ Point{ x, y, 0.0f }, static_cast<float>(Mix(h ^ 1) % 4ull) * 1.5707963f, 7 });
+                    }
+                    for (int k = 0; k < 2; ++k)
+                    {
+                        const uint64_t g = Mix(h ^ (10 + k));
+                        if (Unit(g) < 0.55f)
+                        {
+                            const float tx = x + (Unit(Mix(g ^ 1)) - 0.5f) * 6.0f, ty = y + (Unit(Mix(g ^ 2)) - 0.5f) * 6.0f;
+                            const float yaw = Unit(Mix(g ^ 3)) * 6.2831853f;
+                            layout.m_placed.push_back({ Point{ tx, ty, 0.0f }, yaw, Unit(Mix(g ^ 4)) < 0.5f ? 20 : 10 });
+                            layout.m_blockers.push_back(Box{ tx, ty, 2.4f, 0.8f, 0.8f, 4.8f });
+                            // A skeleton hanging from a bough, 2 m out from the trunk.
+                            if (Unit(Mix(g ^ 5)) < 0.3f)
+                            {
+                                layout.m_placed.push_back({ Point{ tx + std::cos(yaw) * 2.0f, ty + std::sin(yaw) * 2.0f, 0.0f },
+                                    Unit(Mix(g ^ 6)) * 6.28f, 50 });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -3759,6 +3916,10 @@ namespace NoclipProtocol::Level0
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
         }
+        else if (settings.m_scene == 24)
+        {
+            BuildSkeletonForest(settings, layout, baseX, baseY, n, cell);
+        }
         else if (settings.m_scene == 22)
         {
             BuildIslands(settings, layout, baseX, baseY, n, cell);
@@ -3782,6 +3943,14 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 17)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 25);
+        }
+        else if (settings.m_scene == 23)
+        {
+            BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 31);
+        }
+        else if (settings.m_scene == 25)
+        {
+            BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 33);
         }
         else if (settings.m_scene == 8)
         {
