@@ -3654,6 +3654,134 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 46, the wiki's "Arabian Desert": open sand to the horizon, long dunes, sandstone ruins scattered about
+        // (the only shelter: broken walls, a lone arch, now and then the big temple whose back doorway holds an office
+        // door, out to Level 4), and rarely an oasis: a pool with reeds and palms. 64 m cells. A dune's surface is
+        // walkable in 2 m steps that follow its shape (the steep lee side is too steep to climb).
+        // Kinds: 103 dune, 104 ruin walls, 105 arch, 106 temple, 107 oasis bank, 108 oasis water; 59 palm, 40 rocks.
+        void BuildDesert(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_water.clear();
+            layout.m_walkables.clear();
+            layout.m_blockers.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float P = 1.5707963f;
+            constexpr float C = 64.0f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto place = [&](int kind, float x, float y, float yaw) { if (inChunk(x, y)) { layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, kind }); } };
+            auto block = [&](float x, float y, float sx, float sy, float sz) { if (inChunk(x, y)) { layout.m_blockers.push_back(Box{ x, y, sz * 0.5f, sx, sy, sz }); } };
+            // The dune's height (its own frame: x along it, -30..30; y across it, -13..13, the crest toward +y).
+            auto duneZ = [](float lx, float ly)
+            {
+                if (std::fabs(lx) > 30.0f || std::fabs(ly) > 13.0f) { return 0.0f; }
+                const float t = (ly + 13.0f) / 26.0f, crest = 0.62f, along = std::pow(std::cos(3.1415927f * lx / 60.0f), 1.4f);
+                const float z = t < crest ? 9.0f * along * std::pow(t / crest, 1.3f) : 9.0f * along * std::pow(1.0f - (t - crest) / (1.0f - crest), 0.7f);
+                return std::max(0.0f, z - 0.05f);
+            };
+            for (int gx = static_cast<int>(std::floor(cx0 / C)) - 1; static_cast<float>(gx) * C < cx1 + C; ++gx)
+            {
+                for (int gy = static_cast<int>(std::floor(cy0 / C)) - 1; static_cast<float>(gy) * C < cy1 + C; ++gy)
+                {
+                    const uint64_t g = Hash(settings.m_seed, TagZone, gx, gy, 460);
+                    const float X = static_cast<float>(gx) * C, Y = static_cast<float>(gy) * C;
+                    const bool home = std::hypot(X + C * 0.5f, Y + C * 0.5f) < 50.0f;
+                    // Dunes: one or two per cell, lying east-west or north-south.
+                    for (int k = 0; k < 2; ++k)
+                    {
+                        const uint64_t d = Mix(g ^ (10 + k));
+                        if (Unit(d) > (k == 0 ? 0.7f : 0.35f) || home) { continue; }
+                        const float dx = X + 16.0f + 32.0f * Unit(Mix(d ^ 1)), dy = Y + 16.0f + 32.0f * Unit(Mix(d ^ 2));
+                        const bool turned = Unit(Mix(d ^ 3)) < 0.5f, flipped = Unit(Mix(d ^ 4)) < 0.5f;
+                        const float yaw = (turned ? P : 0.0f) + (flipped ? 3.1415927f : 0.0f);
+                        place(103, dx, dy, yaw);
+                        // its walkable surface, 2 m steps, only the part inside this chunk
+                        for (float lx = -29.0f; lx < 30.0f; lx += 2.0f)
+                        {
+                            for (float ly = -12.0f; ly < 13.0f; ly += 2.0f)
+                            {
+                                const float z = duneZ(lx, ly);
+                                if (z < 0.15f) { continue; }
+                                // world position of this step (the dune turned by yaw)
+                                const float c = std::cos(yaw), sn = std::sin(yaw);
+                                const float wx = dx + lx * c - ly * sn, wy = dy + lx * sn + ly * c;
+                                if (inChunk(wx, wy)) { layout.m_walkables.push_back(Box{ wx, wy, z * 0.5f, 2.0f, 2.0f, z }); }
+                            }
+                        }
+                    }
+                    // Ruins, an arch, the temple, an oasis.
+                    const float roll = Unit(Mix(g ^ 20));
+                    const float rx = X + 8.0f + 48.0f * Unit(Mix(g ^ 21)), ry = Y + 8.0f + 48.0f * Unit(Mix(g ^ 22));
+                    const float ryaw = std::floor(Unit(Mix(g ^ 23)) * 4.0f) * P;
+                    if (home && roll > 0.4f) { continue; }
+                    if (roll < 0.2f)
+                    {
+                        place(104, rx, ry, ryaw);
+                        // its walls: solid (the doorway left open)
+                        const float c = std::cos(ryaw), sn = std::sin(ryaw);
+                        auto local = [&](float lx, float ly, float sx, float sy)
+                        {
+                            const float wx = rx + lx * c - ly * sn, wy = ry + lx * sn + ly * c;
+                            const bool swap = std::fabs(sn) > 0.5f;
+                            block(wx, wy, swap ? sy : sx, swap ? sx : sy, 2.5f);
+                        };
+                        local(-3.0f, -4.75f, 4.0f, 0.5f);
+                        local(3.0f, -4.75f, 4.0f, 0.5f);
+                        local(0.0f, 4.75f, 10.0f, 0.5f);
+                        local(-4.75f, 0.0f, 0.5f, 10.0f);
+                        local(4.75f, 0.0f, 0.5f, 10.0f);
+                    }
+                    else if (roll < 0.3f)
+                    {
+                        place(105, rx, ry, ryaw);
+                        const float c = std::cos(ryaw), sn = std::sin(ryaw);
+                        block(rx + 2.0f * c, ry + 2.0f * sn, 1.2f, 1.2f, 5.0f);
+                        block(rx - 2.0f * c, ry - 2.0f * sn, 1.2f, 1.2f, 5.0f);
+                    }
+                    else if (roll < 0.33f)
+                    {
+                        // The temple: a stepped platform (walkable), its colonnade, the doorway with the office door.
+                        place(106, rx, ry, 0.0f);
+                        if (inChunk(rx, ry))
+                        {
+                            layout.m_walkables.push_back(Box{ rx, ry, 0.3f, 28.0f, 28.0f, 0.6f });
+                            layout.m_walkables.push_back(Box{ rx, ry, 0.9f, 25.0f, 25.0f, 0.6f });
+                            layout.m_walkables.push_back(Box{ rx, ry, 1.5f, 22.0f, 22.0f, 0.6f });
+                            layout.m_blockers.push_back(Box{ rx - 3.6f, ry + 6.5f, 4.65f, 4.8f, 1.0f, 5.7f });
+                            layout.m_blockers.push_back(Box{ rx + 3.6f, ry + 6.5f, 4.65f, 4.8f, 1.0f, 5.7f });
+                            layout.m_exits.push_back(ChunkLayout::Exit{ Point{ rx, ry + 6.0f, 1.8f }, 0.0f, 0, 0.0f, 0.0f });
+                        }
+                    }
+                    else if (roll < 0.36f)
+                    {
+                        // An oasis: the pool (wading deep), reeds, rocks, palms round it.
+                        place(107, rx, ry, 0.0f);
+                        place(108, rx, ry, 0.0f);
+                        if (inChunk(rx, ry)) { layout.m_water.push_back(Box{ rx, ry, -0.14f, 6.4f, 6.4f, 0.6f }); }
+                        for (int k = 0; k < 5; ++k)
+                        {
+                            const float a = static_cast<float>(k) * 1.2566f + Unit(Mix(g ^ (30 + k)));
+                            const float px = rx + std::cos(a) * 7.5f, py = ry + std::sin(a) * 7.5f;
+                            place(59, px, py, Unit(Mix(g ^ (40 + k))) * 6.28f);
+                            block(px, py, 0.5f, 0.5f, 4.0f);
+                        }
+                    }
+                    else if (roll < 0.5f)
+                    {
+                        place(40, rx, ry, ryaw);
+                    }
+                }
+            }
+        }
+
         // Level 45, the wiki's "Abyss Inc.": skyscrapers floating in an ink-black void, 33 round a central one in rings;
         // you walk one storey of each (offices, everything in them a useless foam sculpture), and the fire escapes are the
         // only way from one to the next. Step off and you fall into the abyss (and are somewhere else). The towers near
@@ -6493,6 +6621,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 39)
+        {
+            BuildDesert(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 38)
         {
