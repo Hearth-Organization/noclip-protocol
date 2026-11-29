@@ -5,7 +5,8 @@
   ripple_normal.png       one ring of ripples spreading out (a normal map), and ripple_opacity.png where it shows
   puddle_opacity.png      one puddle: an uneven blob of standing water with a thin wet sheen round it
 
-and the model Assets/Models/Water/RipplePatch (a flat 1 x 1 m square) the ripples are drawn on. The water is still
+and the models Assets/Models/Water/RipplePatch (a flat 1 x 1 m square) the ripples are drawn on, and WaterSheet (the
+same, its texture repeated 30 times) for the two sheets of moving ripples that drift over all the water near the player. The water is still
 until something disturbs it: EndlessLevelComponent spreads a ripple where a drip lands or the player goes in or swims.
 
 usage: python3 Tools/Levels/make_water.py      (numpy and Pillow)
@@ -74,6 +75,10 @@ def patch():
     v, f, u = [], [], []
     F.quad([(-0.5, -0.5, 0.0), (0.5, -0.5, 0.0), (0.5, 0.5, 0.0), (-0.5, 0.5, 0.0)], v, f, u, [(0, 0), (1, 0), (1, 1), (0, 1)])
     F.export("RipplePatch", v, f, u)
+    # the moving sheet: 1 x 1 m, its texture repeated 30 times across (scaled to 60 m, a 2 m tile)
+    v, f, u = [], [], []
+    F.quad([(-0.5, -0.5, 0.0), (0.5, -0.5, 0.0), (0.5, 0.5, 0.0), (-0.5, 0.5, 0.0)], v, f, u, [(0, 0), (30, 0), (30, 30), (0, 30)])
+    F.export("WaterSheet", v, f, u)
 
 
 if __name__ == "__main__":

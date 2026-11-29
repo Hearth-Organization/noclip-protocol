@@ -3507,7 +3507,7 @@ namespace NoclipProtocol::Level0
                 if (!clip(x0, y0, x1, y1)) { return; }
                 const float mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f, sx = x1 - x0, sy = y1 - y0;
                 layout.m_water.push_back(Box{ mx, my, (bottom + Surface) * 0.5f, sx, sy, Surface - bottom });
-                if (bottom < -1.0f) // light on the bottom of the deep parts (kept off the shallows: fewer see-through pieces)
+                if (bottom < -0.1f) // the light the moving water throws on the bottom (the shallows too)
                 {
                     layout.m_caustics.push_back(Box{ mx, my, bottom + 0.015f, sx, sy, 0.01f });
                 }
@@ -3533,6 +3533,20 @@ namespace NoclipProtocol::Level0
                 wall(x1, y0, x1, y1, -depth, -Shallow);
                 floorRect(x0, y0, x1, y1, -depth, 0.3f);
                 water(x0, y0, x1, y1, -depth);
+                // and on its tiled sides, under the water (thin upright sheets just off the wall: 1.2 cm, not thinner)
+                const float in = t * 0.5f + 0.012f, zc = (-depth - Shallow) * 0.5f, zs = depth - Shallow - 0.05f;
+                auto side = [&](float bx, float by, float sx, float sy)
+                {
+                    float ax0 = bx - sx * 0.5f, ay0 = by - sy * 0.5f, ax1 = bx + sx * 0.5f, ay1 = by + sy * 0.5f;
+                    if (zs > 0.2f && clip(ax0, ay0, ax1, ay1))
+                    {
+                        layout.m_caustics.push_back(Box{ (ax0 + ax1) * 0.5f, (ay0 + ay1) * 0.5f, zc, ax1 - ax0, ay1 - ay0, zs });
+                    }
+                };
+                side((x0 + x1) * 0.5f, y0 + in, x1 - x0 - 2.0f * in, 0.012f);
+                side((x0 + x1) * 0.5f, y1 - in, x1 - x0 - 2.0f * in, 0.012f);
+                side(x0 + in, (y0 + y1) * 0.5f, 0.012f, y1 - y0 - 2.0f * in);
+                side(x1 - in, (y0 + y1) * 0.5f, 0.012f, y1 - y0 - 2.0f * in);
                 if (steps)
                 {
                     const bool south = Unit(Mix(ph ^ 11)) < 0.5f;
@@ -3696,6 +3710,14 @@ namespace NoclipProtocol::Level0
                                     if (inChunk(x, y) && (hall || !inDeep))
                                     {
                                         layout.m_pillars.push_back(Box{ x, y, (h - base) * 0.5f, 0.7f, 0.7f, h + base });
+                                        // light off the water playing up the pillar's foot, a little above the surface
+                                        const float zc = (-base + 0.9f) * 0.5f, zs = 0.9f + base;
+                                        for (int f = 0; f < 4; ++f)
+                                        {
+                                            const float ox = f == 0 ? 0.362f : (f == 1 ? -0.362f : 0.0f);
+                                            const float oy = f == 2 ? 0.362f : (f == 3 ? -0.362f : 0.0f);
+                                            layout.m_caustics.push_back(Box{ x + ox, y + oy, zc, f < 2 ? 0.012f : 0.7f, f < 2 ? 0.7f : 0.012f, zs });
+                                        }
                                     }
                                 }
                             }

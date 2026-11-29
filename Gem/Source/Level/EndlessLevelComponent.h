@@ -230,10 +230,8 @@ namespace NoclipProtocol
         AZStd::vector<Ripple> m_ripples;
         AZStd::vector<AZ::Entity*> m_drops;
         AZ::Data::AssetId m_rippleMaterials[4];
-        // The water's own slow movement (the wiki: "undulating", a constant small rippling): the surface's ripples and
-        // the light on the bottom drift, moved on the shared material each frame.
-        AZStd::vector<AZStd::pair<AZ::EntityId, int>> m_flowEntities; // water surfaces (dress 6) and pool bottoms (dress 7)
-        float m_flowWait = 0.0f;
+        // The water's own slow movement (the wiki: "undulating", a constant small rippling).
+        AZ::Entity* m_flowSheets[2] = { nullptr, nullptr }; // two sheets of ripples drifting over the water near the player
         float m_waterClock = 0.0f;
         float m_swimRippleWait = 0.0f;
         bool m_wasSwimming = false;

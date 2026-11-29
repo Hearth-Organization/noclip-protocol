@@ -682,7 +682,6 @@ namespace NoclipProtocol
         m_outdoorSet = false;
         m_outdoorTries = 0.0f;
         m_underwaterFog = false;
-        m_flowEntities.clear();
         if (m_styleField == 4)
         {
             SetUpCatalogLevel();
@@ -2389,6 +2388,22 @@ namespace NoclipProtocol
                 AZ::TransformBus::Event(r.m_entity->GetId(), &AZ::TransformBus::Events::SetWorldTM, away);
             }
         }
+        // Two sheets of ripples drifting over all the water near the player, each its own way: the wiki's constant
+        // small rippling (moving them is cheap; the water's own pieces stay still).
+        AZ::Data::AssetId sheet;
+        AZ::Data::AssetCatalogRequestBus::BroadcastResult(sheet, &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+            "assets/models/water/watersheet/watersheet.fbx.azmodel", AZ::Data::s_invalidAssetType, false);
+        for (int i = 0; i < 2; ++i)
+        {
+            AZ::Data::AssetId material;
+            AZ::Data::AssetCatalogRequestBus::BroadcastResult(material, &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                i == 0 ? "assets/materials/outdoor/water_flow_a.azmaterial" : "assets/materials/outdoor/water_flow_b.azmaterial",
+                AZ::Data::s_invalidAssetType, false);
+            if (sheet.IsValid() && material.IsValid())
+            {
+                m_flowSheets[i] = MakeSkyMesh("WaterSheet", sheet, material);
+            }
+        }
         if (sphere.IsValid() && drop.IsValid())
         {
             for (int i = 0; i < 24; ++i)
@@ -2412,6 +2427,10 @@ namespace NoclipProtocol
             RemoveSkyMesh(e);
         }
         m_drops.clear();
+        for (AZ::Entity*& e : m_flowSheets)
+        {
+            if (e) { RemoveSkyMesh(e); e = nullptr; }
+        }
     }
 
     void EndlessLevelComponent::SpreadRipple(float x, float y, float z, float size, float life)
@@ -2448,37 +2467,21 @@ namespace NoclipProtocol
             MakeWaterFx();
         }
         m_waterClock += deltaTime;
-        // The surface and the light on the bottom drift slowly, each its own way round (a slow circle, so it never
-        // looks like it's sliding off somewhere): the wiki's constant small rippling. 20 times a second is plenty.
-        m_flowWait -= deltaTime;
-        if (m_flowWait <= 0.0f && !m_flowEntities.empty())
-        {
-            m_flowWait = 0.05f;
-            for (size_t i = 0; i < m_flowEntities.size();)
-            {
-                const AZ::EntityId id = m_flowEntities[i].first;
-                AZ::Entity* entity = nullptr;
-                AZ::ComponentApplicationBus::BroadcastResult(entity, &AZ::ComponentApplicationRequests::FindEntity, id);
-                if (!entity) // its chunk went
-                {
-                    m_flowEntities[i] = m_flowEntities.back();
-                    m_flowEntities.pop_back();
-                    continue;
-                }
-                const bool bottom = m_flowEntities[i].second == 7;
-                const float speed = bottom ? 0.07f : 0.11f, radius = bottom ? 0.9f : 0.6f, turn = bottom ? -1.0f : 1.0f;
-                const float a = m_waterClock * speed * turn;
-                AZ::Render::MaterialComponentRequestBus::Event(id, &AZ::Render::MaterialComponentRequests::SetPropertyValue,
-                    AZ::Render::DefaultMaterialAssignmentId, AZStd::string("uv.offsetU"), AZStd::any(radius * std::cos(a) + m_waterClock * 0.004f));
-                AZ::Render::MaterialComponentRequestBus::Event(id, &AZ::Render::MaterialComponentRequests::SetPropertyValue,
-                    AZ::Render::DefaultMaterialAssignmentId, AZStd::string("uv.offsetV"), AZStd::any(radius * std::sin(a)));
-                ++i;
-            }
-        }
         AZ::Vector3 me = AZ::Vector3::CreateZero();
         if (m_followEntity.IsValid())
         {
             AZ::TransformBus::EventResult(me, m_followEntity, &AZ::TransformBus::Events::GetWorldTranslation);
+        }
+        // The drifting sheets: 60 m across round the player (snapped to the 2 m tile, so the pattern never jumps), at
+        // the surface, sliding slowly, the two different ways.
+        for (int i = 0; i < 2; ++i)
+        {
+            if (!m_flowSheets[i]) { continue; }
+            const float dx = std::fmod(m_waterClock * (i == 0 ? 0.045f : -0.031f), 2.0f);
+            const float dy = std::fmod(m_waterClock * (i == 0 ? 0.021f : 0.038f), 2.0f);
+            const float x = std::floor(me.GetX() / 2.0f) * 2.0f + dx, y = std::floor(me.GetY() / 2.0f) * 2.0f + dy;
+            AZ::TransformBus::Event(m_flowSheets[i]->GetId(), &AZ::TransformBus::Events::SetWorldTM,
+                AZ::Transform::CreateTranslation(AZ::Vector3(x, y, i == 0 ? -0.043f : -0.041f)) * AZ::Transform::CreateUniformScale(60.0f));
         }
         // The player in the water: a big ring going in, rings behind as they swim, a slow one now and then treading water.
         bool swimming = false, wading = false;
@@ -2679,10 +2682,6 @@ namespace NoclipProtocol
             if (material.IsValid())
             {
                 AZ::Render::MaterialComponentRequestBus::Event(id, &AZ::Render::MaterialComponentRequests::SetMaterialAssetIdOnDefaultSlot, material);
-                if (m_settings.m_scene == 29 && (dress == 6 || dress == 7))
-                {
-                    m_flowEntities.push_back({ id, dress }); // Level 37: the water moves (UpdateWaterFx)
-                }
             }
         }
         else if (dress >= 0 && dress < 3)
