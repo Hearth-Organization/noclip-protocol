@@ -3279,6 +3279,165 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 36, the wiki's "Timeless Airport": an endless, empty airport. Carpeted concourses 16 m wide run east-west
+        // every 48 m with travelators down the middle; gate lounges open off both sides (rows of seats, a gate desk, a
+        // purple sign hanging at the way in); every 96 m a check-in hall runs north to the next concourse, its desks
+        // down both sides and baggage belts between, departure boards glowing at its ends.
+        void BuildAirport(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_clutter.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            layout.m_placed.clear();
+            layout.m_walkables.clear();
+            layout.m_blockers.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float h = settings.m_ceilingHeight, P = 1.5707963f, Pi = 3.1415927f;
+            constexpr float PX = 96.0f, PY = 48.0f, CH = 8.0f, LD = 12.0f, HH = 12.0f; // periods, concourse half, lounge depth, hall half
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto wall = [&](float xa, float ya, float xb, float yb)
+            {
+                const bool alongX = std::fabs(yb - ya) < 1.0e-3f;
+                float a = alongX ? std::min(xa, xb) : std::min(ya, yb), b = alongX ? std::max(xa, xb) : std::max(ya, yb);
+                const float fixed = alongX ? ya : xa;
+                const float lo = alongX ? cx0 : cy0, hi = alongX ? cx1 : cy1, flo = alongX ? cy0 : cx0, fhi = alongX ? cy1 : cx1;
+                if (fixed < flo || fixed >= fhi) { return; }
+                a = std::max(a, lo);
+                b = std::min(b, hi);
+                const int pieces = static_cast<int>(std::ceil((b - a) / 2.0f - 1.0e-3f));
+                for (int i = 0; i < pieces; ++i)
+                {
+                    const float p0 = a + (b - a) * static_cast<float>(i) / static_cast<float>(pieces);
+                    const float p1 = a + (b - a) * static_cast<float>(i + 1) / static_cast<float>(pieces);
+                    layout.m_walls.push_back(alongX ? Box{ (p0 + p1) * 0.5f, fixed, h * 0.5f, p1 - p0, 0.3f, h }
+                                                    : Box{ fixed, (p0 + p1) * 0.5f, h * 0.5f, 0.3f, p1 - p0, h });
+                }
+            };
+            auto put = [&](const char* name, float x, float y, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y)) { layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, 0.0f }, yaw, k }); }
+            };
+            auto place = [&](int kind, float x, float y, float yaw, const Box& solid)
+            {
+                if (!inChunk(x, y)) { return; }
+                layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, kind });
+                if (solid.m_sx > 0.0f) { layout.m_blockers.push_back(solid); }
+            };
+            auto light = [&](float x, float y, uint64_t hsh)
+            {
+                if (!inChunk(x, y)) { return; }
+                const float r = Unit(hsh);
+                if (r < 0.06f) { return; }
+                layout.m_lights.push_back(Light{ Point{ x, y, h }, r < 0.16f ? LightState::Flickering : LightState::Working });
+            };
+            enum { CheckIn = 54, Belt = 55, Sign = 56, Board = 57, Walkway = 58 };
+            static const float lounges[3] = { 24.0f, 48.0f, 72.0f };
+            for (int gx = static_cast<int>(std::floor(cx0 / PX)) - 1; static_cast<float>(gx) * PX < cx1 + PX; ++gx)
+            {
+                for (int gy = static_cast<int>(std::floor(cy0 / PY)) - 1; static_cast<float>(gy) * PY < cy1 + PY; ++gy)
+                {
+                    const float X0 = static_cast<float>(gx) * PX, Y0 = static_cast<float>(gy) * PY;
+                    const uint64_t g = Hash(settings.m_seed, TagZone, gx, gy, 36);
+                    // The concourse's walls, open into the lounges and the halls.
+                    for (float side : { -1.0f, 1.0f })
+                    {
+                        const float wy = Y0 + side * CH;
+                        wall(X0 + HH, wy, X0 + 18.0f, wy);
+                        wall(X0 + 30.0f, wy, X0 + 42.0f, wy);
+                        wall(X0 + 54.0f, wy, X0 + 66.0f, wy);
+                        wall(X0 + 78.0f, wy, X0 + PX - HH, wy);
+                        for (int l = 0; l < 3; ++l)
+                        {
+                            const float c = X0 + lounges[l], by = Y0 + side * (CH + LD);
+                            const uint64_t lh = Mix(g ^ (100 + l * 2 + (side > 0 ? 1 : 0)));
+                            wall(c - 8.0f, wy, c - 8.0f, by);
+                            wall(c + 8.0f, wy, c + 8.0f, by);
+                            wall(c - 8.0f, by, c + 8.0f, by);
+                            // The lounge: rows of seats facing the concourse, the gate desk, the sign over the way in.
+                            const float face = side > 0 ? Pi : 0.0f; // toward the concourse
+                            for (int row = 0; row < 4; ++row)
+                            {
+                                const float sy = Y0 + side * (CH + 3.5f + 2.2f * static_cast<float>(row));
+                                for (float sx : { -5.0f, -1.5f, 2.0f })
+                                {
+                                    if (Unit(Mix(lh ^ (row * 7 + static_cast<int>(sx + 9.0f)))) < 0.85f) { put("WaitingChairs", c + sx, sy, face); }
+                                }
+                            }
+                            put("ReceptionDesk", c + 5.5f, Y0 + side * (CH + 2.0f), face);
+                            put("FlatMonitor", c + 5.5f, Y0 + side * (CH + 2.6f), face);
+                            if (Unit(Mix(lh ^ 3)) < 0.5f) { put(Unit(Mix(lh ^ 4)) < 0.5f ? "Suitcase" : "LuggagePile", c + (Unit(Mix(lh ^ 5)) - 0.5f) * 10.0f, Y0 + side * (CH + 10.5f), Unit(Mix(lh ^ 6)) * 6.28f); }
+                            if (Unit(Mix(lh ^ 7)) < 0.6f) { put("PublicBin", c - 7.3f, Y0 + side * (CH + 1.0f), face); }
+                            place(Sign, c, Y0 + side * (CH - 0.6f), side > 0 ? 0.0f : Pi, Box{});
+                            light(c - 4.0f, Y0 + side * (CH + 4.0f), Mix(lh ^ 8));
+                            light(c + 4.0f, Y0 + side * (CH + 8.0f), Mix(lh ^ 9));
+                            // Now and then an EXIT door in the lounge's back wall.
+                            if (Unit(Mix(lh ^ 10)) < 0.07f && inChunk(c, by - side * 0.15f))
+                            {
+                                layout.m_exits.push_back(ChunkLayout::Exit{ Point{ c, by - side * 0.15f, 0.0f }, side > 0 ? 0.0f : Pi, 0, 0.0f, 0.0f });
+                            }
+                        }
+                    }
+                    // The concourse: lights down both sides, travelators down the middle, bins, plants, kiosks.
+                    for (float lx = X0 + 4.0f; lx < X0 + PX; lx += 8.0f)
+                    {
+                        light(lx, Y0 - 4.0f, Hash(settings.m_seed, TagLight, static_cast<int>(lx), gy * 2, 36));
+                        light(lx, Y0 + 4.0f, Hash(settings.m_seed, TagLight, static_cast<int>(lx), gy * 2 + 1, 36));
+                    }
+                    for (float tx : { 30.0f, 66.0f })
+                    {
+                        const float cx = X0 + tx;
+                        if (!inChunk(cx, Y0)) { continue; }
+                        place(Walkway, cx, Y0, P, Box{ cx, Y0 + 0.86f, 0.5f, 20.0f, 0.14f, 1.0f });
+                        layout.m_blockers.push_back(Box{ cx, Y0 - 0.86f, 0.5f, 20.0f, 0.14f, 1.0f });
+                        layout.m_walkables.push_back(Box{ cx, Y0, 0.075f, 20.0f, 1.6f, 0.15f });
+                    }
+                    for (int k = 0; k < 6; ++k)
+                    {
+                        const uint64_t c = Mix(g ^ (200 + k));
+                        if (Unit(c) > 0.55f) { continue; }
+                        static const char* const things[6] = { "PublicBin", "PottedFern", "InfoKiosk", "WetFloorSign", "Suitcase", "OfficePlant" };
+                        const float x = X0 + 14.0f + Unit(Mix(c ^ 1)) * 68.0f, y = Y0 + (Unit(Mix(c ^ 2)) < 0.5f ? -5.5f : 5.5f);
+                        put(things[Mix(c ^ 3) % 6ull], x, y, Unit(Mix(c ^ 4)) * 6.28f);
+                    }
+                    // The check-in hall north to the next concourse.
+                    const float H0 = Y0 + CH, H1 = Y0 + PY - CH;
+                    wall(X0 - HH, H0, X0 - HH, H1);
+                    wall(X0 + HH, H0, X0 + HH, H1);
+                    for (float ry : { H0 + 6.0f, H0 + 16.0f, H0 + 26.0f })
+                    {
+                        place(CheckIn, X0 - 9.5f, ry, -P, Box{ X0 - 10.3f, ry, 0.6f, 2.4f, 7.0f, 1.2f });
+                        place(CheckIn, X0 + 9.5f, ry, P, Box{ X0 + 10.3f, ry, 0.6f, 2.4f, 7.0f, 1.2f });
+                        for (float s : { -1.0f, 1.0f })
+                        {
+                            put("Stanchions", X0 + s * 6.5f, ry - 2.0f, P);
+                            put("Stanchions", X0 + s * 6.5f, ry + 2.0f, P);
+                        }
+                    }
+                    for (float by : { H0 + 11.0f, H0 + 21.0f })
+                    {
+                        place(Belt, X0, by, 0.0f, Box{ X0, by, 0.4f, 10.0f, 4.0f, 0.8f });
+                    }
+                    place(Board, X0 - 3.0f, H0 + 2.0f, 0.0f, Box{ X0 - 3.0f, H0 + 2.0f, 1.5f, 3.2f, 0.4f, 3.0f });
+                    place(Board, X0 + 3.0f, H1 - 2.0f, Pi, Box{ X0 + 3.0f, H1 - 2.0f, 1.5f, 3.2f, 0.4f, 3.0f });
+                    for (float lx = X0 - 8.0f; lx <= X0 + 8.0f; lx += 8.0f)
+                    {
+                        for (float ly = H0 + 4.0f; ly < H1; ly += 8.0f)
+                        {
+                            light(lx, ly, Hash(settings.m_seed, TagLight, static_cast<int>(lx), static_cast<int>(ly), 37));
+                        }
+                    }
+                    if (Unit(Mix(g ^ 300)) < 0.5f) { put("LuggagePile", X0 + (Unit(Mix(g ^ 301)) - 0.5f) * 8.0f, H0 + 16.0f, Unit(Mix(g ^ 302)) * 6.28f); }
+                    if (Unit(Mix(g ^ 303)) < 0.6f) { put("ShoppingCart", X0 + (Unit(Mix(g ^ 304)) - 0.5f) * 8.0f, H0 + 26.0f, Unit(Mix(g ^ 305)) * 6.28f); }
+                }
+            }
+        }
+
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -4228,6 +4387,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 28)
+        {
+            BuildAirport(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 27)
         {

@@ -1404,7 +1404,7 @@ namespace NoclipProtocol
         }
         // Outdoors the pillars are landmarks: trees, houses and street lamps (Tripo3D models), not boxes.
         // The trees, houses and lamps must all be there; the grass is spawned only where its prefab is (else bare lawn).
-        bool landmarks = IsOutdoors() || m_settings.m_scene == 11 || m_settings.m_scene == 15 || m_settings.m_scene == 19 || m_settings.m_scene == 27; // and the indoor scenes' models
+        bool landmarks = IsOutdoors() || m_settings.m_scene == 11 || m_settings.m_scene == 15 || m_settings.m_scene == 19 || m_settings.m_scene == 27 || m_settings.m_scene == 28; // and the indoor scenes' models
         for (int i = 0; i < 5; ++i)
         {
             landmarks = landmarks && m_landmarkAssets[i].IsReady();
@@ -1834,7 +1834,7 @@ namespace NoclipProtocol
         {
             asset = {};
         }
-        if (IsOutdoors() || AZStd::string(level.m_name) == "Attic Floorboards" || AZStd::string(level.m_name) == "The Petrified Garden" || AZStd::string(level.m_name) == "The Bunker Springs" || AZStd::string(level.m_name) == "An Empty Car Park")
+        if (IsOutdoors() || AZStd::string(level.m_name) == "Attic Floorboards" || AZStd::string(level.m_name) == "The Petrified Garden" || AZStd::string(level.m_name) == "The Bunker Springs" || AZStd::string(level.m_name) == "An Empty Car Park" || AZStd::string(level.m_name) == "Timeless Airport")
         {
             static const char* const landmarks[LandmarkCount] = { "prefabs/landmarks/tree.spawnable", "prefabs/landmarks/house.spawnable",
                                                       "prefabs/landmarks/streetlamp.spawnable", "prefabs/landmarks/streetlamplit.spawnable",
@@ -1861,7 +1861,9 @@ namespace NoclipProtocol
                                                       "prefabs/hyperia/redtree.spawnable", "prefabs/hyperia/flowerpatch.spawnable",
                                                       "prefabs/hyperia/woodhouse.spawnable", "prefabs/hyperia/woodhut.spawnable",
                                                       "prefabs/hyperia/watchtower.spawnable", "prefabs/skeleton/hangingskeleton.spawnable",
-                                                      "prefabs/carpark/ambulance.spawnable", "prefabs/carpark/hearse.spawnable", "prefabs/carpark/schoolbus.spawnable" };
+                                                      "prefabs/carpark/ambulance.spawnable", "prefabs/carpark/hearse.spawnable", "prefabs/carpark/schoolbus.spawnable",
+                                                      "prefabs/airport/checkinrow.spawnable", "prefabs/airport/baggagebelt.spawnable", "prefabs/airport/gatesign.spawnable",
+                                                      "prefabs/airport/departureboard.spawnable", "prefabs/airport/travelator.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -1937,6 +1939,10 @@ namespace NoclipProtocol
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
+        }
+        else if (AZStd::string(level.m_name) == "Timeless Airport")
+        {
+            m_settings.m_scene = 28; // Level 36 (Level0Layout BuildAirport): concourses, gate lounges, check-in halls
         }
         else if (AZStd::string(level.m_name) == "An Empty Car Park")
         {

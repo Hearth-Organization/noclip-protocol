@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes Prefabs/CarPark/<Name>.prefab for Level 35's car park (Tools/Levels/make_carpark.py): a mesh and its material, no
 collider (the trunks, barns and sheds are made solid by the layout's blockers). EndlessLevelComponent spawns them
-(Level0Layout BuildCarPark, kinds 39-40).
+(Level0Layout BuildEmptyCarPark, kinds 51-53).
 
   python3 Tools/Levels/make_carpark_prefabs.py ASSETDB   (Cache/assetdb.sqlite from the PC, after it processed the models)
 """
