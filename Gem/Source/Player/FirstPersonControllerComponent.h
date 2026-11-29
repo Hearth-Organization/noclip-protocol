@@ -71,6 +71,9 @@ namespace NoclipProtocol
         bool m_right = false;
         bool m_sprint = false;
         bool m_jumpRequested = false;
+        bool m_jumpHeld = false;         // space held: swim up
+        bool m_diveHeld = false;         // C or left Ctrl held: swim down
+        bool m_swimming = false;         // in real water (Level 37's deep pools)
         bool m_cursorCaptured = false;
         bool m_facingRead = false;
         AZ::Quaternion m_lastWrittenRotation = AZ::Quaternion::CreateIdentity();

@@ -457,8 +457,10 @@ namespace NoclipProtocol
         else if (id == Keyboard::AlphanumericA) { m_left = held; }
         else if (id == Keyboard::AlphanumericD) { m_right = held; }
         else if (id == Keyboard::ModifierShiftL) { m_sprint = held; }
+        else if (id == Keyboard::AlphanumericC || id == Keyboard::ModifierCtrlL) { m_diveHeld = held; }
         else if (id == Keyboard::EditSpace)
         {
+            m_jumpHeld = held;
             if (inputChannel.IsStateBegan())
             {
                 m_jumpRequested = true;
@@ -862,8 +864,51 @@ namespace NoclipProtocol
             m_grounded = false;
         }
 
+        // --- Swimming (real water: Level 37's deep pools) ---
+        // In water past the chest you swim: space up, C or Ctrl down, otherwise you float with your head out. At the
+        // surface, space pulls you up and out over the edge. Moving through water is slower. Eyes under the surface:
+        // the level closes the fog in round you (EndlessLevelComponent::UpdateDeepWater).
+        {
+            AZ::Vector3 base = AZ::Vector3::CreateZero();
+            Physics::CharacterRequestBus::EventResult(base, GetEntityId(), &Physics::CharacterRequests::GetBasePosition);
+            float surface = 0.0f;
+            m_swimming = EndlessLevelComponent::WaterAt(base + AZ::Vector3(0.0f, 0.0f, 1.0f), surface);
+            float eyeSurface = 0.0f;
+            const bool underwater = EndlessLevelComponent::WaterAt(base + AZ::Vector3(0.0f, 0.0f, 1.6f), eyeSurface);
+            if (auto* registry = AZ::SettingsRegistry::Get())
+            {
+                registry->Set("/NoclipProtocol/Player/Swimming", m_swimming);
+                registry->Set("/NoclipProtocol/Player/Underwater", underwater);
+            }
+            if (m_swimming)
+            {
+                const float floatAt = surface - 1.3f; // where the feet hang when floating: the head out
+                const bool atSurface = base.GetZ() > floatAt - 0.35f;
+                if (m_jumpRequested && atSurface)
+                {
+                    m_verticalSpeed = 7.0f; // up and out over the edge (if there's an edge to go over)
+                }
+                else if (m_verticalSpeed > 3.0f)
+                {
+                    m_verticalSpeed -= m_gravity * deltaTime; // still on the way up and out
+                }
+                else
+                {
+                    float want = AZStd::clamp((floatAt - base.GetZ()) * 1.5f, -0.6f, 0.9f);
+                    if (m_jumpHeld && !atSurface) { want = 2.6f; }
+                    if (m_diveHeld) { want = -2.6f; }
+                    m_verticalSpeed += (want - m_verticalSpeed) * AZStd::min(1.0f, deltaTime * 4.0f);
+                }
+                m_grounded = false;
+                m_jumpRequested = false;
+            }
+        }
+
         // --- Jump and gravity ---
-        if (m_grounded)
+        if (m_swimming)
+        {
+        }
+        else if (m_grounded)
         {
             m_verticalSpeed = -1.0f; // small push down keeps it stuck to floors and stairs
             if (m_jumpRequested)
@@ -905,7 +950,7 @@ namespace NoclipProtocol
         {
             registry->Set("/NoclipProtocol/Player/Sprinting", sprinting);
         }
-        const float speed = sprinting ? m_sprintSpeed : m_walkSpeed;
+        const float speed = (sprinting ? m_sprintSpeed : m_walkSpeed) * (m_swimming ? 0.55f : 1.0f);
         move *= speed;
         move.SetZ(m_verticalSpeed);
 

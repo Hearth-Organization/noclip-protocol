@@ -51,6 +51,8 @@ namespace NoclipProtocol
         static AZ::Vector3 MoveThroughSolids(const AZ::Vector3& from, const AZ::Vector3& to, float radius, float height);
         //! The same for a body standing still: pushed out of anything it's inside.
         static AZ::Vector3 KeepOutOfSolids(const AZ::Vector3& at, float radius, float height);
+        //! Whether `at` is in real water (a deep pool); `surface` gets the water's top. Used by the player to swim.
+        static bool WaterAt(const AZ::Vector3& at, float& surface);
         //! How far a flat ray at `from`'s height runs before it meets one of those boxes (`distance` if nothing).
         //! wall_check: rays at every loaded wall's faces; logs the walls whose physics collider doesn't answer.
         static void WallCheck();
@@ -93,6 +95,7 @@ namespace NoclipProtocol
             int m_pieces = 0; // walls, pillars, lights, stains... spawned for this chunk
             AZStd::vector<Level0::Box> m_solids; // what a body can't pass: walls, pillars, props, the breach frame
             AZStd::vector<Level0::Box> m_walkables; // physics floors only (stair steps): no wall push-out
+            AZStd::vector<Level0::Box> m_water;     // real water to swim in (Level 37's deep pools)
             AZStd::vector<AzPhysics::SimulatedBodyHandle> m_solidBodies; // their real-size physics boxes
             AZStd::vector<AZ::Vector3> m_noclipSpots;
             AZStd::vector<Level0::ChunkLayout::Exit> m_exits;              // doors, stairs, drops into water
@@ -201,8 +204,12 @@ namespace NoclipProtocol
         bool m_mainMenu = false;          // this level is the main menu's backdrop (the player stays put, the HUD shows the menu)
         bool m_outdoorLevel = false;      // this is the Outdoors level: a sun, a sky and fog (catalog levels laid out outdoors)
         bool m_outdoorSet = false;        // its sun, sky and fog have been set for this level
+        AZ::EntityId m_groundCollider;    // the level's ground collider (20 km at z 0)
+        bool m_groundLowered = false;     // moved down out of the way for a level with deep water (Level 37)
+        bool m_underwaterFog = false;     // the fog is the underwater one (the player's eyes are under water)
         float m_outdoorTries = 0.0f;
         void SetUpOutdoors(float deltaTime);
+        void UpdateDeepWater(float deltaTime); // Level 37: the ground collider out of the deep pools' way, the underwater fog
         AZ::Data::Asset<AzFramework::Spawnable> m_houseAssets[6]; // Level 9's houses (SuburbHouses.h: HouseCount)
         AZStd::vector<AZ::Data::Asset<AzFramework::Spawnable>> m_suburbPropAssets; // and its street and yard props (SuburbProps.h)
         static constexpr int LandmarkCount = 59;

@@ -374,6 +374,34 @@ namespace NoclipProtocol
         }
     }
 
+    bool EndlessLevelComponent::WaterAt(const AZ::Vector3& at, float& surface)
+    {
+        for (EndlessLevelComponent* level : LiveLevels())
+        {
+            if (level->m_chunks.empty())
+            {
+                continue;
+            }
+            int cx = 0, cy = 0;
+            Level0::WorldToChunk(level->m_settings, at.GetX(), at.GetY(), cx, cy);
+            auto it = level->m_chunks.find(Key(cx, cy));
+            if (it == level->m_chunks.end())
+            {
+                continue;
+            }
+            for (const Level0::Box& w : it->second.m_water)
+            {
+                if (std::fabs(at.GetX() - w.m_cx) <= w.m_sx * 0.5f && std::fabs(at.GetY() - w.m_cy) <= w.m_sy * 0.5f &&
+                    at.GetZ() <= w.m_cz + w.m_sz * 0.5f && at.GetZ() >= w.m_cz - w.m_sz * 0.5f - 0.5f)
+                {
+                    surface = w.m_cz + w.m_sz * 0.5f;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     AZ::Vector3 EndlessLevelComponent::KeepOutOfSolids(const AZ::Vector3& at, float radius, float height)
     {
         AZ::Vector3 p = at;
@@ -648,6 +676,7 @@ namespace NoclipProtocol
         Level0::ApplyStyle(m_settings);
         m_outdoorSet = false;
         m_outdoorTries = 0.0f;
+        m_underwaterFog = false;
         if (m_styleField == 4)
         {
             SetUpCatalogLevel();
@@ -943,6 +972,62 @@ namespace NoclipProtocol
         return true;
     }
 
+    void EndlessLevelComponent::UpdateDeepWater([[maybe_unused]] float deltaTime)
+    {
+        // Level 37's pools are real and deep, so the ground's 20 km collider at z 0 has to go down out of their way
+        // (every floor there is a walkable box). It goes down once the chunk under the player is in (so there's a floor
+        // to stand on), and back up as soon as the level is another.
+        const bool deep = !m_outdoorLevel && m_settings.m_scene == 29;
+        if (!m_groundCollider.IsValid())
+        {
+            AZ::ComponentApplicationBus::Broadcast(&AZ::ComponentApplicationRequests::EnumerateEntities, [&](AZ::Entity* entity)
+            {
+                if (entity->GetState() == AZ::Entity::State::Active && entity->GetName() == "GroundCollider") { m_groundCollider = entity->GetId(); }
+            });
+        }
+        if (m_groundCollider.IsValid())
+        {
+            bool want = false;
+            if (deep && m_followEntity.IsValid())
+            {
+                AZ::Vector3 me = AZ::Vector3::CreateZero();
+                AZ::TransformBus::EventResult(me, m_followEntity, &AZ::TransformBus::Events::GetWorldTranslation);
+                int cx = 0, cy = 0;
+                Level0::WorldToChunk(m_settings, me.GetX(), me.GetY(), cx, cy);
+                want = m_chunks.find(Key(cx, cy)) != m_chunks.end() || m_groundLowered;
+            }
+            if (want != m_groundLowered)
+            {
+                m_groundLowered = want;
+                AZ::Vector3 at = AZ::Vector3::CreateZero();
+                AZ::TransformBus::EventResult(at, m_groundCollider, &AZ::TransformBus::Events::GetWorldTranslation);
+                // the collider's top sits at its translation's height plus half its depth; move it by the deepest pool
+                at.SetZ(at.GetZ() + (want ? -11.0f : 11.0f));
+                AZ::TransformBus::Event(m_groundCollider, &AZ::TransformBus::Events::SetWorldTranslation, at);
+            }
+        }
+        // Under water the fog closes in, blue-green; back out, the level's own.
+        bool under = false;
+        if (auto* registry = AZ::SettingsRegistry::Get())
+        {
+            registry->Get(under, "/NoclipProtocol/Player/Underwater");
+        }
+        under = under && deep;
+        if (under != m_underwaterFog && m_outdoorSet)
+        {
+            m_underwaterFog = under;
+            AZ::EntityId environment;
+            AZ::ComponentApplicationBus::Broadcast(&AZ::ComponentApplicationRequests::EnumerateEntities, [&](AZ::Entity* entity)
+            {
+                if (entity->GetState() == AZ::Entity::State::Active && entity->GetName() == "Atom Default Environment") { environment = entity->GetId(); }
+            });
+            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogColor,
+                under ? AZ::Vector3(0.02f, 0.14f, 0.18f) : AZ::Vector3(0.3f, 0.34f, 0.34f));
+            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogStartDistance, under ? 0.5f : 18.0f);
+            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, under ? 16.0f : 60.0f);
+        }
+    }
+
     void EndlessLevelComponent::OnTick([[maybe_unused]] float deltaTime, [[maybe_unused]] AZ::ScriptTimePoint time)
     {
         UpdateHums(deltaTime);
@@ -969,6 +1054,7 @@ namespace NoclipProtocol
                 AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, m_settings.m_scene == 27 ? 70.0f : (m_settings.m_scene == 29 ? 60.0f : 26.0f));
             }
         }
+        UpdateDeepWater(deltaTime);
         UpdateSkyDisc();
         CheckNoclipSpots();
         CheckExits();
@@ -1520,7 +1606,7 @@ namespace NoclipProtocol
             bool holesReady = true;
             for (const Level0::ChunkLayout::Exit& exit : layout.m_exits)
             {
-                holesReady = holesReady && (exit.m_kind == 0 || exit.m_kind == 3 || m_exitAssets[AZStd::clamp(exit.m_kind, 0, 2)].IsReady());
+                holesReady = holesReady && (exit.m_kind == 0 || exit.m_kind == 3 || exit.m_kind == 4 || m_exitAssets[AZStd::clamp(exit.m_kind, 0, 2)].IsReady());
             }
             if (layout.m_floorParts.empty() || !holesReady)
             {
@@ -1614,9 +1700,9 @@ namespace NoclipProtocol
         // The ways on (Level0Layout step 12): a door, stairs down, a drop into water.
         for (const Level0::ChunkLayout::Exit& exit : layout.m_exits)
         {
-            if (exit.m_kind == 3)
+            if (exit.m_kind == 3 || exit.m_kind == 4)
             {
-                chunk.m_exits.push_back(exit); // a fall into the void: nothing to draw
+                chunk.m_exits.push_back(exit); // a fall into the void, a drain at a pool's bottom: nothing to draw
                 continue;
             }
             const auto& asset = m_exitAssets[AZStd::clamp(exit.m_kind, 0, 2)];
@@ -1708,6 +1794,7 @@ namespace NoclipProtocol
             chunk.m_solids.push_back(blocker);
         }
         chunk.m_walkables.assign(layout.m_walkables.begin(), layout.m_walkables.end());
+        chunk.m_water.assign(layout.m_water.begin(), layout.m_water.end());
         AddSolidBodies(chunk);
         m_chunks.emplace(Key(chunkX, chunkY), AZStd::move(chunk));
     }
@@ -3055,6 +3142,11 @@ namespace NoclipProtocol
                     const float fx = -std::sin(exit.m_yaw), fy = std::cos(exit.m_yaw);
                     const float ahead = dx * fx + dy * fy, across = dx * fy - dy * fx;
                     through = ahead < 0.45f && ahead > -0.3f && std::fabs(across) < 0.5f && std::fabs(at.GetZ()) < 2.5f;
+                }
+                else if (exit.m_kind == 4)
+                {
+                    // A drain at a deep pool's bottom: swum down to it.
+                    through = std::fabs(dx) < exit.m_halfX && std::fabs(dy) < exit.m_halfY && at.GetZ() < exit.m_at.m_z + 1.0f;
                 }
                 else
                 {

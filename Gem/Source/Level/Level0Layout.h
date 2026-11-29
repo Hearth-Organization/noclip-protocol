@@ -159,13 +159,15 @@ namespace NoclipProtocol::Level0
         std::vector<PropPlaced> m_suburbProps;
         std::vector<Box> m_blockers;  // solid but drawn by their models (houses, trunks, lamp posts)
         std::vector<Box> m_walkables; // physics floors only (stair steps): stood on, never pushed out of like a wall
+        std::vector<Box> m_water;     // real water you swim in (Level 37's deep pools): its top is the surface
         std::vector<Point> m_noclipSpots; // on the floor, in the middle of a cell
         //! Ways into other levels besides the tears (owner, Nov 27: "doorways or stairs or a drop off into water").
         struct Exit
         {
             Point m_at;      // door: on the wall's face, at the floor; stairs and water: the middle of the hole
             float m_yaw;     // radians: the way the door faces / the way the stairs go down (0 = toward -Y)
-            int m_kind;      // 0 EXIT door, 1 stairs down, 2 drop into water, 3 a fall into the void (no model)
+            int m_kind;      // 0 EXIT door, 1 stairs down, 2 drop into water, 3 a fall into the void (no model),
+                             // 4 a drain at a deep pool's bottom (no model; m_at.m_z is the bottom)
             float m_halfX;   // the hole's half size (stairs, water), turned with m_yaw
             float m_halfY;
         };
