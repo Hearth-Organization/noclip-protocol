@@ -53,7 +53,7 @@ r(30, open=1.0, pillars=0.0, trees=0, houses=0, clutter=0.0)
 r(31, ceiling=5.0, cell=8.0, open=0.85, rooms=0.9, pillars=0.0, clutter=0.35, scatter=0.25, props="ParkBench:2 PublicBin:2 ArcadeCabinet:2 ClawMachine:1 PinballMachine:1 Jukebox:1 SnackShelf:1 IceMachine:1 VendingMachine:1 RoundTable:1 PlasticChair:1 ProjectorScreen:1 WaitingChairs:1 CheckoutCounter:1 StoreShelf:1 PairOfShoes:1")
 r(32, open=1.0, pillars=0.0, trees=0, houses=0, clutter=0.0)
 r(33, ceiling=6.0, cell=8.0, open=0.6, rooms=0.6, pillars=0.0, clutter=0.45, scatter=0.25, props="ParkBench:2 PublicBin:2 InfoKiosk:1 OfficePlant:2 Stanchions:1 PottedFern:2 WetFloorSign:1 ShoppingCart:1 TrashBags:1 FallenCeilingTiles:1 ClothesRack:2 Mannequin:2 MannequinTorso:1 StoreShelf:2 SnackShelf:1 ShelvingRack:1 KitchenCounter:1 IceMachine:1 RoundTable:1 PlasticChair:1 CheckoutCounter:1")
-r(34, ceiling=1.4, cell=2.0, open=0.0, clutter=0.15, scatter=0.25, props="Bucket RagPile TinCans")
+r(34, ceiling=2.3, cell=4.0, open=0.0, clutter=0.15, scatter=0.25, props="Bucket:2 RagPile:2 TinCans:2 TrashBags:1")
 r(35, ceiling=3.0, cell=8.0, open=0.9, pillars=0.9, clutter=0.25, scatter=0.05, props="CarGrey:2 WhiteVan:2 PickupTruck:1 WreckedCar:1 TrafficCone:2 ParkingMeter:1 TicketMachine:1")
 r(36, ceiling=6.0, cell=8.0, open=0.8, rooms=0.6, pillars=0.5, clutter=0.45, scatter=0.25, props="WaitingChairs:6 LuggagePile:4 Suitcase:4 Stanchions:4 InfoKiosk:2 FlatMonitor:2 Turnstile:2 VendingMachine:2 WallClock:2 PublicBin:2", scenes="WaitingRoom:3")
 

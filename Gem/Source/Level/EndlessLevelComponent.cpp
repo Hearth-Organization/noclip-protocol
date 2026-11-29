@@ -950,6 +950,24 @@ namespace NoclipProtocol
         {
             SetUpOutdoors(deltaTime);
         }
+        else if (!m_outdoorLevel && !m_outdoorSet && m_settings.m_scene == 26)
+        {
+            // Level 34's sewer has no light of its own: the Backrooms' warm fog would glow down the long tunnels, so
+            // its fog is black and closer.
+            m_outdoorTries += deltaTime;
+            AZ::EntityId environment;
+            AZ::ComponentApplicationBus::Broadcast(&AZ::ComponentApplicationRequests::EnumerateEntities, [&](AZ::Entity* entity)
+            {
+                if (entity->GetState() == AZ::Entity::State::Active && entity->GetName() == "Atom Default Environment") { environment = entity->GetId(); }
+            });
+            if (environment.IsValid() || m_outdoorTries > 5.0f)
+            {
+                m_outdoorSet = true;
+                AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogColor, AZ::Vector3(0.0f, 0.0f, 0.0f));
+                AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogStartDistance, 6.0f);
+                AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, 26.0f);
+            }
+        }
         UpdateSkyDisc();
         CheckNoclipSpots();
         CheckExits();
@@ -1907,6 +1925,17 @@ namespace NoclipProtocol
         else if (AZStd::string(level.m_name) == "Forest of the Skeleton Queen")
         {
             m_settings.m_scene = 24; // Level 32 (Level0Layout BuildSkeletonForest)
+        }
+        else if (AZStd::string(level.m_name) == "Sewer System")
+        {
+            m_settings.m_scene = 26; // Level 34 (Level0Layout BuildSewer): its channels are dark sewer water
+            static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
+                "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/sewer_water.azmaterial" };
+            for (int i = 0; i < 3; ++i)
+            {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+            }
         }
         else if (AZStd::string(level.m_name) == "The Infinite Mall")
         {

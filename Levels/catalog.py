@@ -395,6 +395,7 @@ WIKI_SURFACES = {
     26: ("wallpaper", "carpet", "ceilingtile", (1.0, 0.9, 0.8)), 27: ("rock", "rock", "rock", (1.0, 0.97, 0.9)),
     28: ("rock", "grass", "sky", (0.62, 0.7, 0.62)), 29: ("wood", "grass", "sky", (1.0, 0.92, 0.92)),
     31: ("plaster", "wood", "ceilingtile", (0.7, 0.8, 1.0)), 33: ("tile", "tile", "ceilingtile", None),
+    34: ("brick", "rock", "brick", (0.62, 0.6, 0.46)),
     35: ("concrete", "concrete", "concrete", None), 36: ("plaster", "carpet", "ceilingtile", (0.9, 0.85, 1.0)),
     40: ("plaster", "carpet", "ceilingtile", (0.6, 0.7, 1.0)), 41: ("rock", "water", "sky", (0.3, 0.3, 0.32)),
     42: ("rock", "grass", "sky", (0.8, 0.7, 1.0)), 44: ("tile", "tile", "ceilingtile", (0.8, 0.75, 0.6)),
@@ -424,6 +425,7 @@ for number, (wall, floor, ceiling, tint) in WIKI_SURFACES.items():
         L[number]["tint"] = list(tint)
 for number, (wall, floor, ceiling) in SURFACE_FIXES.items():
     L[number]["surfaces"] = dict(wall=wall, floor=floor, ceiling=ceiling, pillar=wall)
+L[34]["surfaces"]["pillar"] = "metal"  # the sewer's pipes
 SURFACES = sorted({v for r in L for v in r["surfaces"].values()})
 
 # Outdoor levels (owner, Nov 27: they must look and feel like you're really outside, not in the Backrooms): a sky, a

@@ -2966,6 +2966,121 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 34, the wiki's "Sewer System": low brick tunnels over dark water, no light of its own. A grid of
+        // tunnels every 16 m both ways: a 1.6 m channel of water down the middle, a narrow ledge either side, pipes
+        // along the walls; a little chamber where tunnels cross; now and then the water drops you a level.
+        void BuildSewer(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_clutter.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float h = settings.m_ceilingHeight, t = 0.4f;
+            constexpr float Grid = 16.0f, Half = 1.8f, Water = 0.8f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto wall = [&](float xa, float ya, float xb, float yb)
+            {
+                const bool alongX = std::fabs(yb - ya) < 1.0e-3f;
+                float a = alongX ? std::min(xa, xb) : std::min(ya, yb), b = alongX ? std::max(xa, xb) : std::max(ya, yb);
+                const float fixed = alongX ? ya : xa;
+                const float lo = alongX ? cx0 : cy0, hi = alongX ? cx1 : cy1, flo = alongX ? cy0 : cx0, fhi = alongX ? cy1 : cx1;
+                if (fixed < flo || fixed >= fhi) { return; }
+                a = std::max(a, lo);
+                b = std::min(b, hi);
+                const int pieces = static_cast<int>(std::ceil((b - a) / 2.0f - 1.0e-3f));
+                for (int i = 0; i < pieces; ++i)
+                {
+                    const float p0 = a + (b - a) * static_cast<float>(i) / static_cast<float>(pieces);
+                    const float p1 = a + (b - a) * static_cast<float>(i + 1) / static_cast<float>(pieces);
+                    layout.m_walls.push_back(alongX ? Box{ (p0 + p1) * 0.5f, fixed, h * 0.5f, p1 - p0, t, h }
+                                                    : Box{ fixed, (p0 + p1) * 0.5f, h * 0.5f, t, p1 - p0, h });
+                }
+            };
+            auto put = [&](const char* name, float x, float y, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y)) { layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, 0.0f }, yaw, k }); }
+            };
+            for (int gx = static_cast<int>(std::floor(cx0 / Grid)) - 1; static_cast<float>(gx) * Grid < cx1 + Grid; ++gx)
+            {
+                for (int gy = static_cast<int>(std::floor(cy0 / Grid)) - 1; static_cast<float>(gy) * Grid < cy1 + Grid; ++gy)
+                {
+                    const float X = static_cast<float>(gx) * Grid, Y = static_cast<float>(gy) * Grid; // a crossing
+                    const uint64_t g = Hash(settings.m_seed, TagZone, gx, gy, 34);
+                    // Walls of the tunnel east (along X) and north (along Y) from this crossing, round the crossing's
+                    // chamber (a little wider: 2.6 m half).
+                    const float C = 2.6f;
+                    wall(X + C, Y - Half, X + Grid - C, Y - Half);
+                    wall(X + C, Y + Half, X + Grid - C, Y + Half);
+                    wall(X - Half, Y + C, X - Half, Y + Grid - C);
+                    wall(X + Half, Y + C, X + Half, Y + Grid - C);
+                    // Now and then a tunnel is bricked up halfway along: dead ends, so it isn't one plain grid.
+                    if (Unit(Mix(g ^ 5)) < 0.18f) { wall(X + Grid * 0.5f, Y - Half, X + Grid * 0.5f, Y + Half); }
+                    if (Unit(Mix(g ^ 6)) < 0.18f) { wall(X - Half, Y + Grid * 0.5f, X + Half, Y + Grid * 0.5f); }
+                    // the chamber's corners
+                    for (int sx = -1; sx <= 1; sx += 2)
+                    {
+                        for (int sy = -1; sy <= 1; sy += 2)
+                        {
+                            wall(X + sx * Half, Y + sy * C, X + sx * C, Y + sy * C);
+                            wall(X + sx * C, Y + sy * Half, X + sx * C, Y + sy * C);
+                        }
+                    }
+                    // The water: a channel down each tunnel and a pool in the chamber.
+                    if (inChunk(X + Grid * 0.5f, Y))
+                    {
+                        layout.m_pools.push_back(Box{ X + Grid * 0.5f, Y, -0.05f, Grid - 2.0f * C, Water * 2.0f, 0.1f });
+                    }
+                    if (inChunk(X, Y + Grid * 0.5f))
+                    {
+                        layout.m_pools.push_back(Box{ X, Y + Grid * 0.5f, -0.05f, Water * 2.0f, Grid - 2.0f * C, 0.1f });
+                    }
+                    if (inChunk(X, Y))
+                    {
+                        layout.m_pools.push_back(Box{ X, Y, -0.05f, 2.0f * C - 1.0f, 2.0f * C - 1.0f, 0.1f });
+                        // Rarely a dim old lamp in a chamber; otherwise no light at all.
+                        if (Unit(Mix(g ^ 1)) < 0.04f)
+                        {
+                            layout.m_lights.push_back(Light{ Point{ X + 1.5f, Y + 1.5f, h }, Unit(Mix(g ^ 2)) < 0.5f ? LightState::Flickering : LightState::Working });
+                        }
+                        // The water drops you a level, here and there.
+                        if (Unit(Mix(g ^ 3)) < 0.06f)
+                        {
+                            layout.m_exits.push_back(ChunkLayout::Exit{ Point{ X, Y, 0.0f }, 0.0f, 2, 1.2f, 1.2f });
+                        }
+                    }
+                    // Pipes along the tunnel walls, near the roof.
+                    if (Y - Half + 0.3f >= cy0 && Y - Half + 0.3f < cy1)
+                    {
+                        const float a = std::max(X + C, cx0), b = std::min(X + Grid - C, cx1);
+                        if (b - a > 0.2f) { layout.m_pillars.push_back(Box{ (a + b) * 0.5f, Y - Half + 0.3f, h - 0.35f, b - a, 0.2f, 0.2f }); }
+                    }
+                    if (X + Half - 0.3f >= cx0 && X + Half - 0.3f < cx1)
+                    {
+                        const float a = std::max(Y + C, cy0), b = std::min(Y + Grid - C, cy1);
+                        if (b - a > 0.2f) { layout.m_pillars.push_back(Box{ X + Half - 0.3f, (a + b) * 0.5f, h - 0.4f, 0.16f, b - a, 0.16f }); }
+                    }
+                    // Junk on the ledges.
+                    for (int k = 0; k < 2; ++k)
+                    {
+                        const uint64_t c = Mix(g ^ (20 + k));
+                        if (Unit(c) < 0.35f)
+                        {
+                            static const char* const junk[4] = { "RagPile", "TinCans", "Bucket", "TrashBags" };
+                            const float a = C + Unit(Mix(c ^ 1)) * (Grid - 2.0f * C);
+                            const float side = Unit(Mix(c ^ 2)) < 0.5f ? -1.3f : 1.3f;
+                            put(junk[Mix(c ^ 3) % 4ull], k ? X + side : X + a, k ? Y + a : Y + side, Unit(Mix(c ^ 4)) * 6.28f);
+                        }
+                    }
+                }
+            }
+        }
+
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -3915,6 +4030,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 26)
+        {
+            BuildSewer(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 24)
         {
