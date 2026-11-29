@@ -3438,6 +3438,129 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 37, the wiki's "The Poolrooms": white tile everywhere, warm shallow water, bright light from nowhere.
+        // A grid of 12 m rooms; each wall between two is solid, has a low doorway under a lintel, or is not there at all,
+        // so rooms run together into long tiled halls. A room is dry with a little pool, or a pool with a ledge round
+        // it, or a pool hall with pillars standing in the water, or a channel. The water now and then lets you through
+        // to somewhere else.
+        void BuildPoolrooms(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_clutter.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            layout.m_pools.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float h = settings.m_ceilingHeight, t = 0.35f;
+            constexpr float R = 12.0f, Door = 2.4f, DoorTop = 2.6f, Water = 0.1f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto wall = [&](float xa, float ya, float xb, float yb, float z0, float z1)
+            {
+                const bool alongX = std::fabs(yb - ya) < 1.0e-3f;
+                float a = alongX ? std::min(xa, xb) : std::min(ya, yb), b = alongX ? std::max(xa, xb) : std::max(ya, yb);
+                const float fixed = alongX ? ya : xa;
+                const float lo = alongX ? cx0 : cy0, hi = alongX ? cx1 : cy1, flo = alongX ? cy0 : cx0, fhi = alongX ? cy1 : cx1;
+                if (fixed < flo || fixed >= fhi) { return; }
+                a = std::max(a, lo);
+                b = std::min(b, hi);
+                const int pieces = static_cast<int>(std::ceil((b - a) / 2.0f - 1.0e-3f));
+                for (int i = 0; i < pieces; ++i)
+                {
+                    const float p0 = a + (b - a) * static_cast<float>(i) / static_cast<float>(pieces);
+                    const float p1 = a + (b - a) * static_cast<float>(i + 1) / static_cast<float>(pieces);
+                    layout.m_walls.push_back(alongX ? Box{ (p0 + p1) * 0.5f, fixed, (z0 + z1) * 0.5f, p1 - p0, t, z1 - z0 }
+                                                    : Box{ fixed, (p0 + p1) * 0.5f, (z0 + z1) * 0.5f, t, p1 - p0, z1 - z0 });
+                }
+            };
+            auto pool = [&](float x0, float y0, float x1, float y1)
+            {
+                x0 = std::max(x0, cx0); x1 = std::min(x1, cx1); y0 = std::max(y0, cy0); y1 = std::min(y1, cy1);
+                if (x1 - x0 > 0.05f && y1 - y0 > 0.05f)
+                {
+                    layout.m_pools.push_back(Box{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, Water * 0.5f, x1 - x0, y1 - y0, Water });
+                }
+            };
+            // One wall of a room (from a to b along it): solid, a doorway, or open.
+            auto roomWall = [&](bool alongX, float fixed, float a, float b, uint64_t w)
+            {
+                const float r = Unit(w);
+                auto seg = [&](float p0, float p1, float z0, float z1)
+                {
+                    if (alongX) { wall(p0, fixed, p1, fixed, z0, z1); } else { wall(fixed, p0, fixed, p1, z0, z1); }
+                };
+                if (r < 0.22f) { return; } // open: the rooms run together
+                if (r < 0.32f) { seg(a, b, 0.0f, h); return; } // solid
+                const int doors = Unit(Mix(w ^ 1)) < 0.35f ? 2 : 1;
+                float at = a;
+                for (int d = 0; d < doors; ++d)
+                {
+                    const float span = (b - a) / static_cast<float>(doors);
+                    const float c = a + span * (static_cast<float>(d) + 0.5f) + (Unit(Mix(w ^ (2 + d))) - 0.5f) * (span - Door - 1.0f);
+                    seg(at, c - Door * 0.5f, 0.0f, h);
+                    seg(c - Door * 0.5f, c + Door * 0.5f, DoorTop, h); // the lintel
+                    at = c + Door * 0.5f;
+                }
+                seg(at, b, 0.0f, h);
+            };
+            for (int gx = static_cast<int>(std::floor(cx0 / R)) - 1; static_cast<float>(gx) * R < cx1 + R; ++gx)
+            {
+                for (int gy = static_cast<int>(std::floor(cy0 / R)) - 1; static_cast<float>(gy) * R < cy1 + R; ++gy)
+                {
+                    const float X = static_cast<float>(gx) * R, Y = static_cast<float>(gy) * R; // the room's south-west corner
+                    const uint64_t g = Hash(settings.m_seed, TagZone, gx, gy, 37);
+                    roomWall(true, Y, X, X + R, Hash(settings.m_seed, TagZone, gx, gy, 370));  // south
+                    roomWall(false, X, Y, Y + R, Hash(settings.m_seed, TagZone, gx, gy, 371)); // west
+                    // Lights: bright, everywhere, none of them dead.
+                    for (float lx = 3.0f; lx < R; lx += 6.0f)
+                    {
+                        for (float ly = 3.0f; ly < R; ly += 6.0f)
+                        {
+                            if (inChunk(X + lx, Y + ly)) { layout.m_lights.push_back(Light{ Point{ X + lx, Y + ly, h }, LightState::Working }); }
+                        }
+                    }
+                    const bool origin = gx == 0 && gy == 0; // where you come in: dry
+                    const float kind = origin ? 0.0f : Unit(g);
+                    const float m = 1.4f; // the dry ledge round a pool, wide enough to walk the room's doorways
+                    if (kind < 0.25f)
+                    {
+                        // Dry, with a little pool off centre.
+                        const float px = X + 3.0f + Unit(Mix(g ^ 1)) * 3.0f, py = Y + 3.0f + Unit(Mix(g ^ 2)) * 3.0f;
+                        if (!origin) { pool(px, py, px + 3.0f + Unit(Mix(g ^ 3)) * 2.0f, py + 2.5f + Unit(Mix(g ^ 4)) * 2.0f); }
+                    }
+                    else if (kind < 0.6f)
+                    {
+                        pool(X + m, Y + m, X + R - m, Y + R - m); // a pool with a ledge round it
+                    }
+                    else if (kind < 0.85f)
+                    {
+                        // A pool hall: the whole floor water, pillars standing in it.
+                        pool(X, Y, X + R, Y + R);
+                        for (float px : { 4.0f, 8.0f })
+                        {
+                            for (float py : { 4.0f, 8.0f })
+                            {
+                                if (inChunk(X + px, Y + py)) { layout.m_pillars.push_back(Box{ X + px, Y + py, h * 0.5f, 0.7f, 0.7f, h }); }
+                            }
+                        }
+                    }
+                    else
+                    {
+                        // A channel across the room, the way the room turns.
+                        if (Unit(Mix(g ^ 5)) < 0.5f) { pool(X, Y + 4.0f, X + R, Y + 8.0f); } else { pool(X + 4.0f, Y, X + 8.0f, Y + R); }
+                    }
+                    // Now and then the water lets you through, deep under.
+                    if (kind >= 0.25f && Unit(Mix(g ^ 6)) < 0.05f && inChunk(X + R * 0.5f, Y + R * 0.5f))
+                    {
+                        layout.m_exits.push_back(ChunkLayout::Exit{ Point{ X + R * 0.5f, Y + R * 0.5f, 0.0f }, 0.0f, 2, 1.2f, 1.2f });
+                    }
+                }
+            }
+        }
+
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -4387,6 +4510,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 29)
+        {
+            BuildPoolrooms(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 28)
         {

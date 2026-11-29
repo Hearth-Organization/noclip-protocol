@@ -950,7 +950,7 @@ namespace NoclipProtocol
         {
             SetUpOutdoors(deltaTime);
         }
-        else if (!m_outdoorLevel && !m_outdoorSet && (m_settings.m_scene == 26 || m_settings.m_scene == 27))
+        else if (!m_outdoorLevel && !m_outdoorSet && (m_settings.m_scene == 26 || m_settings.m_scene == 27 || m_settings.m_scene == 29))
         {
             // Level 34's sewer has no light of its own: the Backrooms' warm fog would glow down the long tunnels, so
             // its fog is black and closer.
@@ -963,9 +963,10 @@ namespace NoclipProtocol
             if (environment.IsValid() || m_outdoorTries > 5.0f)
             {
                 m_outdoorSet = true;
-                AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogColor, AZ::Vector3(0.0f, 0.0f, 0.0f));
-                AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogStartDistance, m_settings.m_scene == 27 ? 20.0f : 6.0f);
-                AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, m_settings.m_scene == 27 ? 70.0f : 26.0f);
+                AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogColor,
+                    m_settings.m_scene == 29 ? AZ::Vector3(0.3f, 0.34f, 0.34f) : AZ::Vector3(0.0f, 0.0f, 0.0f)); // the Poolrooms: pale
+                AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogStartDistance, m_settings.m_scene == 27 ? 20.0f : (m_settings.m_scene == 29 ? 18.0f : 6.0f));
+                AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, m_settings.m_scene == 27 ? 70.0f : (m_settings.m_scene == 29 ? 60.0f : 26.0f));
             }
         }
         UpdateSkyDisc();
@@ -1934,6 +1935,17 @@ namespace NoclipProtocol
             m_settings.m_scene = 26; // Level 34 (Level0Layout BuildSewer): its channels are dark sewer water
             static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
                 "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/sewer_water.azmaterial" };
+            for (int i = 0; i < 3; ++i)
+            {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+            }
+        }
+        else if (AZStd::string(level.m_name) == "The Poolrooms")
+        {
+            m_settings.m_scene = 29; // Level 37 (Level0Layout BuildPoolrooms): its water is clear blue pool water
+            static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
+                "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/pool_water.azmaterial" };
             for (int i = 0; i < 3; ++i)
             {
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,

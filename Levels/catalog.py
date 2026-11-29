@@ -397,6 +397,7 @@ WIKI_SURFACES = {
     28: ("rock", "grass", "sky", (0.62, 0.7, 0.62)), 29: ("wood", "grass", "sky", (1.0, 0.92, 0.92)),
     31: ("plaster", "wood", "ceilingtile", (0.7, 0.8, 1.0)), 33: ("tile", "tile", "ceilingtile", None),
     34: ("brick", "rock", "brick", (0.62, 0.6, 0.46)),
+    37: ("tile", "tile", "tile", (0.96, 1.0, 1.0)),
     35: ("concrete", "concrete", "concrete", None), 36: ("plaster", "carpet", "ceilingtile", (0.9, 0.85, 1.0)),
     40: ("plaster", "carpet", "ceilingtile", (0.6, 0.7, 1.0)), 41: ("rock", "water", "sky", (0.3, 0.3, 0.32)),
     42: ("rock", "grass", "sky", (0.8, 0.7, 1.0)), 44: ("tile", "tile", "ceilingtile", (0.8, 0.75, 0.6)),
