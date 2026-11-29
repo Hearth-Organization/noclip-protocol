@@ -1543,7 +1543,7 @@ namespace NoclipProtocol
                 // outdoors a pillar becomes a tree or a shed; not where the level's pillars are columns or rails (the
                 // spring cavern's rock, the car park's columns, the airport, Level 38's roof rails)
                 const int scene = m_settings.m_scene;
-                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30)
+                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && !layout.m_roofed)
                 {
                     const AZ::u64 h = m_settings.m_seed ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cx)) * 0x9E3779B97F4A7C15ull)
                                     ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cy)) * 0xC2B2AE3D27D4EB4Full);
@@ -1649,12 +1649,12 @@ namespace NoclipProtocol
             {
                 SpawnBox(chunk.m_tickets[PieceFloor], part, true, 0.0f, false, 1); // round a hole (stairs, water)
             }
-            if (!IsOutdoors()) // outdoors: the sky
+            if (!IsOutdoors() || layout.m_roofed) // outdoors: the sky (but not over Level 38's folded rooms)
             {
                 SpawnBox(chunk.m_tickets[PieceCeiling], layout.m_ceiling, true, 0.0f, false, 2);
             }
         }
-        for (const Level0::Light& light : IsOutdoors() ? AZStd::vector<Level0::Light>() : AZStd::vector<Level0::Light>(layout.m_lights.begin(), layout.m_lights.end()))
+        for (const Level0::Light& light : IsOutdoors() && !layout.m_roofed ? AZStd::vector<Level0::Light>() : AZStd::vector<Level0::Light>(layout.m_lights.begin(), layout.m_lights.end()))
         {
             Level0::LightState state = light.m_state;
             if (state == Level0::LightState::Flickering && !m_enableFlicker)
@@ -2055,6 +2055,17 @@ namespace NoclipProtocol
         else if (AZStd::string(level.m_name) == "Sewer System")
         {
             m_settings.m_scene = 26; // Level 34 (Level0Layout BuildSewer): its channels are dark sewer water
+            static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
+                "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/sewer_water.azmaterial" };
+            for (int i = 0; i < 3; ++i)
+            {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+            }
+        }
+        else if (AZStd::string(level.m_name) == "Fold Point")
+        {
+            m_settings.m_scene = 31; // Level 38 (Level0Layout GenerateChunk: pieces of Levels 0-37); the sewer's water dark
             static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
                 "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/sewer_water.azmaterial" };
             for (int i = 0; i < 3; ++i)
@@ -2670,7 +2681,7 @@ namespace NoclipProtocol
         const float skyEv = midnight ? -13.0f : (m_settings.m_scene == 20 ? -4.5f : space ? -9.0f : white ? 0.8f : (overcast ? -2.2f : skyExposure[mood]));
         const float iblEv = midnight ? -8.5f : iblExposure[mood];
         const bool canopy = m_settings.m_scene == 8; // Level 16: the rainforest floor in deep shade under the canopy
-        const float exposureEv = midnight ? 0.8f : (m_settings.m_scene == 20 ? 0.9f : space ? -1.5f : canopy ? 1.8f : moonlit ? 1.6f : white ? -0.7f : compensation[mood]);
+        const float exposureEv = midnight ? 0.8f : (m_settings.m_scene == 31 ? 1.2f : m_settings.m_scene == 20 ? 0.9f : space ? -1.5f : canopy ? 1.8f : moonlit ? 1.6f : white ? -0.7f : compensation[mood]);
         if (sun.IsValid())
         {
             AZ::Render::DirectionalLightRequestBus::Event(sun, &AZ::Render::DirectionalLightRequests::SetColor,

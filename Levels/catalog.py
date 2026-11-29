@@ -197,7 +197,7 @@ WIKI = [
  (34, "Sewer System", "corridors", "low brick and stone sewer tunnel over dark water, no light of its own", "pitch", 3, ["Smiler", "Hound"], "Death Rats in tight spaces; the water drops you a level"),
  (35, "An Empty Car Park", "halls", "a six-floor concrete car park, warm lights with dim green and blue ones, ambulances, hearses, school buses", "dim", 3, ["Smiler"], "Fixed size, walled by a dark abyss; never touch a hearse"),
  (36, "Timeless Airport", "halls", "endless airport, check-in desks, baggage belts, carpeted concourses, purple signs, flickering screens", "normal", 1, [], "Time runs slow; announcements, travelators"),
- (38, "The Polluted Orange", "outdoor", "a finite town locked in by an endless ocean under a thick orange haze: white blocky houses trimmed in gold and silver, brick walkways, plazas, rock gardens, palms", "dim", 1, [], "Fixed size; sandstorms; stairs through walls; the sea goes on in fog"),
+ (38, "Fold Point", "outdoor", "rooms and landscapes stitched from Levels 0 to 37, brick, stone, white tiles, flooded rooms, under a dome of moving cloud", "dim", 3, ["Faceling"], "The layout shifts; fall into other levels; mostly rooms, now and then outside"),
  (39, "Enchanted Forest", "outdoor", "a round oak forest at endless late dusk, dirt paths over leaves, moss and gravel, small ponds", "dim", 1, [], "Fixed size, about 300 km across; it lulls you to stay"),
  (40, "Roller Rockin' Pizza!", "halls", "an 80s pizza arcade, dark blue neon carpet, blue walls, planets and stars, cabinets, glowing green sauce", "dim", 2, ["Faceling", "Clown"], "Pop music; one game makes players vanish"),
  (41, "The Black Lake", "water", "a round lake of hot black tar in grey fog, charcoal sand, telegraph poles, pylons, sunken rooftops, piers", "dim", 4, ["Diver"], "Boiling tar and fumes; something huge in the lake"),
@@ -361,7 +361,6 @@ SURFACE_FIXES = {
 SURFACE_FIXES = {MOVED.get(n, n): v for n, v in SURFACE_FIXES.items()}  # written with the old numbers
 L[24]["look"] = "the light grey lead-painted plastic Moon of a 1:1 model solar system; mining shafts with headframes, the PlasticWorks facility, a road to its gate; plastic planets and a lamp-lit Sun for a sky"
 L[33]["light"] = "dim"  # white tile under bright lights blew out
-L[38]["light_color"] = [1.0, 0.62, 0.3]  # the wiki: everything orange in the haze
 L[35]["light_color"] = [1.0, 0.78, 0.52]  # the wiki: warm lights (it came out cold blue)
 L[31]["light_color"] = [0.8, 0.85, 1.0]  # colourful fluorescents over blue walls
 L[29]["light_color"] = [1.0, 0.94, 0.9]  # an ordinary bright sun; the pink is in the sky
@@ -399,7 +398,7 @@ WIKI_SURFACES = {
     31: ("plaster", "wood", "ceilingtile", (0.7, 0.8, 1.0)), 33: ("tile", "tile", "ceilingtile", None),
     34: ("brick", "rock", "brick", (0.62, 0.6, 0.46)),
     37: ("tile", "tile", "tile", (0.96, 1.0, 1.0)),
-    38: ("plaster", "sand", "plaster", (1.0, 0.98, 0.95)),
+    38: ("wallpaper", "carpet", "ceilingtile", None),  # Level 0's rooms the most of it; outside, earth over the carpet
     35: ("concrete", "concrete", "concrete", None), 36: ("plaster", "carpet", "ceilingtile", (0.9, 0.85, 1.0)),
     40: ("plaster", "carpet", "ceilingtile", (0.6, 0.7, 1.0)), 41: ("rock", "water", "sky", (0.3, 0.3, 0.32)),
     42: ("rock", "grass", "sky", (0.8, 0.7, 1.0)), 44: ("tile", "tile", "ceilingtile", (0.8, 0.75, 0.6)),
@@ -430,7 +429,6 @@ for number, (wall, floor, ceiling, tint) in WIKI_SURFACES.items():
 for number, (wall, floor, ceiling) in SURFACE_FIXES.items():
     L[number]["surfaces"] = dict(wall=wall, floor=floor, ceiling=ceiling, pillar=wall)
 L[34]["surfaces"]["pillar"] = "metal"  # the sewer's pipes
-L[38]["surfaces"]["pillar"] = "metal"  # the silver rails round the roofs
 SURFACES = sorted({v for r in L for v in r["surfaces"].values()})
 
 # Outdoor levels (owner, Nov 27: they must look and feel like you're really outside, not in the Backrooms): a sky, a

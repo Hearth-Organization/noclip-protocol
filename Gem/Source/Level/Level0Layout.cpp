@@ -4122,6 +4122,38 @@ namespace NoclipProtocol::Level0
 
     ChunkLayout GenerateChunk(const Settings& settings, int chunkX, int chunkY, int shift)
     {
+        if (settings.m_scene == 31)
+        {
+            // Level 38, the wiki's "Fold Point": Levels 0 to 37 folded into one another. Every 2 x 2 chunks is a piece
+            // of another level: mostly rooms (under a roof, lit by their own lights), now and then outside under the
+            // sky: wheat fields, houses, trees hung with skeletons, a jungle. Where the pieces meet they don't agree.
+            struct Piece { int scene; float ceiling; bool indoor; };
+            static const Piece pieces[] = {
+                { 0, 3.0f, true }, { 0, 3.0f, true }, { 0, 3.0f, true },  // Level 0's rooms, the most of it
+                { 5, 3.0f, true }, { 7, 3.2f, true }, { 9, 2.6f, true }, { 10, 3.0f, true }, { 11, 3.0f, true },
+                { 12, 3.6f, true }, { 13, 3.0f, true }, { 14, 3.0f, true }, { 15, 6.0f, true }, { 17, 3.6f, true },
+                { 23, 4.5f, true }, { 25, 5.0f, true }, { 26, 2.3f, true }, { 28, 6.0f, true },
+                { 2, 3.0f, false }, { 24, 3.0f, false }, { 21, 3.0f, false }, { 8, 3.0f, false } };
+            constexpr int count = static_cast<int>(sizeof(pieces) / sizeof(pieces[0]));
+            const int rx = chunkX >= 0 ? chunkX / 2 : (chunkX - 1) / 2, ry = chunkY >= 0 ? chunkY / 2 : (chunkY - 1) / 2;
+            const Piece& p = (rx == 0 && ry == 0) ? pieces[0] : pieces[Mix(Hash(settings.m_seed, TagZone, rx, ry, 38)) % static_cast<uint64_t>(count)];
+            Settings s = settings;
+            s.m_scene = p.scene;
+            s.m_ceilingHeight = p.ceiling;
+            if (p.indoor)
+            {
+                s.m_wallHeight = 0.0f; // full walls, not the fields' fences
+            }
+            ChunkLayout layout = GenerateChunk(s, chunkX, chunkY, shift);
+            layout.m_roofed = p.indoor;
+            if (!p.indoor) // outside: earth over the floor (the scene's second material)
+            {
+                const float cell = settings.m_cellSize, size = static_cast<float>(settings.m_chunkCells) * cell;
+                const float x0 = static_cast<float>(chunkX) * size, y0 = static_cast<float>(chunkY) * size;
+                layout.m_sidewalks.push_back(Box{ x0 + size * 0.5f, y0 + size * 0.5f, 0.012f, size, size, 0.02f });
+            }
+            return layout;
+        }
         if (settings.m_style == 3)
         {
             return GenerateFacility(settings, chunkX, chunkY);
