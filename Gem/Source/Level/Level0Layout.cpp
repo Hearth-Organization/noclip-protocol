@@ -2037,7 +2037,7 @@ namespace NoclipProtocol::Level0
                     const uint64_t g = Hash(settings.m_seed, TagProp, gx, gy, 395);
                     const float x = (static_cast<float>(gx) + 0.2f + 0.6f * Unit(Mix(g ^ 1))) * Grove;
                     const float y = (static_cast<float>(gy) + 0.2f + 0.6f * Unit(Mix(g ^ 2))) * Grove;
-                    if (!inChunk(x, y) || Unit(g) > 0.86f || !offPath(x, y, 3.2f))
+                    if (!inChunk(x, y) || Unit(g) > 0.72f || !offPath(x, y, 3.2f))
                     {
                         continue;
                     }

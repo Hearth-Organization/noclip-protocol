@@ -2692,7 +2692,7 @@ namespace NoclipProtocol
         const bool space = m_settings.m_scene == 16; // Level 24: a dark sky round the planets, the Sun's lamp bright
         const float moonLux = midnight ? 0.025f : (moonlit ? 0.45f : white ? 2.2f : (overcast ? 1.6f : sunLux[mood]));
         const float skyEv = midnight ? -13.0f : (m_settings.m_scene == 20 ? -4.5f : space ? -9.0f : white ? 0.8f : (overcast ? -2.2f : skyExposure[mood]));
-        const float iblEv = midnight ? -8.5f : iblExposure[mood];
+        const float iblEv = midnight ? -8.5f : (m_settings.m_scene == 32 ? 0.6f : iblExposure[mood]); // Level 39: the dusk sky's glow reaching down through the oaks, so the shaded floor still reads
         const bool canopy = m_settings.m_scene == 8 || m_settings.m_scene == 32; // and Level 39's oaks; Level 16: the rainforest floor in deep shade under the canopy
         const float exposureEv = midnight ? 0.8f : (m_settings.m_scene == 31 ? 1.2f : m_settings.m_scene == 20 ? 0.9f : space ? -1.5f : canopy ? 1.8f : moonlit ? 1.6f : white ? -0.7f : compensation[mood]);
         if (sun.IsValid())
