@@ -3081,6 +3081,186 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 35, the wiki's "An Empty Car Park": not endless. A six-floor concrete car park 96 by 64 m round the
+        // origin: floors 3 m apart, a ramp up from each floor to the next (alternate sides), columns, parking rows with
+        // the odd ambulance, hearse and school bus among the cars, warm lights under each slab, low walls at the edges
+        // and nothing beyond them but the dark. The way out is a door on the ground floor's south wall.
+        void BuildEmptyCarPark(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_clutter.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            layout.m_placed.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            constexpr float HX = 48.0f, HY = 32.0f, S = 3.0f, Slab = 0.3f, Parapet = 1.1f;
+            constexpr int Floors = 6;
+            const float P = 1.5707963f, Pi = 3.1415927f;
+            const float fx0 = std::max(cx0, -HX), fx1 = std::min(cx1, HX), fy0 = std::max(cy0, -HY), fy1 = std::min(cy1, HY);
+            if (fx1 <= fx0 || fy1 <= fy0)
+            {
+                layout.m_hasSlabs = false; // the abyss
+                return;
+            }
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            // A floor-like box clipped to this chunk (the parts of the car park in it).
+            auto slab = [&](float x0, float y0, float x1, float y1, float zTop, float thick)
+            {
+                x0 = std::max(x0, fx0); x1 = std::min(x1, fx1); y0 = std::max(y0, fy0); y1 = std::min(y1, fy1);
+                if (x1 - x0 > 0.01f && y1 - y0 > 0.01f)
+                {
+                    layout.m_floorParts.push_back(Box{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zTop - thick * 0.5f, x1 - x0, y1 - y0, thick });
+                }
+            };
+            auto wall = [&](float xa, float ya, float xb, float yb, float z0, float z1)
+            {
+                const bool alongX = std::fabs(yb - ya) < 1.0e-3f;
+                float a = alongX ? std::min(xa, xb) : std::min(ya, yb), b = alongX ? std::max(xa, xb) : std::max(ya, yb);
+                const float fixed = alongX ? ya : xa;
+                const float lo = alongX ? cx0 : cy0, hi = alongX ? cx1 : cy1, flo = alongX ? cy0 : cx0, fhi = alongX ? cy1 : cx1;
+                if (fixed < flo || fixed >= fhi) { return; }
+                a = std::max(a, lo);
+                b = std::min(b, hi);
+                const int pieces = static_cast<int>(std::ceil((b - a) / 2.0f - 1.0e-3f));
+                for (int i = 0; i < pieces; ++i)
+                {
+                    const float p0 = a + (b - a) * static_cast<float>(i) / static_cast<float>(pieces);
+                    const float p1 = a + (b - a) * static_cast<float>(i + 1) / static_cast<float>(pieces);
+                    layout.m_walls.push_back(alongX ? Box{ (p0 + p1) * 0.5f, fixed, (z0 + z1) * 0.5f, p1 - p0, 0.3f, z1 - z0 }
+                                                    : Box{ fixed, (p0 + p1) * 0.5f, (z0 + z1) * 0.5f, 0.3f, p1 - p0, z1 - z0 });
+                }
+            };
+            auto put = [&](const char* name, float x, float y, float z, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y)) { layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, z }, yaw, k }); }
+            };
+            auto rampX = [](int k) { return (k % 2 == 0) ? 42.0f : -42.0f; }; // the ramp from floor k up to k + 1
+            constexpr float RampHalfW = 2.0f, RampY0 = -12.0f, RampY1 = 12.0f;
+            // The roof over the top floor (the level's own ceiling slab, cut to the car park).
+            layout.m_ceiling = Box{ (fx0 + fx1) * 0.5f, (fy0 + fy1) * 0.5f, Floors * S - Slab + 0.05f, fx1 - fx0, fy1 - fy0, 0.1f };
+            for (int k = 0; k < Floors; ++k)
+            {
+                const float z = static_cast<float>(k) * S;
+                // The floor: whole on the ground, with the hole over the ramp from below on the others.
+                if (k == 0)
+                {
+                    slab(-HX, -HY, HX, HY, 0.0f, 0.1f);
+                }
+                else
+                {
+                    const float hx = rampX(k - 1);
+                    const float h0 = hx - RampHalfW, h1 = hx + RampHalfW;
+                    slab(-HX, -HY, h0, HY, z, Slab);
+                    slab(h1, -HY, HX, HY, z, Slab);
+                    slab(h0, -HY, h1, RampY0, z, Slab);
+                    slab(h0, RampY1, h1, HY, z, Slab);
+                    wall(h0, RampY0, h1, RampY0, z, z + Parapet); // the drop at the ramp's foot
+                }
+                // The ramp up: 24 steps of 1 m by 0.125 m, its side walls up to the next floor's parapet.
+                if (k + 1 < Floors)
+                {
+                    const float rx = rampX(k);
+                    for (int i = 0; i < 24; ++i)
+                    {
+                        const float y0 = RampY0 + static_cast<float>(i);
+                        slab(rx - RampHalfW, y0, rx + RampHalfW, y0 + 1.0f, z + 0.125f * static_cast<float>(i + 1), 0.125f * static_cast<float>(i + 1));
+                    }
+                    wall(rx - RampHalfW, RampY0, rx - RampHalfW, RampY1, z, z + S + Parapet);
+                    wall(rx + RampHalfW, RampY0, rx + RampHalfW, RampY1, z, z + S + Parapet);
+                }
+                // Low walls at the edges; on the ground floor a full wall round the way out.
+                wall(-HX, -HY, HX, -HY, z, z + Parapet);
+                wall(-HX, HY, HX, HY, z, z + Parapet);
+                wall(-HX, -HY, -HX, HY, z, z + Parapet);
+                wall(HX, -HY, HX, HY, z, z + Parapet);
+                if (k == 0)
+                {
+                    wall(-3.0f, -HY, 3.0f, -HY, Parapet, S - Slab);
+                    if (inChunk(0.0f, -HY + 0.2f))
+                    {
+                        layout.m_exits.push_back(ChunkLayout::Exit{ Point{ 0.0f, -HY + 0.15f, 0.0f }, 0.0f, 0, 0.0f, 0.0f });
+                    }
+                }
+                // Columns: at the bay rows' edges, every three bays.
+                for (float cyc : { -24.5f, -10.5f, 10.5f, 24.5f })
+                {
+                    for (int j = 0; j <= 30; j += 3)
+                    {
+                        const float x = -39.0f + 2.6f * static_cast<float>(j);
+                        if (inChunk(x, cyc))
+                        {
+                            layout.m_pillars.push_back(Box{ x, cyc, z + (S - Slab) * 0.5f, 0.6f, 0.6f, S - Slab });
+                        }
+                    }
+                }
+                // Lights under the slab along the aisles: warm, some flickering, some dead.
+                for (float ly : { -20.0f, 0.0f, 20.0f })
+                {
+                    for (float lx = -36.0f; lx <= 36.0f; lx += 8.0f)
+                    {
+                        if (!inChunk(lx, ly)) { continue; }
+                        const float r = Unit(Hash(settings.m_seed, TagLight, static_cast<int>(lx), static_cast<int>(ly), 35 + k));
+                        if (r < 0.2f) { continue; }
+                        layout.m_lights.push_back(Light{ Point{ lx, ly, z + S - Slab }, r < 0.3f ? LightState::Flickering : LightState::Working });
+                    }
+                }
+                // The parking rows: cars, and now and then an ambulance or a hearse.
+                static const char* const cars[7] = { "CarGrey", "CarGrey", "CarBlue", "CarRed", "WhiteVan", "PickupTruck", "TaxiCab" };
+                for (const auto& [ry, yaw] : { std::pair{ -27.0f, 0.0f }, std::pair{ -13.0f, Pi }, std::pair{ 13.0f, 0.0f }, std::pair{ 27.0f, Pi } })
+                {
+                    for (int j = 0; j < 30; ++j)
+                    {
+                        const float x = -39.0f + 2.6f * (static_cast<float>(j) + 0.5f);
+                        if (!inChunk(x, ry)) { continue; }
+                        const uint64_t h = Hash(settings.m_seed, TagProp, j, static_cast<int>(ry), 350 + k);
+                        const float r = Unit(h);
+                        if (r < 0.04f)
+                        {
+                            layout.m_placed.push_back({ Point{ x, ry, z }, yaw + Pi, 51 }); // ambulance
+                        }
+                        else if (r < 0.07f)
+                        {
+                            layout.m_placed.push_back({ Point{ x, ry, z }, yaw + Pi, 52 }); // hearse: never touch it
+                        }
+                        else if (r < 0.42f)
+                        {
+                            put(Unit(Mix(h ^ 4)) < 0.05f ? "WreckedCar" : cars[Mix(h ^ 5) % 7ull], x, ry, z, yaw + (Unit(Mix(h ^ 6)) - 0.5f) * 0.1f);
+                        }
+                        if (r >= 0.04f && r < 0.07f)
+                        {
+                            layout.m_blockers.push_back(Box{ x, ry, z + 0.8f, 2.0f, 5.8f, 1.6f });
+                        }
+                        else if (r < 0.04f)
+                        {
+                            layout.m_blockers.push_back(Box{ x, ry, z + 1.4f, 2.2f, 6.0f, 2.8f });
+                        }
+                    }
+                }
+                // School buses along the middle aisle, side on.
+                for (float bx : { -24.0f, 0.0f, 24.0f })
+                {
+                    const float by = k % 2 ? 6.0f : -6.0f;
+                    if (inChunk(bx, by) && Unit(Hash(settings.m_seed, TagProp, static_cast<int>(bx), 7, 360 + k)) < 0.35f)
+                    {
+                        layout.m_placed.push_back({ Point{ bx, by, z }, (k % 2 ? -P : P), 53 });
+                        layout.m_blockers.push_back(Box{ bx, by, z + 1.5f, 11.0f, 2.5f, 3.0f });
+                    }
+                }
+                // Cones, a meter or a ticket machine here and there.
+                for (int i = 0; i < 6; ++i)
+                {
+                    const uint64_t c = Hash(settings.m_seed, TagZone, i, k, 351);
+                    const float x = -40.0f + Unit(Mix(c ^ 1)) * 80.0f, y = (Unit(Mix(c ^ 2)) < 0.5f ? -20.0f : 20.0f) + (Unit(Mix(c ^ 3)) - 0.5f) * 6.0f;
+                    put(i < 4 ? "TrafficCone" : (i == 4 ? "ParkingMeter" : "TicketMachine"), x, y, z, Unit(Mix(c ^ 4)) * 6.28f);
+                }
+            }
+        }
+
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -4030,6 +4210,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 27)
+        {
+            BuildEmptyCarPark(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 26)
         {

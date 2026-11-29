@@ -950,7 +950,7 @@ namespace NoclipProtocol
         {
             SetUpOutdoors(deltaTime);
         }
-        else if (!m_outdoorLevel && !m_outdoorSet && m_settings.m_scene == 26)
+        else if (!m_outdoorLevel && !m_outdoorSet && (m_settings.m_scene == 26 || m_settings.m_scene == 27))
         {
             // Level 34's sewer has no light of its own: the Backrooms' warm fog would glow down the long tunnels, so
             // its fog is black and closer.
@@ -964,8 +964,8 @@ namespace NoclipProtocol
             {
                 m_outdoorSet = true;
                 AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogColor, AZ::Vector3(0.0f, 0.0f, 0.0f));
-                AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogStartDistance, 6.0f);
-                AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, 26.0f);
+                AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogStartDistance, m_settings.m_scene == 27 ? 20.0f : 6.0f);
+                AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, m_settings.m_scene == 27 ? 70.0f : 26.0f);
             }
         }
         UpdateSkyDisc();
@@ -1404,7 +1404,7 @@ namespace NoclipProtocol
         }
         // Outdoors the pillars are landmarks: trees, houses and street lamps (Tripo3D models), not boxes.
         // The trees, houses and lamps must all be there; the grass is spawned only where its prefab is (else bare lawn).
-        bool landmarks = IsOutdoors() || m_settings.m_scene == 11 || m_settings.m_scene == 15 || m_settings.m_scene == 19; // and the indoor scenes' models
+        bool landmarks = IsOutdoors() || m_settings.m_scene == 11 || m_settings.m_scene == 15 || m_settings.m_scene == 19 || m_settings.m_scene == 27; // and the indoor scenes' models
         for (int i = 0; i < 5; ++i)
         {
             landmarks = landmarks && m_landmarkAssets[i].IsReady();
@@ -1462,8 +1462,8 @@ namespace NoclipProtocol
                 {
                     continue;
                 }
-                SpawnBox(chunk.m_tickets[landmarkTickets + ticketOf[kind]], Level0::Box{ placed.m_at.m_x, placed.m_at.m_y, 0.0f, 1.0f, 1.0f, 1.0f },
-                    false, placed.m_yaw);
+                SpawnBox(chunk.m_tickets[landmarkTickets + ticketOf[kind]], Level0::Box{ placed.m_at.m_x, placed.m_at.m_y,
+                    m_settings.m_scene == 27 ? placed.m_at.m_z : 0.0f, 1.0f, 1.0f, 1.0f }, false, placed.m_yaw); // the car park's upper floors
                 if (kind == 3 || kind == 4)
                 {
                     chunk.m_litLights.push_back(AZ::Vector3(placed.m_at.m_x, placed.m_at.m_y, kind == 4 ? -1.0f : 1.0f));
@@ -1834,7 +1834,7 @@ namespace NoclipProtocol
         {
             asset = {};
         }
-        if (IsOutdoors() || AZStd::string(level.m_name) == "Attic Floorboards" || AZStd::string(level.m_name) == "The Petrified Garden" || AZStd::string(level.m_name) == "The Bunker Springs")
+        if (IsOutdoors() || AZStd::string(level.m_name) == "Attic Floorboards" || AZStd::string(level.m_name) == "The Petrified Garden" || AZStd::string(level.m_name) == "The Bunker Springs" || AZStd::string(level.m_name) == "An Empty Car Park")
         {
             static const char* const landmarks[LandmarkCount] = { "prefabs/landmarks/tree.spawnable", "prefabs/landmarks/house.spawnable",
                                                       "prefabs/landmarks/streetlamp.spawnable", "prefabs/landmarks/streetlamplit.spawnable",
@@ -1860,7 +1860,8 @@ namespace NoclipProtocol
                                                       "prefabs/virtue/brokenstone.spawnable", "prefabs/virtue/mountain.spawnable",
                                                       "prefabs/hyperia/redtree.spawnable", "prefabs/hyperia/flowerpatch.spawnable",
                                                       "prefabs/hyperia/woodhouse.spawnable", "prefabs/hyperia/woodhut.spawnable",
-                                                      "prefabs/hyperia/watchtower.spawnable", "prefabs/skeleton/hangingskeleton.spawnable" };
+                                                      "prefabs/hyperia/watchtower.spawnable", "prefabs/skeleton/hangingskeleton.spawnable",
+                                                      "prefabs/carpark/ambulance.spawnable", "prefabs/carpark/hearse.spawnable", "prefabs/carpark/schoolbus.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -1936,6 +1937,10 @@ namespace NoclipProtocol
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
+        }
+        else if (AZStd::string(level.m_name) == "An Empty Car Park")
+        {
+            m_settings.m_scene = 27; // Level 35 (Level0Layout BuildEmptyCarPark): six floors, fixed size, round it the abyss
         }
         else if (AZStd::string(level.m_name) == "The Infinite Mall")
         {

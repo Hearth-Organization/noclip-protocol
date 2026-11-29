@@ -61,7 +61,7 @@ namespace NoclipProtocol::Catalog
         { 32, "Forest of the Skeleton Queen", true, 3, 3, 5, 0x20u, { 1.00f, 0.93f, 0.80f }, "The Belle lures you to the Queen", 2, { 0.020f, 0.025f, 0.045f }, 55.0f },
         { 33, "The Infinite Mall", true, 1, 2, 3, 0x40000a1u, { 1.00f, 0.93f, 0.80f }, "Floods and hallucinations deeper in", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 34, "Sewer System", true, 2, 4, 3, 0x21u, { 1.00f, 0.93f, 0.80f }, "Death Rats in tight spaces; the water drops you a level", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
-        { 35, "An Empty Car Park", true, 1, 2, 3, 0x1u, { 0.55f, 0.70f, 1.00f }, "Fixed size, walled by a dark abyss; never touch a hearse", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
+        { 35, "An Empty Car Park", true, 1, 2, 3, 0x1u, { 1.00f, 0.78f, 0.52f }, "Fixed size, walled by a dark abyss; never touch a hearse", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 36, "Timeless Airport", true, 1, 1, 1, 0x0u, { 1.00f, 0.93f, 0.80f }, "Time runs slow; announcements, travelators", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 37, "The Poolrooms", true, 5, 0, 1, 0x0u, { 0.92f, 0.97f, 1.00f }, "Calm, almost no monsters, and still the most unsettling place you've been", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 38, "Fold Point", true, 0, 2, 3, 0x2u, { 0.92f, 0.97f, 1.00f }, "The layout shifts; fall into other levels", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
