@@ -361,6 +361,7 @@ SURFACE_FIXES = {
 SURFACE_FIXES = {MOVED.get(n, n): v for n, v in SURFACE_FIXES.items()}  # written with the old numbers
 L[24]["look"] = "the light grey lead-painted plastic Moon of a 1:1 model solar system; mining shafts with headframes, the PlasticWorks facility, a road to its gate; plastic planets and a lamp-lit Sun for a sky"
 L[33]["light"] = "dim"  # white tile under bright lights blew out
+L[42]["light_color"] = [0.72, 0.58, 1.0]  # the wiki: a dull violet tint over everything, from nowhere
 L[35]["light_color"] = [1.0, 0.78, 0.52]  # the wiki: warm lights (it came out cold blue)
 L[31]["light_color"] = [0.8, 0.85, 1.0]  # colourful fluorescents over blue walls
 L[29]["light_color"] = [1.0, 0.94, 0.9]  # an ordinary bright sun; the pink is in the sky
@@ -402,7 +403,7 @@ WIKI_SURFACES = {
     39: ("wood", "dirt", "sky", (0.78, 0.64, 0.5)),  # the forest floor: dark earth under leaf litter (BuildEnchantedForest lays the paths)
     35: ("concrete", "concrete", "concrete", None), 36: ("plaster", "carpet", "ceilingtile", (0.9, 0.85, 1.0)),
     40: ("spacemural", "neoncarpet", "blackceiling", (1.0, 1.0, 1.0)), 41: ("rock", "sand", "sky", (0.075, 0.072, 0.075)),  # charcoal-black sand; the tar is BuildBlackLake's own
-    42: ("rock", "grass", "sky", (0.8, 0.7, 1.0)), 44: ("tile", "tile", "ceilingtile", (0.8, 0.75, 0.6)),
+    42: ("rock", "grass", "sky", (0.78, 0.66, 0.42)), 44: ("tile", "tile", "ceilingtile", (0.8, 0.75, 0.6)),
     45: ("glass", "carpet", "ceilingtile", (0.9, 0.9, 0.8)), 46: ("rock", "sand", "sky", (1.0, 0.92, 0.75)),
     48: ("wood", "sand", "sky", None), 49: ("wood", "dirt", "sky", (0.75, 0.65, 0.5)), 50: ("concrete", "sand", "sky", None),
     51: ("rock", "tile", "rock", (1.0, 0.95, 0.8)), 53: ("wallpaper", "wood", "plaster", None),
@@ -436,7 +437,7 @@ SURFACES = sorted({v for r in L for v in r["surfaces"].values()})
 # sun or a moon, and fog. Mood: 0 day, 1 dusk, 2 night (from the light, or the look's words). Fog: colour and how far
 # you see (meters).
 OUTDOOR_FOG = {  # by keyword in the name or look: (colour, distance)
-    "orange haze": ((0.78, 0.45, 0.18), 110.0), "grey fog": ((0.42, 0.42, 0.43), 90.0), "late dusk": ((0.34, 0.26, 0.32), 150.0),
+    "orange haze": ((0.78, 0.45, 0.18), 110.0), "grey fog": ((0.42, 0.42, 0.43), 90.0), "violet light": ((0.33, 0.27, 0.45), 650.0), "late dusk": ((0.34, 0.26, 0.32), 150.0),
     "white abyss": ((0.96, 0.96, 0.96), 140.0), "pale pink sky": ((0.95, 0.78, 0.82), 700.0), "windswept": ((0.42, 0.48, 0.6), 1600.0), "solar system": ((0.04, 0.04, 0.06), 1500.0), "rainforest": ((0.3, 0.34, 0.27), 70.0),
     "swamp": ((0.30, 0.34, 0.28), 45.0), "snow": ((0.85, 0.88, 0.92), 55.0), "beach": ((0.70, 0.72, 0.75), 320.0),
     "overcast": ((0.66, 0.68, 0.72), 300.0), "fog": ((0.55, 0.57, 0.60), 60.0), "void": ((0.0, 0.0, 0.0), 70.0),

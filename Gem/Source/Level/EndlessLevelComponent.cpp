@@ -984,7 +984,7 @@ namespace NoclipProtocol
         // (every floor there is a walkable box). It goes down once the chunk under the player is in (so there's a floor
         // to stand on), and back up as soon as the level is another.
         // (Level 37's pools; Level 38's sea)
-        const bool deep = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30 || m_settings.m_scene == 34; // and Level 41's tar
+        const bool deep = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30 || m_settings.m_scene == 34 || m_settings.m_scene == 35; // and Level 41's tar, Level 42's abyss
         if (!m_groundCollider.IsValid())
         {
             AZ::ComponentApplicationBus::Broadcast(&AZ::ComponentApplicationRequests::EnumerateEntities, [&](AZ::Entity* entity)
@@ -1020,7 +1020,8 @@ namespace NoclipProtocol
                 AZ::Vector3 at = AZ::Vector3::CreateZero();
                 AZ::TransformBus::EventResult(at, m_groundCollider, &AZ::TransformBus::Events::GetWorldTranslation);
                 // the collider's top sits at its translation's height plus half its depth; move it by the deepest pool
-                at.SetZ(at.GetZ() + (want ? -11.0f : 11.0f));
+                const float drop = m_settings.m_scene == 35 ? 300.0f : 11.0f; // Level 42: the abyss has no floor at all
+                at.SetZ(at.GetZ() + (want ? -drop : drop));
                 AZ::TransformBus::Event(m_groundCollider, &AZ::TransformBus::Events::SetWorldTranslation, at);
             }
         }
@@ -1064,7 +1065,7 @@ namespace NoclipProtocol
                 AZ::Render::DeferredFogRequestsBus::EventResult(m_dryFogEnd, environment, &AZ::Render::DeferredFogRequests::GetFogEndDistance);
             }
             const bool sea = m_settings.m_scene == 30; // the sea: murky, a few metres; the pools: clear blue-green; the tar: black at once
-            const bool tar = m_settings.m_scene == 34;
+            const bool tar = m_settings.m_scene == 34 || m_settings.m_scene == 35; // and Level 42's black ocean
             AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogColor,
                 under ? (tar ? AZ::Vector3(0.0f, 0.0f, 0.0f) : sea ? AZ::Vector3(0.05f, 0.08f, 0.06f) : AZ::Vector3(0.05f, 0.3f, 0.28f)) : m_dryFogColor);
             AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogStartDistance, under ? (tar ? 0.05f : 0.3f) : m_dryFogStart);
@@ -1562,7 +1563,7 @@ namespace NoclipProtocol
                 // outdoors a pillar becomes a tree or a shed; not where the level's pillars are columns or rails (the
                 // spring cavern's rock, the car park's columns, the airport, Level 38's roof rails)
                 const int scene = m_settings.m_scene;
-                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && !layout.m_roofed)
+                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && !layout.m_roofed)
                 {
                     const AZ::u64 h = m_settings.m_seed ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cx)) * 0x9E3779B97F4A7C15ull)
                                     ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cy)) * 0xC2B2AE3D27D4EB4Full);
@@ -2012,7 +2013,10 @@ namespace NoclipProtocol
                                                       "prefabs/arcade/bowlinglane.spawnable", "prefabs/arcade/ballreturn.spawnable", "prefabs/arcade/revolvingdoor.spawnable",
                                                       "prefabs/arcade/pizzacounter.spawnable", "prefabs/arcade/neonplanet.spawnable",
                                                       "prefabs/blacklake/telegraphpole.spawnable", "prefabs/blacklake/pylon.spawnable", "prefabs/blacklake/sunkenroof.spawnable",
-                                                      "prefabs/blacklake/pier.spawnable", "prefabs/blacklake/deadbush.spawnable", "prefabs/blacklake/tarflame.spawnable" };
+                                                      "prefabs/blacklake/pier.spawnable", "prefabs/blacklake/deadbush.spawnable", "prefabs/blacklake/tarflame.spawnable",
+                                                      "prefabs/interest/pillara.spawnable", "prefabs/interest/pillarb.spawnable", "prefabs/interest/pillarc.spawnable",
+                                                      "prefabs/interest/spireisland.spawnable", "prefabs/interest/stackedhouses.spawnable", "prefabs/interest/blackpier.spawnable",
+                                                      "prefabs/interest/whirlpool.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -2095,6 +2099,16 @@ namespace NoclipProtocol
             static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
                 "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/sewer_water.azmaterial" };
             for (int i = 0; i < 3; ++i)
+            {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+            }
+        }
+        else if (AZStd::string(level.m_name) == "a place of interest")
+        {
+            m_settings.m_scene = 35; // Level 42 (Level0Layout BuildPlaceOfInterest): plains, the abyss and its spires, the black ocean
+            static const char* const scene[4] = { "", "assets/materials/outdoor/interest_depth.azmaterial", "assets/materials/outdoor/interest_ocean.azmaterial", "" };
+            for (int i = 1; i < 3; ++i)
             {
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
@@ -2407,6 +2421,19 @@ namespace NoclipProtocol
             }
             AZ_Printf("NoclipProtocol", "Sky: %d plastic planets hung", hung);
         }
+        if (m_settings.m_scene == 35)
+        {
+            // Level 42: a huge round mass sits very low and fills about half the sky; what it is, nobody knows.
+            AZ::Data::AssetId sphere, mass;
+            AZ::Data::AssetCatalogRequestBus::BroadcastResult(sphere, &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                "models/sphere.fbx.azmodel", AZ::Data::s_invalidAssetType, false);
+            AZ::Data::AssetCatalogRequestBus::BroadcastResult(mass, &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                "assets/materials/outdoor/great_mass.azmaterial", AZ::Data::s_invalidAssetType, false);
+            if (sphere.IsValid() && mass.IsValid())
+            {
+                m_skyPlanets.push_back({ MakeSkyMesh("GreatMass", sphere, mass), AZ::Vector3(380.0f, 640.0f, 70.0f), 1000.0f });
+            }
+        }
         UpdateSkyDisc();
         AZ_Printf("NoclipProtocol", "Sky disc: %s at %.2f %.2f %.2f", moon ? "moon" : "sun", m_skyDiscDirection.GetX(),
             m_skyDiscDirection.GetY(), m_skyDiscDirection.GetZ());
@@ -2427,6 +2454,10 @@ namespace NoclipProtocol
         constexpr float distance = 700.0f, diameter = 18.0f;
         AZ::Transform tm = AZ::Transform::CreateTranslation(eye + m_skyDiscDirection * distance);
         tm.SetUniformScale(diameter);
+        if (m_settings.m_scene == 35) // Level 42's light has no source: no disc
+        {
+            tm = AZ::Transform::CreateTranslation(AZ::Vector3(0.0f, 0.0f, -2000.0f));
+        }
         AZ::TransformBus::Event(m_skyDisc->GetId(), &AZ::TransformBus::Events::SetWorldTM, tm);
         for (const SkyPlanet& planet : m_skyPlanets)
         {
@@ -2545,7 +2576,7 @@ namespace NoclipProtocol
 
     void EndlessLevelComponent::UpdateWaterFx(float deltaTime)
     {
-        const bool want = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30 || m_settings.m_scene == 32 || m_settings.m_scene == 34; // 32: the forest ponds; 34: the tar
+        const bool want = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30 || m_settings.m_scene == 32 || m_settings.m_scene == 34 || m_settings.m_scene == 35; // 32: the forest ponds; 34: the tar; 35: the black ocean
         if (!want)
         {
             if (!m_ripples.empty() || !m_drops.empty() || m_flowSheets[0]) { RemoveWaterFx(); }
@@ -2566,7 +2597,7 @@ namespace NoclipProtocol
         for (int i = 0; i < 2; ++i)
         {
             if (!m_flowSheets[i]) { continue; }
-            if (m_settings.m_scene == 32 || m_settings.m_scene == 34) // the forest's ponds lie still, the tar oozes: only what you do moves them
+            if (m_settings.m_scene == 32 || m_settings.m_scene == 34 || m_settings.m_scene == 35) // the forest's ponds lie still, the tar oozes: only what you do moves them
             {
                 AZ::TransformBus::Event(m_flowSheets[i]->GetId(), &AZ::TransformBus::Events::SetWorldTM,
                     AZ::Transform::CreateTranslation(AZ::Vector3(0.0f, 0.0f, -500.0f)));

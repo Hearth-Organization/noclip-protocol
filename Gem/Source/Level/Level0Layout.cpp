@@ -3654,6 +3654,162 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 42, the wiki's "a place of interest" (a page left unfinished): a dull violet tint over everything with
+        // no source, a huge mass low in the sky (EndlessLevelComponent). In the middle, plains of dried grass with big
+        // grey pillars hanging tilted in the air out of reach, and irregular buildings grown into each other like
+        // branches; round them an abyss with no floor, islands standing on basalt spires over it (fall and you're
+        // somewhere else); a foggy black pier running out across it; then a black, oily ocean whose whirlpools never
+        // stop; far out, the crater's rim of mountains. Kinds: 80-82 hanging pillars, 83 spire island, 84 stacked
+        // buildings, 85 black pier, 86 whirlpool; 7 dry grass, 44 mountain.
+        void BuildPlaceOfInterest(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            layout.m_pools.clear();
+            layout.m_water.clear();
+            layout.m_walkables.clear();
+            layout.m_roads.clear();
+            layout.m_sidewalks.clear();
+            layout.m_caustics.clear();
+            layout.m_blockers.clear();
+            layout.m_drips.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            constexpr float Patch = 4.0f, Surface = -0.06f, Plains = 150.0f, Sea = 380.0f, Rim = 760.0f, PierHalf = 1.5f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto clip = [&](float& x0, float& y0, float& x1, float& y1)
+            {
+                x0 = std::max(x0, cx0); x1 = std::min(x1, cx1); y0 = std::max(y0, cy0); y1 = std::min(y1, cy1);
+                return x1 - x0 > 0.01f && y1 - y0 > 0.01f;
+            };
+            auto floorRect = [&](float x0, float y0, float x1, float y1, float zTop, float thick)
+            {
+                if (!clip(x0, y0, x1, y1)) { return; }
+                const Box b{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zTop - thick * 0.5f, x1 - x0, y1 - y0, thick };
+                layout.m_floorParts.push_back(b);
+                layout.m_walkables.push_back(b);
+            };
+            auto place = [&](int kind, float x, float y, float z, float yaw)
+            {
+                if (inChunk(x, y)) { layout.m_placed.push_back({ Point{ x, y, z }, yaw, kind }); }
+            };
+            auto ragged = [&](float x, float y, float r) { const float a = std::atan2(y, x); return r + 0.06f * r * std::sin(3.0f * a + 0.8f) + 0.03f * r * std::sin(7.0f * a + 2.0f); };
+            auto onPier = [&](float x, float y) { return std::fabs(x) < PierHalf + 0.5f && y > Plains - 20.0f && y < Sea + 8.0f; };
+            // Something to stand for the floor in a chunk that is all abyss (so the level's own floor isn't drawn).
+            layout.m_floorParts.push_back(Box{ (cx0 + cx1) * 0.5f, (cy0 + cy1) * 0.5f, -400.0f, 0.1f, 0.1f, 0.05f });
+            // The islands' spires: a jittered 12 m grid over the abyss.
+            struct Isle { float x, y; };
+            std::vector<Isle> isles;
+            for (int gx = static_cast<int>(std::floor(cx0 / 12.0f)) - 1; static_cast<float>(gx) * 12.0f < cx1 + 12.0f; ++gx)
+            {
+                for (int gy = static_cast<int>(std::floor(cy0 / 12.0f)) - 1; static_cast<float>(gy) * 12.0f < cy1 + 12.0f; ++gy)
+                {
+                    const uint64_t h = Hash(settings.m_seed, TagZone, gx, gy, 420);
+                    const float x = (static_cast<float>(gx) + 0.3f + 0.4f * Unit(Mix(h ^ 1))) * 12.0f;
+                    const float y = (static_cast<float>(gy) + 0.3f + 0.4f * Unit(Mix(h ^ 2))) * 12.0f;
+                    const float r = std::hypot(x, y);
+                    if (Unit(h) < 0.5f && r > ragged(x, y, Plains) + 10.0f && r < ragged(x, y, Sea) - 10.0f && !onPier(x, y))
+                    {
+                        isles.push_back({ x, y });
+                        if (inChunk(x, y))
+                        {
+                            place(83, x, y, 0.0f, Unit(Mix(h ^ 3)) * 6.28f);
+                            layout.m_walkables.push_back(Box{ x, y, -0.15f, 9.0f, 9.0f, 0.3f });
+                            if (Unit(Mix(h ^ 4)) < 0.12f) { place(84, x, y, 0.0f, Unit(Mix(h ^ 5)) * 6.28f); layout.m_blockers.push_back(Box{ x, y, 4.0f, 5.0f, 5.0f, 8.0f }); }
+                            else if (Unit(Mix(h ^ 6)) < 0.5f) { place(7, x + 1.5f, y - 1.0f, 0.0f, Unit(Mix(h ^ 7)) * 6.28f); }
+                        }
+                    }
+                }
+            }
+            auto onIsle = [&](float x, float y)
+            {
+                for (const Isle& i : isles) { if (std::fabs(i.x - x) < 6.5f && std::fabs(i.y - y) < 6.5f) { return true; } }
+                return false;
+            };
+            // The ground, patch by patch: plains, abyss, ocean, the rim.
+            for (int px = static_cast<int>(std::floor(cx0 / Patch)); static_cast<float>(px) * Patch < cx1; ++px)
+            {
+                for (int py = static_cast<int>(std::floor(cy0 / Patch)); static_cast<float>(py) * Patch < cy1; ++py)
+                {
+                    const float x0 = static_cast<float>(px) * Patch, y0 = static_cast<float>(py) * Patch;
+                    const float x = x0 + Patch * 0.5f, y = y0 + Patch * 0.5f;
+                    const float r = std::hypot(x, y);
+                    const uint64_t h = Hash(settings.m_seed, TagProp, px, py, 421);
+                    if (r < ragged(x, y, Plains) || r > ragged(x, y, Rim))
+                    {
+                        floorRect(x0, y0, x0 + Patch, y0 + Patch, 0.0f, 0.3f);
+                        if (r < Plains && Unit(h) < 0.05f) { place(7, x, y, 0.0f, Unit(Mix(h ^ 1)) * 6.28f); }
+                        continue;
+                    }
+                    if (r < ragged(x, y, Sea))
+                    {
+                        // The abyss: no floor. Fall in, and past 12 m down you're somewhere else.
+                        if (!onIsle(x, y) && !onPier(x, y) && inChunk(x, y))
+                        {
+                            layout.m_exits.push_back(ChunkLayout::Exit{ Point{ x, y, 0.0f }, 0.0f, 3, Patch * 0.5f, Patch * 0.5f });
+                        }
+                        continue;
+                    }
+                    // The ocean: thick, black, iridescent, 12 m deep; its whirlpools turn and turn.
+                    floorRect(x0, y0, x0 + Patch, y0 + Patch, -12.0f, 0.3f);
+                    float wx0 = x0, wy0 = y0, wx1 = x0 + Patch, wy1 = y0 + Patch;
+                    if (clip(wx0, wy0, wx1, wy1))
+                    {
+                        const float mx = (wx0 + wx1) * 0.5f, my = (wy0 + wy1) * 0.5f, sx = wx1 - wx0, sy = wy1 - wy0;
+                        layout.m_water.push_back(Box{ mx, my, (-12.0f + Surface) * 0.5f, sx, sy, Surface + 12.0f });
+                        layout.m_pools.push_back(Box{ mx, my, -0.05f, sx, sy, 0.01f });
+                        layout.m_sidewalks.push_back(Box{ mx, my, -1.6f, sx, sy, 0.01f });
+                    }
+                    if (r > Sea + 30.0f && Unit(Mix(h ^ 9)) < 0.0035f) { place(86, x, y, -0.04f, Unit(Mix(h ^ 10)) * 6.28f); }
+                }
+            }
+            // The hanging pillars over the plains, out of reach (40 m squares).
+            for (int gx = static_cast<int>(std::floor(cx0 / 40.0f)); static_cast<float>(gx) * 40.0f < cx1; ++gx)
+            {
+                for (int gy = static_cast<int>(std::floor(cy0 / 40.0f)); static_cast<float>(gy) * 40.0f < cy1; ++gy)
+                {
+                    const uint64_t h = Hash(settings.m_seed, TagZone, gx, gy, 422);
+                    const float x = (static_cast<float>(gx) + Unit(Mix(h ^ 1))) * 40.0f, y = (static_cast<float>(gy) + Unit(Mix(h ^ 2))) * 40.0f;
+                    if (Unit(h) < 0.55f && std::hypot(x, y) < Plains + 60.0f)
+                    {
+                        place(80 + static_cast<int>(Mix(h ^ 3) % 3ull), x, y, 26.0f + 30.0f * Unit(Mix(h ^ 4)), Unit(Mix(h ^ 5)) * 6.28f); // their low ends still well out of reach
+                    }
+                    if (Unit(Mix(h ^ 6)) < 0.25f && std::hypot(x, y) < Plains - 15.0f && std::hypot(x, y) > 14.0f)
+                    {
+                        const float bx = (static_cast<float>(gx) + 0.5f) * 40.0f, by = (static_cast<float>(gy) + 0.5f) * 40.0f;
+                        if (inChunk(bx, by) && std::fabs(bx) > 4.0f)
+                        {
+                            place(84, bx, by, 0.0f, Unit(Mix(h ^ 7)) * 6.28f);
+                            layout.m_blockers.push_back(Box{ bx, by, 4.0f, 6.0f, 6.0f, 8.0f });
+                        }
+                    }
+                }
+            }
+            // The black pier: north from the plains, across the abyss, to the ocean.
+            for (float py = Plains - 20.0f; py < Sea + 8.0f; py += 24.0f)
+            {
+                place(85, 0.0f, py, 0.0f, 0.0f);
+                float d0 = -PierHalf, d1 = py, d2 = PierHalf, d3 = py + 24.0f;
+                if (clip(d0, d1, d2, d3)) { layout.m_walkables.push_back(Box{ 0.0f, (d1 + d3) * 0.5f, -0.06f, d2 - d0, d3 - d1, 0.12f }); }
+            }
+            // The crater's rim: a ring of mountains.
+            for (int k = 0; k < 90; ++k)
+            {
+                const float a = static_cast<float>(k) / 90.0f * 6.2831853f;
+                const uint64_t h = Hash(settings.m_seed, TagZone, k, 1, 423);
+                if (Unit(h) < 0.12f) { continue; } // a valley-like gap
+                const float r = Rim + 60.0f + 50.0f * Unit(Mix(h ^ 1));
+                place(44, std::cos(a) * r, std::sin(a) * r, 0.0f, Unit(Mix(h ^ 2)) * 6.28f);
+            }
+        }
+
         // Level 41, the wiki's "The Black Lake": a bubbling, oozing, burning pit of asphalt tar, round, in a desert of
         // charcoal-black sand under a grey fog that hides most of it. The sand has nothing on it but animal bones and
         // dead bushes now and then; you come in on a dead-end pier that runs straight out over the tar. Telegraph poles
@@ -5659,6 +5815,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 35)
+        {
+            BuildPlaceOfInterest(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 34)
         {
