@@ -3438,7 +3438,7 @@ namespace NoclipProtocol::Level0
             }
         }
 
-        // Level 37, the wiki's "The Poolrooms": white tile everywhere, warm water, bright light from nowhere. A grid of
+        // Level 37, the wiki's "The Poolrooms": white tile everywhere, warm water, bright light from nowhere; wet floors. A grid of
         // 12 m rooms; each wall between two is solid, has a low doorway under a lintel, or is not there at all, so rooms
         // run together into long tiled halls. A room is dry with a little pool, or a deep pool with a ledge round it, or
         // a pool hall (all water, pillars standing in it), or a channel across it. The pools are real: 1.8 to 9 m deep
@@ -3457,6 +3457,11 @@ namespace NoclipProtocol::Level0
             layout.m_pools.clear();
             layout.m_water.clear();
             layout.m_walkables.clear();
+            layout.m_decals.clear();
+            layout.m_roads.clear();
+            layout.m_sidewalks.clear();
+            layout.m_caustics.clear();
+            layout.m_drips.clear();
             const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
             const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
             const float h = settings.m_ceilingHeight, t = 0.35f;
@@ -3489,6 +3494,11 @@ namespace NoclipProtocol::Level0
                     const Box b{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zTop - thick * 0.5f, x1 - x0, y1 - y0, thick };
                     layout.m_floorParts.push_back(b);
                     layout.m_walkables.push_back(b);
+                    if (std::fabs(zTop) < 1.0e-3f)
+                    {
+                        // It's wet: standing water over the dry floor (puddles in its own tiling pattern, a sheen round them)
+                        layout.m_roads.push_back(Box{ b.m_cx, b.m_cy, 0.003f, b.m_sx, b.m_sy, 0.002f });
+                    }
                 }
             };
             // A pool: water from its bottom up to the floor, the surface drawn, a tiled basin, steps down from one side.
@@ -3516,8 +3526,15 @@ namespace NoclipProtocol::Level0
                 if (wx1 - wx0 > 0.05f && wy1 - wy0 > 0.05f)
                 {
                     const float mx = (wx0 + wx1) * 0.5f, my = (wy0 + wy1) * 0.5f, sx = wx1 - wx0, sy = wy1 - wy0;
-                    layout.m_pools.push_back(Box{ mx, my, -0.06f, sx, sy, 0.02f });           // the surface, just under the rim
                     layout.m_water.push_back(Box{ mx, my, -depth * 0.5f - 0.03f, sx, sy, depth - 0.06f });
+                    // How it's drawn: the still surface (EndlessLevelComponent spreads ripples on it when something
+                    // disturbs it), sheets of blue-green down the pool so deep water reads deeper, faint light on the bottom.
+                    layout.m_pools.push_back(Box{ mx, my, -0.05f, sx, sy, 0.01f });
+                    for (int k = 1; k <= 5 && 1.5f * static_cast<float>(k) < depth - 0.3f; ++k)
+                    {
+                        layout.m_sidewalks.push_back(Box{ mx, my, -1.5f * static_cast<float>(k), sx, sy, 0.01f });
+                    }
+                    layout.m_caustics.push_back(Box{ mx, my, -depth + 0.015f, sx, sy, 0.01f });
                 }
             };
             auto depthOf = [](uint64_t ph)
@@ -3596,6 +3613,21 @@ namespace NoclipProtocol::Level0
                     {
                         px0 = X + 4.0f; py0 = Y; px1 = X + 8.0f; py1 = Y + R; // a channel north-south
                         steps = false;
+                    }
+                    // Water dripping from the ceiling, onto the wet floor and into the pools.
+                    auto inPool = [&](float x, float y, float pad)
+                    {
+                        return px1 > px0 && x > px0 - pad && x < px1 + pad && y > py0 - pad && y < py1 + pad;
+                    };
+                    for (int k = 0; k < 5; ++k)
+                    {
+                        const uint64_t c = Mix(g ^ (400 + k));
+                        const float x = X + 0.6f + Unit(c) * (R - 1.2f), y = Y + 0.6f + Unit(Mix(c ^ 1)) * (R - 1.2f);
+                        if (inChunk(x, y))
+                        {
+                            const float bottom = inPool(x, y, 0.0f) ? -0.06f : 0.0f;
+                            layout.m_drips.push_back(ChunkLayout::Drip{ x, y, h - 0.02f, bottom, 1.2f + Unit(Mix(c ^ 4)) * 3.5f, Unit(Mix(c ^ 5)) * 5.0f });
+                        }
                     }
                     if (px1 > px0)
                     {

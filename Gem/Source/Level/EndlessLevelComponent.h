@@ -96,6 +96,7 @@ namespace NoclipProtocol
             AZStd::vector<Level0::Box> m_solids; // what a body can't pass: walls, pillars, props, the breach frame
             AZStd::vector<Level0::Box> m_walkables; // physics floors only (stair steps): no wall push-out
             AZStd::vector<Level0::Box> m_water;     // real water to swim in (Level 37's deep pools)
+            AZStd::vector<Level0::ChunkLayout::Drip> m_drips; // water dripping from the ceiling
             AZStd::vector<AzPhysics::SimulatedBodyHandle> m_solidBodies; // their real-size physics boxes
             AZStd::vector<AZ::Vector3> m_noclipSpots;
             AZStd::vector<Level0::ChunkLayout::Exit> m_exits;              // doors, stairs, drops into water
@@ -214,7 +215,7 @@ namespace NoclipProtocol
         AZStd::vector<AZ::Data::Asset<AzFramework::Spawnable>> m_suburbPropAssets; // and its street and yard props (SuburbProps.h)
         static constexpr int LandmarkCount = 59;
         AZ::Data::Asset<AzFramework::Spawnable> m_landmarkAssets[LandmarkCount]; // tree, house, street lamp; lit and flickering street lamps; grass (short, long, dry); Level 10: wheat, barley, field tree, shrub, barn, shed; Level 11: glass tower, office, brick block, shop row, billboard; Level 14: crimson grass, reaching tree, waterfall, bones; Level 16: ferns, rainforest tree, bush, sand tree; Level 19: roof slope, insulation, glowing boards; Level 23: glowing fungi (blue, pink), glowing bush, ruined column, pottery; Level 24: headframe, shaft collar, PlasticWorks, rocks; Level 27: spring fall, rock pile; Level 28: keep, rune stone, broken stone, mountain; Level 29: red tree, flowers, house, hut, watchtower; Level 32: hanging skeleton; Level 35: ambulance, hearse, school bus; Level 36: check-in row, baggage belt, gate sign, departure board, travelator
-        AZ::Data::AssetId m_sceneMaterials[3];
+        AZ::Data::AssetId m_sceneMaterials[4]; // dress 4-7 (7: Level 37's pool bottoms)
         // The sun or moon you can see (the owner, Nov 28: "make the moon and sun visible"): a glowing disc far off,
         // opposite the way the sunlight falls, kept round the player like the sky.
         AZ::Entity* m_skyDisc = nullptr;
@@ -223,6 +224,20 @@ namespace NoclipProtocol
         AZ::Vector3 m_skyDiscDirection = AZ::Vector3::CreateAxisZ();
         void MakeSkyDisc(AZ::EntityId sun, bool moon);
         void UpdateSkyDisc();
+        // Level 37's water: still until something disturbs it. A ripple spreads where a drip lands or the player goes
+        // in, swims or treads water; drops form on the ceiling and fall. Pools of mesh entities, made on entering the level.
+        struct Ripple { AZ::Entity* m_entity = nullptr; float m_age = -1.0f; float m_life = 1.0f; float m_size = 1.0f; int m_stage = -1; };
+        AZStd::vector<Ripple> m_ripples;
+        AZStd::vector<AZ::Entity*> m_drops;
+        AZ::Data::AssetId m_rippleMaterials[4];
+        float m_waterClock = 0.0f;
+        float m_swimRippleWait = 0.0f;
+        bool m_wasSwimming = false;
+        AZ::Vector3 m_lastSwimAt = AZ::Vector3::CreateZero();
+        void MakeWaterFx();
+        void RemoveWaterFx();
+        void SpreadRipple(float x, float y, float z, float size, float life);
+        void UpdateWaterFx(float deltaTime);
         void RemoveSkyDisc();                        // outdoor scenes: road, sidewalk, lawn (dress 4, 5, 6)
         int m_landmarkShare[2] = { 70, 20 };                           // % trees, % houses (the rest street lamps)
         AZStd::string m_framePrefab;      // breach frame (empty = none)

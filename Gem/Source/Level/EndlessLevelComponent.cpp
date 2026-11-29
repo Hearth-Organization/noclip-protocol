@@ -37,6 +37,7 @@
 #include <AzCore/Serialization/EditContext.h>
 #include <AzCore/Serialization/SerializeContext.h>
 #include <AzCore/Settings/SettingsRegistry.h>
+#include <AzCore/std/sort.h>
 #include <AzCore/std/algorithm.h>
 #include <AzCore/std/chrono/chrono.h>
 #include <AzFramework/Components/NonUniformScaleComponent.h>
@@ -774,6 +775,7 @@ namespace NoclipProtocol
     {
         LiveLevels().erase(AZStd::remove(LiveLevels().begin(), LiveLevels().end(), this), LiveLevels().end());
         RemoveSkyDisc();
+        RemoveWaterFx();
         AZ::TickBus::Handler::BusDisconnect();
         for (auto& [key, chunk] : m_chunks)
         {
@@ -1055,6 +1057,7 @@ namespace NoclipProtocol
             }
         }
         UpdateDeepWater(deltaTime);
+        UpdateWaterFx(deltaTime);
         UpdateSkyDisc();
         CheckNoclipSpots();
         CheckExits();
@@ -1540,6 +1543,10 @@ namespace NoclipProtocol
         {
             SpawnBox(chunk.m_tickets[PieceFloor], pool, true, 0.0f, false, 6);
         }
+        for (const Level0::Box& light : layout.m_caustics)
+        {
+            SpawnBox(chunk.m_tickets[PieceFloor], light, true, 0.0f, false, 7);
+        }
         if (landmarks)
         {
             for (const Level0::ChunkLayout::Placed& placed : layout.m_placed)
@@ -1795,6 +1802,7 @@ namespace NoclipProtocol
         }
         chunk.m_walkables.assign(layout.m_walkables.begin(), layout.m_walkables.end());
         chunk.m_water.assign(layout.m_water.begin(), layout.m_water.end());
+        chunk.m_drips.assign(layout.m_drips.begin(), layout.m_drips.end());
         AddSolidBodies(chunk);
         m_chunks.emplace(Key(chunkX, chunkY), AZStd::move(chunk));
     }
@@ -2030,10 +2038,11 @@ namespace NoclipProtocol
         }
         else if (AZStd::string(level.m_name) == "The Poolrooms")
         {
-            m_settings.m_scene = 29; // Level 37 (Level0Layout BuildPoolrooms): its water is clear blue pool water
-            static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
-                "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/pool_water.azmaterial" };
-            for (int i = 0; i < 3; ++i)
+            m_settings.m_scene = 29; // Level 37 (Level0Layout BuildPoolrooms): its pools' still surface, depth, bottoms
+            static const char* const scene[4] = { "assets/materials/outdoor/puddle_water.azmaterial",
+                "assets/materials/outdoor/pool_depth.azmaterial", "assets/materials/outdoor/pool_water.azmaterial",
+                "assets/materials/outdoor/pool_caustics.azmaterial" };
+            for (int i = 0; i < 4; ++i)
             {
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
@@ -2349,6 +2358,206 @@ namespace NoclipProtocol
         m_skyPlanets.clear();
     }
 
+    void EndlessLevelComponent::MakeWaterFx()
+    {
+        RemoveWaterFx();
+        AZ::Data::AssetId patch, sphere, drop;
+        AZ::Data::AssetCatalogRequestBus::BroadcastResult(patch, &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+            "assets/models/water/ripplepatch/ripplepatch.fbx.azmodel", AZ::Data::s_invalidAssetType, false);
+        AZ::Data::AssetCatalogRequestBus::BroadcastResult(sphere, &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+            "models/sphere.fbx.azmodel", AZ::Data::s_invalidAssetType, false);
+        AZ::Data::AssetCatalogRequestBus::BroadcastResult(drop, &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+            "assets/materials/outdoor/water_drop.azmaterial", AZ::Data::s_invalidAssetType, false);
+        for (int i = 0; i < 4; ++i)
+        {
+            AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_rippleMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                AZStd::string::format("assets/materials/outdoor/ripple_%d.azmaterial", i).c_str(), AZ::Data::s_invalidAssetType, false);
+        }
+        AZ_Warning("NoclipProtocol", patch.IsValid() && m_rippleMaterials[0].IsValid(), "Water: the ripple patch or its materials not found");
+        const AZ::Transform away = AZ::Transform::CreateTranslation(AZ::Vector3(0.0f, 0.0f, -500.0f));
+        if (patch.IsValid() && m_rippleMaterials[0].IsValid())
+        {
+            m_ripples.resize(28);
+            for (Ripple& r : m_ripples)
+            {
+                r.m_entity = MakeSkyMesh("Ripple", patch, m_rippleMaterials[0]);
+                AZ::TransformBus::Event(r.m_entity->GetId(), &AZ::TransformBus::Events::SetWorldTM, away);
+            }
+        }
+        if (sphere.IsValid() && drop.IsValid())
+        {
+            for (int i = 0; i < 24; ++i)
+            {
+                AZ::Entity* e = MakeSkyMesh("Drop", sphere, drop);
+                AZ::TransformBus::Event(e->GetId(), &AZ::TransformBus::Events::SetWorldTM, away);
+                m_drops.push_back(e);
+            }
+        }
+    }
+
+    void EndlessLevelComponent::RemoveWaterFx()
+    {
+        for (Ripple& r : m_ripples)
+        {
+            if (r.m_entity) { RemoveSkyMesh(r.m_entity); }
+        }
+        m_ripples.clear();
+        for (AZ::Entity* e : m_drops)
+        {
+            RemoveSkyMesh(e);
+        }
+        m_drops.clear();
+    }
+
+    void EndlessLevelComponent::SpreadRipple(float x, float y, float z, float size, float life)
+    {
+        // The oldest one goes if they're all in use.
+        Ripple* pick = nullptr;
+        for (Ripple& r : m_ripples)
+        {
+            if (r.m_age < 0.0f) { pick = &r; break; }
+            if (!pick || r.m_age / r.m_life > pick->m_age / pick->m_life) { pick = &r; }
+        }
+        if (!pick || !pick->m_entity)
+        {
+            return;
+        }
+        pick->m_age = 0.0f;
+        pick->m_life = life;
+        pick->m_size = size;
+        pick->m_stage = -1;
+        AZ::TransformBus::Event(pick->m_entity->GetId(), &AZ::TransformBus::Events::SetWorldTM,
+            AZ::Transform::CreateTranslation(AZ::Vector3(x, y, z)) * AZ::Transform::CreateUniformScale(0.05f));
+    }
+
+    void EndlessLevelComponent::UpdateWaterFx(float deltaTime)
+    {
+        const bool want = !m_outdoorLevel && m_settings.m_scene == 29;
+        if (!want)
+        {
+            if (!m_ripples.empty() || !m_drops.empty()) { RemoveWaterFx(); }
+            return;
+        }
+        if (m_ripples.empty() && m_drops.empty())
+        {
+            MakeWaterFx();
+        }
+        m_waterClock += deltaTime;
+        AZ::Vector3 me = AZ::Vector3::CreateZero();
+        if (m_followEntity.IsValid())
+        {
+            AZ::TransformBus::EventResult(me, m_followEntity, &AZ::TransformBus::Events::GetWorldTranslation);
+        }
+        // The player in the water: a big ring going in, rings behind as they swim, a slow one now and then treading water.
+        bool swimming = false;
+        if (auto* registry = AZ::SettingsRegistry::Get())
+        {
+            registry->Get(swimming, "/NoclipProtocol/Player/Swimming");
+        }
+        float surface = 0.0f;
+        const bool overWater = EndlessLevelComponent::WaterAt(AZ::Vector3(me.GetX(), me.GetY(), -0.2f), surface);
+        m_swimRippleWait -= deltaTime;
+        if (swimming && overWater)
+        {
+            const float moved = (me - m_lastSwimAt).GetLength() / AZStd::max(deltaTime, 0.001f);
+            if (!m_wasSwimming)
+            {
+                SpreadRipple(me.GetX(), me.GetY(), surface + 0.02f, 4.0f, 2.6f); // the splash going in
+                SpreadRipple(me.GetX(), me.GetY(), surface + 0.021f, 2.2f, 1.8f);
+                m_swimRippleWait = 0.4f;
+            }
+            else if (m_swimRippleWait <= 0.0f)
+            {
+                const bool moving = moved > 0.4f;
+                SpreadRipple(me.GetX(), me.GetY(), surface + 0.02f, moving ? 2.0f : 1.3f, moving ? 1.6f : 2.2f);
+                m_swimRippleWait = moving ? 0.45f : 2.4f;
+            }
+        }
+        m_wasSwimming = swimming && overWater;
+        m_lastSwimAt = me;
+        // Drips: the nearest ones, each a drop growing on the ceiling, letting go, falling, and a ring where it lands.
+        struct Near { const Level0::ChunkLayout::Drip* drip; float distance; };
+        AZStd::vector<Near> near;
+        int cx = 0, cy = 0;
+        Level0::WorldToChunk(m_settings, me.GetX(), me.GetY(), cx, cy);
+        for (int dy = -1; dy <= 1; ++dy)
+        {
+            for (int dx = -1; dx <= 1; ++dx)
+            {
+                auto it = m_chunks.find(Key(cx + dx, cy + dy));
+                if (it == m_chunks.end()) { continue; }
+                for (const Level0::ChunkLayout::Drip& d : it->second.m_drips)
+                {
+                    const float dist = std::hypot(d.m_x - me.GetX(), d.m_y - me.GetY());
+                    if (dist < 30.0f) { near.push_back({ &d, dist }); }
+                }
+            }
+        }
+        AZStd::sort(near.begin(), near.end(), [](const Near& a, const Near& b) { return a.distance < b.distance; });
+        const AZ::Transform away = AZ::Transform::CreateTranslation(AZ::Vector3(0.0f, 0.0f, -500.0f));
+        for (size_t i = 0; i < m_drops.size(); ++i)
+        {
+            if (i >= near.size())
+            {
+                AZ::TransformBus::Event(m_drops[i]->GetId(), &AZ::TransformBus::Events::SetWorldTM, away);
+                continue;
+            }
+            const Level0::ChunkLayout::Drip& d = *near[i].drip;
+            const float fall = std::sqrt(2.0f * AZStd::max(0.1f, d.m_top - d.m_bottom) / 9.81f);
+            const float period = AZStd::max(d.m_period, fall + 0.5f);
+            const float t = std::fmod(m_waterClock + d.m_phase, period);
+            const float before = std::fmod(m_waterClock - deltaTime + d.m_phase + period, period);
+            const float hang = period - fall;
+            AZ::Vector3 at(d.m_x, d.m_y, d.m_top);
+            AZ::Vector3 scale(0.012f, 0.012f, 0.014f);
+            if (t < hang)
+            {
+                const float grow = t / hang; // the drop swelling on the ceiling
+                scale = AZ::Vector3(0.004f + 0.009f * grow, 0.004f + 0.009f * grow, 0.005f + 0.012f * grow);
+                at.SetZ(d.m_top - scale.GetZ() * 0.5f);
+            }
+            else
+            {
+                const float f = t - hang;
+                at.SetZ(d.m_top - 0.5f * 9.81f * f * f);
+                const float speed = 9.81f * f;
+                scale = AZ::Vector3(0.011f, 0.011f, 0.014f + AZStd::min(0.05f, speed * 0.004f)); // drawn out by its speed
+            }
+            if (before > t && d.m_bottom < -0.01f) // it wrapped: it just landed, in a pool
+            {
+                SpreadRipple(d.m_x, d.m_y, d.m_bottom + 0.025f, 0.9f, 1.4f);
+            }
+            // the sphere model is 1 m across: a drop is round, about 2 cm (a little longer while it falls, read as size)
+            AZ::TransformBus::Event(m_drops[i]->GetId(), &AZ::TransformBus::Events::SetWorldTM,
+                AZ::Transform::CreateTranslation(at) * AZ::Transform::CreateUniformScale(scale.GetX() + scale.GetZ() * 0.5f));
+        }
+        // The ripples: spreading and fading in four steps, then gone.
+        for (Ripple& r : m_ripples)
+        {
+            if (r.m_age < 0.0f || !r.m_entity) { continue; }
+            r.m_age += deltaTime;
+            if (r.m_age >= r.m_life)
+            {
+                r.m_age = -1.0f;
+                AZ::TransformBus::Event(r.m_entity->GetId(), &AZ::TransformBus::Events::SetWorldTM, away);
+                continue;
+            }
+            const float k = r.m_age / r.m_life;
+            const int stage = AZStd::min(3, static_cast<int>(k * 4.0f));
+            if (stage != r.m_stage)
+            {
+                r.m_stage = stage;
+                if (m_rippleMaterials[stage].IsValid())
+                {
+                    AZ::Render::MaterialComponentRequestBus::Event(r.m_entity->GetId(),
+                        &AZ::Render::MaterialComponentRequests::SetMaterialAssetIdOnDefaultSlot, m_rippleMaterials[stage]);
+                }
+            }
+            AZ::TransformBus::Event(r.m_entity->GetId(), &AZ::TransformBus::Events::SetLocalUniformScale,
+                0.15f + (r.m_size - 0.15f) * std::pow(k, 0.55f));
+        }
+    }
+
     void EndlessLevelComponent::SetUpOutdoors(float deltaTime)
     {
         m_outdoorTries += deltaTime;
@@ -2430,7 +2639,7 @@ namespace NoclipProtocol
 
     void EndlessLevelComponent::DressEntity(AZ::EntityId id, int dress)
     {
-        if (dress >= 4 && dress < 7)
+        if (dress >= 4 && dress < 8)
         {
             const AZ::Data::AssetId& material = m_sceneMaterials[dress - 4];
             if (material.IsValid())

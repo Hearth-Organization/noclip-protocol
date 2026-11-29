@@ -132,6 +132,7 @@ namespace NoclipProtocol::Level0
         // Outdoor scenes (m_scene): road surface, raised sidewalks, and the things standing on them.
         std::vector<Box> m_roads;
         std::vector<Box> m_sidewalks;
+        std::vector<Box> m_caustics;  // light rippling on a pool's bottom (Level 37), drawn with the scene's fourth material
         std::vector<Box> m_pools;     // still water surfaces (Level 10's lakes), drawn with the scene's third material
         struct Placed
         {
@@ -160,6 +161,12 @@ namespace NoclipProtocol::Level0
         std::vector<Box> m_blockers;  // solid but drawn by their models (houses, trunks, lamp posts)
         std::vector<Box> m_walkables; // physics floors only (stair steps): stood on, never pushed out of like a wall
         std::vector<Box> m_water;     // real water you swim in (Level 37's deep pools): its top is the surface
+        //! Water dripping from the ceiling (Level 37): a drop forms, falls from m_top to m_bottom, splashes; every m_period s.
+        struct Drip
+        {
+            float m_x, m_y, m_top, m_bottom, m_period, m_phase;
+        };
+        std::vector<Drip> m_drips;
         std::vector<Point> m_noclipSpots; // on the floor, in the middle of a cell
         //! Ways into other levels besides the tears (owner, Nov 27: "doorways or stairs or a drop off into water").
         struct Exit

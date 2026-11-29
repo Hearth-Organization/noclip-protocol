@@ -3,16 +3,19 @@
     "materialTypeVersion": 5,
     "propertyValues": {
         "baseColor.color": [
-            0.12,
-            0.46,
-            0.6,
+            0.0,
+            0.3,
+            0.36,
             1
         ],
-        "roughness.factor": 0.03,
         "metallic.factor": 0.0,
-        "specularF0.factor": 0.7,
+        "roughness.factor": 0.01,
+        "specularF0.factor": 0.5,
+        "normal.textureMap": "../../Textures/Water/pool_water_normal.png",
+        "normal.factor": 0.06,
         "opacity.mode": "Blended",
-        "opacity.factor": 0.5,
+        "opacity.factor": 0.42,
+        "opacity.alphaAffectsSpecular": 0.0,
         "general.doubleSided": true
     }
 }
