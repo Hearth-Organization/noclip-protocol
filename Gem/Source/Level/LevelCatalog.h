@@ -65,7 +65,7 @@ namespace NoclipProtocol::Catalog
         { 36, "Timeless Airport", true, 1, 1, 1, 0x0u, { 1.00f, 0.93f, 0.80f }, "Time runs slow; announcements, travelators", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 37, "The Poolrooms", true, 5, 0, 1, 0x0u, { 0.92f, 0.97f, 1.00f }, "Calm, almost no monsters, and still the most unsettling place you've been", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 38, "Fold Point", true, 3, 2, 3, 0x2u, { 0.92f, 0.97f, 1.00f }, "The layout shifts; fall into other levels; mostly rooms, now and then outside", 1, { 0.420f, 0.300f, 0.240f }, 180.0f },
-        { 39, "Enchanted Forest", true, 3, 2, 1, 0x0u, { 1.00f, 0.70f, 0.40f }, "Fixed size, about 300 km across; it lulls you to stay", 1, { 0.420f, 0.300f, 0.240f }, 180.0f },
+        { 39, "Enchanted Forest", true, 3, 2, 1, 0x0u, { 1.00f, 0.70f, 0.40f }, "Fixed size, about 300 km across; it lulls you to stay", 1, { 0.340f, 0.260f, 0.320f }, 150.0f },
         { 40, "Roller Rockin' Pizza!", true, 1, 2, 2, 0x100002u, { 0.55f, 0.70f, 1.00f }, "Pop music; one game makes players vanish", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 41, "The Black Lake", true, 5, 2, 4, 0x10000u, { 1.00f, 0.93f, 0.80f }, "Boiling tar and fumes; something huge in the lake", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 42, "a place of interest", true, 3, 3, 3, 0x8000000u, { 1.00f, 0.93f, 0.80f }, "Islands over an abyss", 2, { 0.044f, 0.046f, 0.048f }, 60.0f },

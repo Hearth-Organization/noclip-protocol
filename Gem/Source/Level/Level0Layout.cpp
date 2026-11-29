@@ -1852,6 +1852,219 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 39, the wiki's "Enchanted Forest": twisting dirt paths, about 2 m wide, through an oak forest that
+        // covers both sides; a constant late dusk with nothing in the sky; small ponds by the paths now and then; no
+        // entities. The wiki's 300 km round forest is wider than anyone walks, so it goes on. World space: 48 m tiles;
+        // each tile edge is crossed by a path at a point of its own (so neighbours always meet), and every crossing
+        // curves in to the tile's own wandering middle; some tiles' paths curl round into a loop. Kinds: 62-64 the oaks,
+        // 65 undergrowth, 66 a pond's bank and reeds, 67 its water, 68 3 m of path. (The wiki's hills wait for the
+        // ground to have shape: the ground collider is one flat plane for now.)
+        void BuildEnchantedForest(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            constexpr float Tile = 48.0f, Step = 2.4f;
+            // Where the path crosses a tile's edge, if it does: west edge of tile (i, j) (vertical) or its south edge.
+            auto crossing = [&](int i, int j, bool vertical, float& x, float& y) -> bool
+            {
+                const uint64_t h = Hash(settings.m_seed, TagZone, i, j, vertical ? 391 : 392);
+                if (Unit(h) > 0.72f)
+                {
+                    return false;
+                }
+                const float along = Tile * (0.22f + 0.56f * Unit(Mix(h ^ 7)));
+                x = vertical ? static_cast<float>(i) * Tile : static_cast<float>(i) * Tile + along;
+                y = vertical ? static_cast<float>(j) * Tile + along : static_cast<float>(j) * Tile;
+                return true;
+            };
+            struct Pt { float x, y; };
+            std::vector<Pt> path;      // every sample of every path near this chunk (for keeping the trees off it)
+            std::vector<Pt> ponds;     // the ponds' middles
+            auto lay = [&](const Pt& a, const Pt& b)
+            {
+                path.push_back(a);
+                const float dx = b.x - a.x, dy = b.y - a.y;
+                const float mx = (a.x + b.x) * 0.5f, my = (a.y + b.y) * 0.5f;
+                if (inChunk(mx, my) && dx * dx + dy * dy > 0.01f)
+                {
+                    const uint64_t g = Hash(settings.m_seed, TagProp, static_cast<int>(std::floor(mx * 4.0f)), static_cast<int>(std::floor(my * 4.0f)), 393);
+                    layout.m_placed.push_back({ Point{ mx, my, 0.0f }, std::atan2(-dx, dy) + (Unit(g) - 0.5f) * 0.08f, 68 });
+                }
+            };
+            const int ti0 = static_cast<int>(std::floor(cx0 / Tile)) - 1, ti1 = static_cast<int>(std::floor(cx1 / Tile)) + 1;
+            const int tj0 = static_cast<int>(std::floor(cy0 / Tile)) - 1, tj1 = static_cast<int>(std::floor(cy1 / Tile)) + 1;
+            for (int i = ti0; i <= ti1; ++i)
+            {
+                for (int j = tj0; j <= tj1; ++j)
+                {
+                    const uint64_t h = Hash(settings.m_seed, TagZone, i, j, 390);
+                    const Pt centre{ (static_cast<float>(i) + 0.5f + (Unit(Mix(h ^ 1)) - 0.5f) * 0.4f) * Tile,
+                                     (static_cast<float>(j) + 0.5f + (Unit(Mix(h ^ 2)) - 0.5f) * 0.4f) * Tile };
+                    Pt ends[5];
+                    Pt inward[5];
+                    int count = 0;
+                    float x = 0.0f, y = 0.0f;
+                    if (crossing(i, j, true, x, y)) { ends[count] = { x, y }; inward[count++] = { 1.0f, 0.0f }; }
+                    if (crossing(i + 1, j, true, x, y)) { ends[count] = { x, y }; inward[count++] = { -1.0f, 0.0f }; }
+                    if (crossing(i, j, false, x, y)) { ends[count] = { x, y }; inward[count++] = { 0.0f, 1.0f }; }
+                    if (crossing(i, j + 1, false, x, y)) { ends[count] = { x, y }; inward[count++] = { 0.0f, -1.0f }; }
+                    const Point spawn = SpawnPoint(settings);
+                    if (std::floor(spawn.m_x / Tile) == static_cast<float>(i) && std::floor(spawn.m_y / Tile) == static_cast<float>(j))
+                    {
+                        // You come to on a path (the wiki's wanderers always do): a spur from where you wake to the middle.
+                        ends[count] = { spawn.m_x, spawn.m_y - 1.0f };
+                        inward[count++] = { 0.0f, 1.0f };
+                    }
+                    for (int e = 0; e < count; ++e)
+                    {
+                        // A cubic curve: straight in from the edge, then swinging off sideways before it meets the middle.
+                        const uint64_t g = Mix(h ^ (20 + e));
+                        const float swing = (Unit(g) - 0.5f) * Tile * 0.9f;
+                        const Pt p0 = ends[e];
+                        const Pt p1{ p0.x + inward[e].x * Tile * 0.3f, p0.y + inward[e].y * Tile * 0.3f };
+                        const Pt p2{ centre.x - inward[e].y * swing + inward[e].x * -Tile * 0.05f, centre.y + inward[e].x * swing + inward[e].y * -Tile * 0.05f };
+                        const Pt p3 = centre;
+                        float length = 0.0f;
+                        Pt last = p0;
+                        for (int k = 1; k <= 40; ++k)
+                        {
+                            const float t = static_cast<float>(k) / 40.0f, u = 1.0f - t;
+                            const Pt q{ u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+                                        u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y };
+                            length += std::hypot(q.x - last.x, q.y - last.y);
+                            last = q;
+                        }
+                        const int pieces = std::max(1, static_cast<int>(std::ceil(length / Step)));
+                        Pt prev = p0;
+                        for (int k = 1; k <= pieces * 4; ++k) // fine steps, a piece laid at every arc length Step
+                        {
+                            const float t = static_cast<float>(k) / static_cast<float>(pieces * 4), u = 1.0f - t;
+                            const Pt q{ u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+                                        u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y };
+                            if (std::hypot(q.x - prev.x, q.y - prev.y) >= Step || k == pieces * 4)
+                            {
+                                lay(prev, q);
+                                prev = q;
+                            }
+                        }
+                    }
+                    if (count == 0 || Unit(Mix(h ^ 40)) < 0.3f)
+                    {
+                        // The wiki's loops and curls: a ring of path round a stand of oaks, touching the middle.
+                        const float r = 6.0f + 6.0f * Unit(Mix(h ^ 41)), a0 = Unit(Mix(h ^ 42)) * 6.2831853f;
+                        const Pt o{ centre.x + std::cos(a0) * r, centre.y + std::sin(a0) * r };
+                        const int pieces = static_cast<int>(std::ceil(6.2831853f * r / Step));
+                        for (int k = 0; k < pieces; ++k)
+                        {
+                            const float a = a0 + 3.14159265f + 6.2831853f * static_cast<float>(k) / static_cast<float>(pieces);
+                            const float b = a0 + 3.14159265f + 6.2831853f * static_cast<float>(k + 1) / static_cast<float>(pieces);
+                            lay(Pt{ o.x + std::cos(a) * r, o.y + std::sin(a) * r }, Pt{ o.x + std::cos(b) * r, o.y + std::sin(b) * r });
+                        }
+                    }
+                }
+            }
+            // Ponds: now and then, a few meters off a path (decided by the 24 m square the path sample falls in).
+            {
+                std::vector<int64_t> seen;
+                for (size_t k = 0; k < path.size(); k += 5)
+                {
+                    const int sx = static_cast<int>(std::floor(path[k].x / 24.0f)), sy = static_cast<int>(std::floor(path[k].y / 24.0f));
+                    const int64_t key = (static_cast<int64_t>(sx) << 32) ^ static_cast<int64_t>(static_cast<uint32_t>(sy));
+                    if (std::find(seen.begin(), seen.end(), key) != seen.end())
+                    {
+                        continue;
+                    }
+                    seen.push_back(key);
+                    const uint64_t g = Hash(settings.m_seed, TagProp, sx, sy, 394);
+                    if (Unit(g) > 0.09f)
+                    {
+                        continue;
+                    }
+                    const size_t next = std::min(path.size() - 1, k + 1);
+                    float dx = path[next].x - path[k].x, dy = path[next].y - path[k].y;
+                    const float l = std::max(0.01f, std::hypot(dx, dy));
+                    dx /= l;
+                    dy /= l;
+                    const float side = Unit(Mix(g ^ 1)) < 0.5f ? -1.0f : 1.0f;
+                    const Pt c{ path[k].x - dy * side * 6.2f, path[k].y + dx * side * 6.2f };
+                    bool clear = true;
+                    for (const Pt& q : path)
+                    {
+                        if ((q.x - c.x) * (q.x - c.x) + (q.y - c.y) * (q.y - c.y) < 4.8f * 4.8f) { clear = false; break; }
+                    }
+                    if (!clear)
+                    {
+                        continue;
+                    }
+                    ponds.push_back(c);
+                    if (inChunk(c.x, c.y))
+                    {
+                        const float yaw = Unit(Mix(g ^ 2)) * 6.2831853f;
+                        layout.m_placed.push_back({ Point{ c.x, c.y, 0.0f }, yaw, 66 });
+                        layout.m_placed.push_back({ Point{ c.x, c.y, 0.0f }, yaw, 67 });
+                        layout.m_water.push_back(Box{ c.x, c.y, -0.14f, 5.2f, 5.2f, 0.6f }); // wading-deep, its top the surface (0.16)
+                    }
+                }
+            }
+            auto offPath = [&](float x, float y, float clearance)
+            {
+                for (const Pt& q : path)
+                {
+                    if ((q.x - x) * (q.x - x) + (q.y - y) * (q.y - y) < clearance * clearance) { return false; }
+                }
+                for (const Pt& c : ponds)
+                {
+                    if ((c.x - x) * (c.x - x) + (c.y - y) * (c.y - y) < (clearance + 3.8f) * (clearance + 3.8f)) { return false; }
+                }
+                return true;
+            };
+            // The oaks: a jittered 7 m grid, close enough that the forest walls the paths in, never on them.
+            constexpr float Grove = 7.0f;
+            for (int gx = static_cast<int>(std::floor(cx0 / Grove)); static_cast<float>(gx) * Grove < cx1; ++gx)
+            {
+                for (int gy = static_cast<int>(std::floor(cy0 / Grove)); static_cast<float>(gy) * Grove < cy1; ++gy)
+                {
+                    const uint64_t g = Hash(settings.m_seed, TagProp, gx, gy, 395);
+                    const float x = (static_cast<float>(gx) + 0.2f + 0.6f * Unit(Mix(g ^ 1))) * Grove;
+                    const float y = (static_cast<float>(gy) + 0.2f + 0.6f * Unit(Mix(g ^ 2))) * Grove;
+                    if (!inChunk(x, y) || Unit(g) > 0.86f || !offPath(x, y, 3.2f))
+                    {
+                        continue;
+                    }
+                    layout.m_placed.push_back({ Point{ x, y, 0.0f }, Unit(Mix(g ^ 3)) * 6.2831853f, 62 + static_cast<int>(Mix(g ^ 4) % 3ull) });
+                    layout.m_blockers.push_back(Box{ x, y, 4.0f, 1.3f, 1.3f, 8.0f }); // the wiki: they can't be moved or broken
+                }
+            }
+            // Undergrowth in between, thinning toward the paths.
+            constexpr float Brush = 5.0f;
+            for (int gx = static_cast<int>(std::floor(cx0 / Brush)); static_cast<float>(gx) * Brush < cx1; ++gx)
+            {
+                for (int gy = static_cast<int>(std::floor(cy0 / Brush)); static_cast<float>(gy) * Brush < cy1; ++gy)
+                {
+                    const uint64_t g = Hash(settings.m_seed, TagProp, gx, gy, 396);
+                    const float x = (static_cast<float>(gx) + Unit(Mix(g ^ 1))) * Brush;
+                    const float y = (static_cast<float>(gy) + Unit(Mix(g ^ 2))) * Brush;
+                    if (inChunk(x, y) && Unit(g) < 0.42f && offPath(x, y, 2.6f))
+                    {
+                        layout.m_placed.push_back({ Point{ x, y, 0.0f }, Unit(Mix(g ^ 3)) * 6.2831853f, 65 });
+                    }
+                }
+            }
+            // A noclip spot only on the path, where you'd look for one.
+            layout.m_noclipSpots.erase(std::remove_if(layout.m_noclipSpots.begin(), layout.m_noclipSpots.end(),
+                [&](const Point& p) { return offPath(p.m_x, p.m_y, 1.5f); }), layout.m_noclipSpots.end());
+        }
+
         // Level 17, the wiki's "The Carrier": the passages of a 1940s warship, each the same naval design, lined with
         // compartments (barracks, galleys, radio rooms, engineering stations, stores, now and then an infirmary), pipes
         // and lights along the walls and deckhead, heavy bulkhead doors between the sections. World space: passages run
@@ -4952,6 +5165,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 32)
+        {
+            BuildEnchantedForest(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 30)
         {

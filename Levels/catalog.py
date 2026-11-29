@@ -399,6 +399,7 @@ WIKI_SURFACES = {
     34: ("brick", "rock", "brick", (0.62, 0.6, 0.46)),
     37: ("tile", "tile", "tile", (0.96, 1.0, 1.0)),
     38: ("wallpaper", "carpet", "ceilingtile", None),  # Level 0's rooms the most of it; outside, earth over the carpet
+    39: ("wood", "dirt", "sky", (0.78, 0.64, 0.5)),  # the forest floor: dark earth under leaf litter (BuildEnchantedForest lays the paths)
     35: ("concrete", "concrete", "concrete", None), 36: ("plaster", "carpet", "ceilingtile", (0.9, 0.85, 1.0)),
     40: ("plaster", "carpet", "ceilingtile", (0.6, 0.7, 1.0)), 41: ("rock", "water", "sky", (0.3, 0.3, 0.32)),
     42: ("rock", "grass", "sky", (0.8, 0.7, 1.0)), 44: ("tile", "tile", "ceilingtile", (0.8, 0.75, 0.6)),
@@ -435,7 +436,7 @@ SURFACES = sorted({v for r in L for v in r["surfaces"].values()})
 # sun or a moon, and fog. Mood: 0 day, 1 dusk, 2 night (from the light, or the look's words). Fog: colour and how far
 # you see (meters).
 OUTDOOR_FOG = {  # by keyword in the name or look: (colour, distance)
-    "orange haze": ((0.78, 0.45, 0.18), 110.0),
+    "orange haze": ((0.78, 0.45, 0.18), 110.0), "late dusk": ((0.34, 0.26, 0.32), 150.0),
     "white abyss": ((0.96, 0.96, 0.96), 140.0), "pale pink sky": ((0.95, 0.78, 0.82), 700.0), "windswept": ((0.42, 0.48, 0.6), 1600.0), "solar system": ((0.04, 0.04, 0.06), 1500.0), "rainforest": ((0.3, 0.34, 0.27), 70.0),
     "swamp": ((0.30, 0.34, 0.28), 45.0), "snow": ((0.85, 0.88, 0.92), 55.0), "beach": ((0.70, 0.72, 0.75), 320.0),
     "overcast": ((0.66, 0.68, 0.72), 300.0), "fog": ((0.55, 0.57, 0.60), 60.0), "void": ((0.0, 0.0, 0.0), 70.0),

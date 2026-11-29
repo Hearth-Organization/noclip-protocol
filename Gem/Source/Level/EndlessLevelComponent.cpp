@@ -1986,7 +1986,10 @@ namespace NoclipProtocol
                                                       "prefabs/carpark/ambulance.spawnable", "prefabs/carpark/hearse.spawnable", "prefabs/carpark/schoolbus.spawnable",
                                                       "prefabs/airport/checkinrow.spawnable", "prefabs/airport/baggagebelt.spawnable", "prefabs/airport/gatesign.spawnable",
                                                       "prefabs/airport/departureboard.spawnable", "prefabs/airport/travelator.spawnable",
-                                                      "prefabs/orange/palm.spawnable", "prefabs/orange/fallenpalm.spawnable", "prefabs/orange/sailboat.spawnable" };
+                                                      "prefabs/orange/palm.spawnable", "prefabs/orange/fallenpalm.spawnable", "prefabs/orange/sailboat.spawnable",
+                                                      "prefabs/forest/oaka.spawnable", "prefabs/forest/oakb.spawnable", "prefabs/forest/oakc.spawnable",
+                                                      "prefabs/forest/undergrowth.spawnable", "prefabs/forest/pond.spawnable", "prefabs/forest/pondwater.spawnable",
+                                                      "prefabs/forest/pathpiece.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -2073,6 +2076,10 @@ namespace NoclipProtocol
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
+        }
+        else if (AZStd::string(level.m_name) == "Enchanted Forest")
+        {
+            m_settings.m_scene = 32; // Level 39 (Level0Layout BuildEnchantedForest): paths, oaks and ponds are all models
         }
         else if (AZStd::string(level.m_name) == "The Polluted Orange")
         {
@@ -2501,7 +2508,7 @@ namespace NoclipProtocol
 
     void EndlessLevelComponent::UpdateWaterFx(float deltaTime)
     {
-        const bool want = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30;
+        const bool want = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30 || m_settings.m_scene == 32; // 32: the forest ponds
         if (!want)
         {
             if (!m_ripples.empty() || !m_drops.empty() || m_flowSheets[0]) { RemoveWaterFx(); }
@@ -2522,6 +2529,12 @@ namespace NoclipProtocol
         for (int i = 0; i < 2; ++i)
         {
             if (!m_flowSheets[i]) { continue; }
+            if (m_settings.m_scene == 32) // the forest's ponds lie still: only what you do to them moves them
+            {
+                AZ::TransformBus::Event(m_flowSheets[i]->GetId(), &AZ::TransformBus::Events::SetWorldTM,
+                    AZ::Transform::CreateTranslation(AZ::Vector3(0.0f, 0.0f, -500.0f)));
+                continue;
+            }
             const float dx = std::fmod(m_waterClock * (i == 0 ? 0.045f : -0.031f), 2.0f);
             const float dy = std::fmod(m_waterClock * (i == 0 ? 0.021f : 0.038f), 2.0f);
             const float x = std::floor(me.GetX() / 2.0f) * 2.0f + dx, y = std::floor(me.GetY() / 2.0f) * 2.0f + dy;
@@ -2680,7 +2693,7 @@ namespace NoclipProtocol
         const float moonLux = midnight ? 0.025f : (moonlit ? 0.45f : white ? 2.2f : (overcast ? 1.6f : sunLux[mood]));
         const float skyEv = midnight ? -13.0f : (m_settings.m_scene == 20 ? -4.5f : space ? -9.0f : white ? 0.8f : (overcast ? -2.2f : skyExposure[mood]));
         const float iblEv = midnight ? -8.5f : iblExposure[mood];
-        const bool canopy = m_settings.m_scene == 8; // Level 16: the rainforest floor in deep shade under the canopy
+        const bool canopy = m_settings.m_scene == 8 || m_settings.m_scene == 32; // and Level 39's oaks; Level 16: the rainforest floor in deep shade under the canopy
         const float exposureEv = midnight ? 0.8f : (m_settings.m_scene == 31 ? 1.2f : m_settings.m_scene == 20 ? 0.9f : space ? -1.5f : canopy ? 1.8f : moonlit ? 1.6f : white ? -0.7f : compensation[mood]);
         if (sun.IsValid())
         {
