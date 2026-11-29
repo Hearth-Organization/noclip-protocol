@@ -166,6 +166,76 @@ def make_surfaces():
     n = noise(60, 4)
     save("water", rgb(0.22 + 0.08 * (n - 0.5), (0.35, 0.55, 0.62)), n, 1.0)
 
+    rng(315)  # Level 40's arcade carpet: deep blue with bright neon shapes (our own pattern), glowing under the blacklights
+    from PIL import ImageDraw as _D
+    im = Image.new("RGB", (S, S), (14, 16, 52))
+    d = _D.Draw(im)
+    R = tex.RNG
+    neon = [(40, 230, 255), (255, 60, 200), (250, 240, 70), (90, 255, 120), (255, 140, 40)]
+    def wrapped(fn):
+        for ox in (-S, 0, S):
+            for oy in (-S, 0, S):
+                fn(ox, oy)
+    for _ in range(46):
+        x, y, c, kind = int(R.integers(S)), int(R.integers(S)), neon[int(R.integers(len(neon)))], int(R.integers(4))
+        size = int(R.integers(10, 26))
+        a = float(R.uniform(0, 6.28))
+        def shape(ox, oy, x=x, y=y, c=c, kind=kind, size=size, a=a):
+            X, Y = x + ox, y + oy
+            if kind == 0:  # zigzag
+                pts = [(X + i * size * 0.5, Y + (size * 0.4 if i % 2 else -size * 0.4)) for i in range(6)]
+                d.line(pts, fill=c, width=4)
+            elif kind == 1:  # ring
+                d.ellipse((X - size, Y - size, X + size, Y + size), outline=c, width=4)
+            elif kind == 2:  # triangle
+                pts = [(X + size * np.cos(a + k * 2.094), Y + size * np.sin(a + k * 2.094)) for k in range(3)]
+                d.polygon(pts, outline=c, width=4)
+            else:  # four-point star
+                for k in range(4):
+                    d.line((X, Y, X + size * np.cos(a + k * 1.571), Y + size * np.sin(a + k * 1.571)), fill=c, width=3)
+        wrapped(shape)
+    for _ in range(900):  # specks
+        x, y = int(R.integers(S)), int(R.integers(S))
+        d.point((x, y), fill=neon[int(R.integers(len(neon)))])
+    base = np.asarray(im).astype(float) / 255.0
+    pile = noise(3, 3)
+    base = np.clip(base * (0.85 + 0.3 * pile[..., None]), 0, 1)
+    save("neoncarpet", base, pile, 1.5)
+
+    rng(316)  # Level 40's walls: painted concrete, a night sky with planets, ringed worlds, rockets and stars (our own mural)
+    im = Image.new("RGB", (S, S), (20, 28, 80))
+    d = _D.Draw(im)
+    R = tex.RNG
+    for _ in range(700):
+        x, y = int(R.integers(S)), int(R.integers(S))
+        v = int(R.integers(150, 255))
+        d.point((x, y), fill=(v, v, v))
+    for _ in range(40):  # bigger painted stars
+        x, y, r = int(R.integers(S)), int(R.integers(S)), int(R.integers(2, 5))
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(250, 245, 200))
+    worlds = [(230, 120, 60), (90, 200, 220), (200, 90, 200), (240, 210, 90), (120, 220, 120)]
+    for k in range(5):
+        x, y, r = int(R.integers(40, S - 40)), int(R.integers(40, S - 40)), int(R.integers(18, 44))
+        c = worlds[k]
+        d.ellipse((x - r, y - r, x + r, y + r), fill=c)
+        d.ellipse((x - r * 0.7, y - r * 0.9, x + r * 0.3, y - r * 0.1), fill=tuple(min(255, v + 40) for v in c))  # the lit side
+        if k % 2 == 0:
+            d.ellipse((x - r * 1.8, y - r * 0.35, x + r * 1.8, y + r * 0.35), outline=(240, 230, 210), width=4)
+    for _ in range(3):  # little rockets with flame trails
+        x, y = int(R.integers(40, S - 40)), int(R.integers(40, S - 40))
+        d.polygon([(x, y - 22), (x - 8, y + 8), (x + 8, y + 8)], fill=(230, 230, 235))
+        d.ellipse((x - 4, y - 8, x + 4, y), fill=(80, 170, 240))
+        d.polygon([(x - 6, y + 8), (x + 6, y + 8), (x, y + 26)], fill=(255, 150, 40))
+    base = np.asarray(im).astype(float) / 255.0
+    n = noise(40, 4)  # the concrete under the paint, rough, scuffed
+    base = np.clip(base * (0.82 + 0.25 * n[..., None]), 0, 1)
+    save("spacemural", base, n, 2.0)
+
+    rng(317)  # Level 40's ceiling: black acoustic tiles in a thin dark grid (arcades keep the ceiling dark)
+    g = grid_lines(4, 3)
+    n = noise(6, 3)
+    save("blackceiling", rgb((0.06 + 0.03 * (n - 0.5)) * (1 - 0.3 * g) + 0.02 * g, (0.9, 0.9, 1.0)), 1 - g, 1.5)
+
     rng(314)  # sky: soft overcast clouds (an emissive ceiling far overhead)
     n = noise(150, 5, 0.55)
     save("sky", rgb(0.75 + 0.2 * (n - 0.5), (0.85, 0.88, 0.95)))
@@ -177,7 +247,7 @@ def make_surfaces():
 METERS = {  # meters one texture repeat covers (walls: 1 = one stretch per wall segment)
     "wallpaper": None, "carpet": 4.0, "ceilingtile": 2.0, "concrete": 4.0, "metal": 3.0, "plaster": 2.0, "tile": 1.2,
     "brick": 1.6, "rock": 3.0, "wood": 2.0, "grass": 3.0, "dirt": 3.0, "sand": 3.0, "snow": 3.0, "flesh": 2.0,
-    "glass": 2.0, "hedge": 2.0, "water": 4.0, "sky": None,
+    "glass": 2.0, "hedge": 2.0, "water": 4.0, "sky": None, "neoncarpet": 3.0, "spacemural": None, "blackceiling": 2.0,
 }
 ROUGH = {"metal": 0.55, "tile": 0.25, "glass": 0.08, "water": 0.05, "flesh": 0.4, "snow": 0.7}
 METAL = {"metal": 0.6, "glass": 0.2}
@@ -208,6 +278,11 @@ def level_material(level, role, surface, files):
         values["emissive.color"] = tint + [1]
         values["emissive.textureMap"] = f"../../Textures/Catalog/{files['base']}"
         values["emissive.intensity"] = 1.5 if level["light"] in ("bright", "normal") else -2.0
+    if surface == "neoncarpet":  # the neon shapes glow under the blacklights
+        values["emissive.enable"] = True
+        values["emissive.color"] = [1, 1, 1, 1]
+        values["emissive.textureMap"] = f"../../Textures/Catalog/{files['base']}"
+        values["emissive.intensity"] = -1.0
     if meters:
         if role == "wall":
             u, v = cell / meters, height / meters

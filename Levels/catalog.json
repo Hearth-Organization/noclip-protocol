@@ -40,6 +40,7 @@
     "Plush"
   ],
   "surfaces": [
+    "blackceiling",
     "brick",
     "carpet",
     "ceilingtile",
@@ -50,11 +51,13 @@
     "grass",
     "hedge",
     "metal",
+    "neoncarpet",
     "plaster",
     "rock",
     "sand",
     "sky",
     "snow",
+    "spacemural",
     "tile",
     "wallpaper",
     "water",
@@ -1400,14 +1403,14 @@
       ],
       "note": "Pop music; one game makes players vanish",
       "surfaces": {
-        "wall": "plaster",
-        "floor": "carpet",
-        "ceiling": "ceilingtile",
-        "pillar": "plaster"
+        "wall": "spacemural",
+        "floor": "neoncarpet",
+        "ceiling": "blackceiling",
+        "pillar": "spacemural"
       },
       "tint": [
-        0.6,
-        0.7,
+        1.0,
+        1.0,
         1.0
       ],
       "light_color": [

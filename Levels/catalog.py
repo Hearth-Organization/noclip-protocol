@@ -401,7 +401,7 @@ WIKI_SURFACES = {
     38: ("wallpaper", "carpet", "ceilingtile", None),  # Level 0's rooms the most of it; outside, earth over the carpet
     39: ("wood", "dirt", "sky", (0.78, 0.64, 0.5)),  # the forest floor: dark earth under leaf litter (BuildEnchantedForest lays the paths)
     35: ("concrete", "concrete", "concrete", None), 36: ("plaster", "carpet", "ceilingtile", (0.9, 0.85, 1.0)),
-    40: ("plaster", "carpet", "ceilingtile", (0.6, 0.7, 1.0)), 41: ("rock", "water", "sky", (0.3, 0.3, 0.32)),
+    40: ("spacemural", "neoncarpet", "blackceiling", (1.0, 1.0, 1.0)), 41: ("rock", "water", "sky", (0.3, 0.3, 0.32)),
     42: ("rock", "grass", "sky", (0.8, 0.7, 1.0)), 44: ("tile", "tile", "ceilingtile", (0.8, 0.75, 0.6)),
     45: ("glass", "carpet", "ceilingtile", (0.9, 0.9, 0.8)), 46: ("rock", "sand", "sky", (1.0, 0.92, 0.75)),
     48: ("wood", "sand", "sky", None), 49: ("wood", "dirt", "sky", (0.75, 0.65, 0.5)), 50: ("concrete", "sand", "sky", None),

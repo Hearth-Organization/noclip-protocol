@@ -174,7 +174,8 @@ namespace NoclipProtocol::Level0
             Point m_at;      // door: on the wall's face, at the floor; stairs and water: the middle of the hole
             float m_yaw;     // radians: the way the door faces / the way the stairs go down (0 = toward -Y)
             int m_kind;      // 0 EXIT door, 1 stairs down, 2 drop into water, 3 a fall into the void (no model),
-                             // 4 a drain at a deep pool's bottom (no model; m_at.m_z is the bottom)
+                             // 4 a drain at a deep pool's bottom (no model; m_at.m_z is the bottom),
+                             // 5 Level 40's revolving door (its model is a landmark; walked into, to Level 9, 10 or 11)
             float m_halfX;   // the hole's half size (stairs, water), turned with m_yaw
             float m_halfY;
         };

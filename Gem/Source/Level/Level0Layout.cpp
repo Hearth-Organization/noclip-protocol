@@ -8,6 +8,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <initializer_list>
+#include <utility>
+#include <vector>
 
 namespace NoclipProtocol::Level0
 {
@@ -3651,6 +3654,339 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 40, the wiki's "Roller Rockin' Pizza!": a seemingly endless 1980s arcade. Dark blue neon carpet, concrete
+        // walls painted with planets, stars and rockets (the catalog's surfaces). World space: 48 m blocks, each edge
+        // with an 8 m opening of its own (so the blocks always join up). Most blocks are arcade halls: banks of cabinets
+        // back to back, pinball tables down the middle, claw machines, jukeboxes and vending machines round the walls,
+        // neon signs. Now and then a party room (the pizza counter with its glowing green sauce, party tables, balloons),
+        // a bowling alley (16 lanes), the back of house (the reception desk, an office hallway with the restrooms and the
+        // "Employees Only" door to the break room, the stockroom and the pantry: a dead end; the break room's EXIT door
+        // goes to Level 0), and rarely the exit hall, its revolving door out to Level 9, 10 or 11. Kinds: 69 bowling
+        // lane, 70 ball return, 71 revolving door, 72 pizza counter, 73 neon planet sign.
+        void BuildPizzaArcade(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_clutter.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            layout.m_placed.clear();
+            layout.m_walkables.clear();
+            layout.m_blockers.clear();
+            layout.m_decals.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float h = settings.m_ceilingHeight, Pi = 3.1415927f, P = 1.5707963f;
+            constexpr float B = 48.0f, Gap = 8.0f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            // A straight wall (along X or Y) with optional doorway gaps (centre, width) in it.
+            auto wall = [&](float xa, float ya, float xb, float yb, std::initializer_list<std::pair<float, float>> gaps)
+            {
+                const bool alongX = std::fabs(yb - ya) < 1.0e-3f;
+                const float fixed = alongX ? ya : xa;
+                const float flo = alongX ? cy0 : cx0, fhi = alongX ? cy1 : cx1, lo = alongX ? cx0 : cy0, hi = alongX ? cx1 : cy1;
+                if (fixed < flo || fixed >= fhi) { return; }
+                std::vector<std::pair<float, float>> spans{ { alongX ? std::min(xa, xb) : std::min(ya, yb), alongX ? std::max(xa, xb) : std::max(ya, yb) } };
+                for (const auto& g : gaps)
+                {
+                    std::vector<std::pair<float, float>> next;
+                    for (const auto& sp : spans)
+                    {
+                        const float g0 = g.first - g.second * 0.5f, g1 = g.first + g.second * 0.5f;
+                        if (g1 <= sp.first || g0 >= sp.second) { next.push_back(sp); continue; }
+                        if (g0 > sp.first) { next.push_back({ sp.first, g0 }); }
+                        if (g1 < sp.second) { next.push_back({ g1, sp.second }); }
+                    }
+                    spans.swap(next);
+                }
+                for (const auto& sp : spans)
+                {
+                    const float a = std::max(sp.first, lo), b = std::min(sp.second, hi);
+                    if (b - a < 0.05f) { continue; }
+                    const int pieces = static_cast<int>(std::ceil((b - a) / 2.0f - 1.0e-3f));
+                    for (int i = 0; i < pieces; ++i)
+                    {
+                        const float p0 = a + (b - a) * static_cast<float>(i) / static_cast<float>(pieces);
+                        const float p1 = a + (b - a) * static_cast<float>(i + 1) / static_cast<float>(pieces);
+                        layout.m_walls.push_back(alongX ? Box{ (p0 + p1) * 0.5f, fixed, h * 0.5f, p1 - p0, 0.3f, h }
+                                                        : Box{ fixed, (p0 + p1) * 0.5f, h * 0.5f, 0.3f, p1 - p0, h });
+                    }
+                }
+            };
+            auto put = [&](const char* name, float x, float y, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y)) { layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, 0.0f }, yaw, k }); }
+            };
+            auto place = [&](int kind, float x, float y, float yaw, const Box& solid)
+            {
+                if (!inChunk(x, y)) { return; }
+                layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, kind });
+                if (solid.m_sx > 0.0f) { layout.m_blockers.push_back(solid); }
+            };
+            auto light = [&](float x, float y, uint64_t hsh)
+            {
+                if (!inChunk(x, y)) { return; }
+                const float r = Unit(hsh);
+                if (r < 0.05f) { return; }
+                layout.m_lights.push_back(Light{ Point{ x, y, h }, r < 0.15f ? LightState::Flickering : LightState::Working });
+            };
+            // Where a block edge's opening is: the west edge of block (i, j) (vertical) or its south edge.
+            auto opening = [&](int i, int j, bool vertical) { return 12.0f + 24.0f * Unit(Hash(settings.m_seed, TagZone, i, j, vertical ? 401 : 402)); };
+            enum { Lane = 69, Return = 70, Revolving = 71, Counter = 72, Neon = 73 };
+            enum { Arcade = 0, Party, Bowling, Back, ExitHall };
+            for (int bx = static_cast<int>(std::floor(cx0 / B)); static_cast<float>(bx) * B < cx1; ++bx)
+            {
+                for (int by = static_cast<int>(std::floor(cy0 / B)); static_cast<float>(by) * B < cy1; ++by)
+                {
+                    const float X0 = static_cast<float>(bx) * B, Y0 = static_cast<float>(by) * B;
+                    const uint64_t g = Hash(settings.m_seed, TagZone, bx, by, 400);
+                    const float roll = Unit(g);
+                    const bool home = bx == 0 && by == 0; // where you come in: an arcade hall
+                    const int type = home ? Arcade : roll < 0.62f ? Arcade : roll < 0.76f ? Party : roll < 0.88f ? Bowling : roll < 0.97f ? Back : ExitHall;
+                    // This block's own two edges, west and south, each with its opening.
+                    const float ow = opening(bx, by, true), os = opening(bx, by, false);
+                    const float oe = opening(bx + 1, by, true), on = opening(bx, by + 1, false);
+                    wall(X0, Y0, X0, Y0 + B, { { Y0 + ow, Gap } });
+                    wall(X0, Y0, X0 + B, Y0, { { X0 + os, Gap } });
+                    // Is a spot along a wall clear of the openings (local coordinates)?
+                    auto clearOf = [&](float lx, float ly)
+                    {
+                        if (lx < 2.0f && std::fabs(ly - ow) < Gap * 0.5f + 1.5f) { return false; }
+                        if (lx > B - 2.0f && std::fabs(ly - oe) < Gap * 0.5f + 1.5f) { return false; }
+                        if (ly < 2.0f && std::fabs(lx - os) < Gap * 0.5f + 1.5f) { return false; }
+                        if (ly > B - 2.0f && std::fabs(lx - on) < Gap * 0.5f + 1.5f) { return false; }
+                        return true;
+                    };
+                    auto L = [&](float lx, float ly) { return std::make_pair(X0 + lx, Y0 + ly); };
+                    // Lights over the whole block, sparse (an arcade is kept dark so the screens and the neon glow), 12 m apart.
+                    for (float lx = 6.0f; lx < B; lx += 12.0f)
+                    {
+                        for (float ly = 6.0f; ly < B; ly += 12.0f)
+                        {
+                            light(X0 + lx, Y0 + ly, Hash(settings.m_seed, TagLight, static_cast<int>(X0 + lx), static_cast<int>(Y0 + ly), 40));
+                        }
+                    }
+                    // Neon signs on the south and north walls (away from the openings).
+                    for (int k = 0; k < 2; ++k)
+                    {
+                        const float lx = 8.0f + 32.0f * Unit(Mix(g ^ (60 + k)));
+                        const bool north = k == 1;
+                        if (type == Bowling && north) { continue; }
+                        if (!clearOf(lx, north ? B - 1.0f : 1.0f)) { continue; }
+                        const auto [x, y] = L(lx, north ? B - 0.16f : 0.16f);
+                        place(Neon, x, y, north ? 0.0f : Pi, Box{});
+                    }
+                    // A row of arcade cabinets back to back, in two banks either side of an aisle.
+                    auto cabinets = [&](float ly, float from, float to, uint64_t salt)
+                    {
+                        int k = 0;
+                        for (float lx = from; lx <= to; lx += 0.82f, ++k)
+                        {
+                            if (std::fabs(lx - 24.0f) < 2.6f) { continue; }
+                            const uint64_t c = Mix(g ^ (salt + static_cast<uint64_t>(k) * 31ull));
+                            const auto [x, y] = L(lx, ly);
+                            if (Unit(c) > 0.06f) { put("ArcadeCabinet", x, y - 0.42f, Pi); }
+                            if (Unit(Mix(c ^ 1)) > 0.06f) { put("ArcadeCabinet", x, y + 0.42f, 0.0f); }
+                        }
+                    };
+                    // Things along the walls, kept clear of the openings.
+                    auto alongWalls = [&](std::initializer_list<const char*> things, uint64_t salt, float step)
+                    {
+                        const std::vector<const char*> list(things);
+                        int k = 0;
+                        for (float t = 3.0f; t < B - 3.0f; t += step, ++k)
+                        {
+                            for (int side = 0; side < 4; ++side)
+                            {
+                                const uint64_t c = Mix(g ^ (salt + static_cast<uint64_t>(k * 4 + side)));
+                                if (Unit(c) > 0.45f) { continue; }
+                                const float lx = side == 0 ? 0.6f : side == 1 ? B - 0.6f : t;
+                                const float ly = side < 2 ? t : (side == 2 ? 0.6f : B - 0.6f);
+                                if (!clearOf(lx, ly)) { continue; }
+                                const float yaw = side == 0 ? -P : side == 1 ? P : side == 2 ? 0.0f : Pi; // facing into the room
+                                const auto [x, y] = L(lx, ly);
+                                put(list[Mix(c ^ 2) % list.size()], x, y, yaw);
+                            }
+                        }
+                    };
+                    if (type == Arcade)
+                    {
+                        for (float ly : { 9.0f, 17.0f, 33.0f, 41.0f })
+                        {
+                            cabinets(ly, 5.5f, 42.5f, static_cast<uint64_t>(ly * 100.0f));
+                        }
+                        // Pinball tables down the middle, two rows facing each other's backs.
+                        for (float lx = 7.0f; lx < 42.0f; lx += 1.05f)
+                        {
+                            if (std::fabs(lx - 24.0f) < 2.6f) { continue; }
+                            const auto [x, y] = L(lx, 25.0f);
+                            put("PinballMachine", x, y - 0.75f, Pi);
+                            put("PinballMachine", x, y + 0.75f, 0.0f);
+                        }
+                        alongWalls({ "ClawMachine", "ClawMachine", "VendingMachine", "Jukebox", "PhotoBooth", "GumballMachine", "WallTv" }, 500, 2.4f);
+                        if (Unit(Mix(g ^ 70)) < 0.35f)
+                        {
+                            // The prize counter: shelves of plush behind a counter.
+                            const auto [x, y] = L(40.0f, 21.0f);
+                            put("CheckoutCounter", x, y, Pi);
+                            put("TeddyBear", x - 0.6f, y - 0.1f, Pi);
+                            put("GiftBoxes", x + 0.6f, y - 0.1f, Pi);
+                        }
+                    }
+                    else if (type == Party)
+                    {
+                        const auto [kx, ky] = L(24.0f, B - 0.6f);
+                        place(Counter, kx, ky, 0.0f, Box{ kx, ky, 0.5f, 4.2f, 0.95f, 1.0f });
+                        for (float lx = 8.0f; lx <= 40.0f; lx += 6.4f)
+                        {
+                            for (float ly = 8.0f; ly <= 38.0f; ly += 6.0f)
+                            {
+                                const uint64_t c = Hash(settings.m_seed, TagProp, static_cast<int>(X0 + lx), static_cast<int>(Y0 + ly), 41);
+                                const auto [x, y] = L(lx, ly);
+                                put("PartyTable", x, y, 0.0f);
+                                for (int k = 0; k < 4; ++k)
+                                {
+                                    if (Unit(Mix(c ^ k)) < 0.82f)
+                                    {
+                                        const float ox = (k % 2 ? 1.0f : -1.0f) * 0.75f, oy = (k < 2 ? -1.0f : 1.0f) * 0.9f;
+                                        put("PlasticChair", x + ox, y + oy, oy < 0.0f ? 0.0f : Pi);
+                                    }
+                                }
+                                if (Unit(Mix(c ^ 9)) < 0.3f) { put("Balloons", x + 0.4f, y, 0.0f); }
+                                if (Unit(Mix(c ^ 10)) < 0.25f) { put("GiftBoxes", x - 0.3f, y + 0.2f, Unit(Mix(c ^ 11)) * 6.28f); }
+                            }
+                        }
+                        alongWalls({ "ArcadeCabinet", "ArcadeCabinet", "WallTv", "Jukebox", "VendingMachine", "PublicBin" }, 520, 2.0f);
+                    }
+                    else if (type == Bowling)
+                    {
+                        for (int i = 0; i < 16; ++i)
+                        {
+                            const auto [x, y] = L(8.75f + 1.9f * static_cast<float>(i), 14.0f);
+                            place(Lane, x, y, 0.0f, Box{});
+                            if (i % 2 == 0)
+                            {
+                                const auto [rx, ry] = L(8.75f + 1.9f * static_cast<float>(i) + 0.95f, 11.4f);
+                                place(Return, rx, ry, 0.0f, Box{ rx, ry, 0.4f, 0.7f, 1.3f, 0.8f });
+                                put("WaitingChairs", rx, ry - 3.2f, 0.0f);
+                            }
+                        }
+                        // The pinsetters and the masking wall behind them (solid), and the lanes' far end.
+                        const auto [mx, my] = L(23.0f, 33.15f);
+                        if (inChunk(mx, my)) { layout.m_blockers.push_back(Box{ mx, my, 1.3f, 30.6f, 2.1f, 2.6f }); }
+                        for (int i = 0; i < 8; ++i)
+                        {
+                            const auto [x, y] = L(9.0f + 4.0f * static_cast<float>(i), 5.0f);
+                            if (Unit(Mix(g ^ (80 + i))) < 0.4f) { put("RoundTable", x, y, 0.0f); }
+                        }
+                        alongWalls({ "VendingMachine", "ArcadeCabinet", "ShelvingRack" }, 540, 3.0f);
+                    }
+                    else if (type == Back)
+                    {
+                        // The lobby, the reception desk (where the wiki's Pat works), the hallway, the rooms behind.
+                        constexpr float H0 = 22.5f, H1 = 25.5f;
+                        wall(X0, Y0 + H0, X0 + B, Y0 + H0, { { X0 + 10.0f, 3.0f }, { X0 + 38.0f, 3.0f } });
+                        wall(X0, Y0 + H1, X0 + B, Y0 + H1, { { X0 + 4.0f, 1.3f }, { X0 + 12.0f, 1.3f }, { X0 + 20.0f, 1.3f } });
+                        for (float rx : { 8.0f, 16.0f })
+                        {
+                            wall(X0 + rx, Y0 + H1, X0 + rx, Y0 + B, {});
+                        }
+                        wall(X0 + 30.0f, Y0 + H1, X0 + 30.0f, Y0 + B, { { Y0 + 30.0f, 1.3f } });
+                        wall(X0 + 40.0f, Y0 + H1, X0 + 40.0f, Y0 + B, { { Y0 + 30.0f, 1.3f } });
+                        {
+                            const auto [x, y] = L(24.0f, 19.5f);
+                            put("ReceptionDesk", x, y, Pi);
+                            put("CrtTv", x + 1.6f, y + 0.2f, Pi);
+                            put("OfficeChair", x, y + 1.0f, Pi);
+                            for (float ox : { -6.0f, -4.0f, 4.0f, 6.0f }) { put("WaitingChairs", x + ox, y - 6.0f, 0.0f); }
+                            put("OfficePlant", x - 3.0f, y + 1.0f, Pi);
+                        }
+                        cabinets(8.0f, 5.5f, 42.5f, 560);
+                        for (float sx : { 2.0f, 10.0f })  // the restrooms: two stalls and two sinks each
+                        {
+                            for (int k = 0; k < 2; ++k)
+                            {
+                                const auto [x, y] = L(sx + 1.5f + 3.0f * static_cast<float>(k), B - 0.6f);
+                                put("Toilet", x, y, Pi);
+                                const auto [wx, wy] = L(sx + (k ? 5.5f : 0.6f), H1 + 4.0f);
+                                put("PedestalSink", wx, wy, k ? P : -P);
+                            }
+                        }
+                        {   // the break room: the wiki's sticky black carpet is the one thing it has that we don't
+                            const auto [x, y] = L(23.0f, 36.0f);
+                            put("KitchenTable", x, y, 0.0f);
+                            for (int k = 0; k < 4; ++k) { put("KitchenChair", x + (k % 2 ? 0.8f : -0.8f), y + (k < 2 ? -0.8f : 0.8f), k < 2 ? 0.0f : Pi); }
+                            const auto [fx, fy] = L(17.0f, 44.0f);
+                            put("Fridge", fx, fy, -P);
+                            put("MicrowaveCart", fx, fy - 2.0f, -P);
+                            const auto [lx, ly] = L(29.2f, 40.0f);
+                            put("Lockers", lx, ly, P);
+                            put("Couch", lx, ly - 7.0f, P);
+                            put("VendingMachine", fx, fy - 6.0f, -P);
+                            const auto [ex, ey] = L(23.0f, B - 0.15f);
+                            if (inChunk(ex, ey)) { layout.m_exits.push_back(ChunkLayout::Exit{ Point{ ex, ey, 0.0f }, 0.0f, 0, 0.0f, 0.0f }); }
+                        }
+                        for (float ly = 28.0f; ly < B - 1.0f; ly += 3.0f)  // the stockroom's shelving
+                        {
+                            const auto [x, y] = L(35.0f, ly);
+                            put("ShelvingRack", x, y, 0.0f);
+                            if (Unit(Mix(g ^ static_cast<uint64_t>(ly * 10.0f))) < 0.5f) { put("CardboardBoxes", x + 3.0f, y, 0.0f); }
+                        }
+                        {
+                            const auto [x, y] = L(31.0f, 27.0f);
+                            put("MopBucket", x, y, 0.0f);
+                            put("StorageBins", x + 1.0f, y, 0.0f);
+                        }
+                        for (float ly = 28.0f; ly < B - 1.0f; ly += 2.5f)  // the pantry: a dead end of shelves
+                        {
+                            const auto [x, y] = L(47.4f, ly);
+                            put(Unit(Mix(g ^ static_cast<uint64_t>(ly * 7.0f))) < 0.5f ? "SnackShelf" : "StoreShelf", x, y, P);
+                        }
+                        {
+                            const auto [x, y] = L(42.0f, 46.5f);
+                            put("TrashBags", x, y, 0.0f);
+                            put("CardboardBoxes", x + 1.5f, y, 0.0f);
+                        }
+                    }
+                    else // ExitHall
+                    {
+                        constexpr float H0 = 18.0f, H1 = 30.0f;
+                        wall(X0, Y0 + H0, X0 + 46.0f, Y0 + H0, { { X0 + 6.0f, 4.0f } });
+                        wall(X0, Y0 + H1, X0 + 46.0f, Y0 + H1, { { X0 + 6.0f, 4.0f } });
+                        wall(X0 + 46.0f, Y0 + H0, X0 + 46.0f, Y0 + H1, {});
+                        const auto [dx, dy] = L(44.4f, 24.0f);
+                        place(Revolving, dx, dy, 0.0f, Box{ dx, dy + 1.3f, 1.25f, 2.6f, 0.3f, 2.5f });
+                        if (inChunk(dx, dy))
+                        {
+                            layout.m_blockers.push_back(Box{ dx, dy - 1.3f, 1.25f, 2.6f, 0.3f, 2.5f });
+                            layout.m_exits.push_back(ChunkLayout::Exit{ Point{ dx, dy, 0.0f }, P, 5, 0.7f, 0.7f });
+                        }
+                        for (float lx = 10.0f; lx < 42.0f; lx += 8.0f)
+                        {
+                            const auto [x, y] = L(lx, H0 + 0.16f);
+                            if (Unit(Mix(g ^ static_cast<uint64_t>(lx))) < 0.5f) { place(Neon, x, y, Pi, Box{}); }
+                            const auto [px, py] = L(lx + 4.0f, H1 - 0.6f);
+                            put(Unit(Mix(g ^ static_cast<uint64_t>(lx + 1.0f))) < 0.5f ? "PottedFern" : "PublicBin", px, py, Pi);
+                        }
+                        cabinets(9.0f, 5.5f, 42.5f, 580);
+                        cabinets(39.0f, 5.5f, 42.5f, 590);
+                    }
+                }
+            }
+            // Noclip spots: only where nothing stands.
+            layout.m_noclipSpots.erase(std::remove_if(layout.m_noclipSpots.begin(), layout.m_noclipSpots.end(), [&](const Point& p)
+            {
+                for (const ChunkLayout::Clutter& c : layout.m_clutter)
+                {
+                    if (std::fabs(c.m_at.m_x - p.m_x) < 1.5f && std::fabs(c.m_at.m_y - p.m_y) < 1.5f) { return true; }
+                }
+                return false;
+            }), layout.m_noclipSpots.end());
+        }
+
         // Level 37, the wiki's "The Poolrooms": "an expansive complex of interconnected rooms and corridors submerged in
         // lukewarm water". White tile everywhere, the only other colour the blue-green of the water. A grid of 12 m
         // rooms; each wall between two is solid, has a low doorway under a lintel, or is not there at all. Nearly every
@@ -5165,6 +5501,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 33)
+        {
+            BuildPizzaArcade(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 32)
         {
