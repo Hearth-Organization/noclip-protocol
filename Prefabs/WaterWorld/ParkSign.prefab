@@ -1,0 +1,84 @@
+{
+    "ContainerEntity": {
+        "Id": "ContainerEntity",
+        "Name": "ParkSign",
+        "Components": {
+            "EditorEntitySortComponent": {
+                "$type": "EditorEntitySortComponent",
+                "Id": 8252964900606055490
+            },
+            "EditorInspectorComponent": {
+                "$type": "EditorInspectorComponent",
+                "Id": 8281737603392852832
+            },
+            "EditorLockComponent": {
+                "$type": "EditorLockComponent",
+                "Id": 53787003499104866
+            },
+            "EditorOnlyEntityComponent": {
+                "$type": "EditorOnlyEntityComponent",
+                "Id": 5874248889818268241
+            },
+            "EditorPendingCompositionComponent": {
+                "$type": "EditorPendingCompositionComponent",
+                "Id": 3987764215896489722
+            },
+            "EditorPrefabComponent": {
+                "$type": "EditorPrefabComponent",
+                "Id": 7634792992934273781
+            },
+            "EditorVisibilityComponent": {
+                "$type": "EditorVisibilityComponent",
+                "Id": 7097158910381625107
+            },
+            "EditorDisabledCompositionComponent": {
+                "$type": "EditorDisabledCompositionComponent",
+                "Id": 655834159639554307
+            },
+            "EditorEntityIconComponent": {
+                "$type": "EditorEntityIconComponent",
+                "Id": 679834243001745868
+            },
+            "TransformComponent": {
+                "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                "Id": 575166174451674632,
+                "Parent Entity": ""
+            },
+            "AZ::Render::EditorMeshComponent": {
+                "$type": "AZ::Render::EditorMeshComponent",
+                "Id": 1658024995341209285,
+                "Controller": {
+                    "Configuration": {
+                        "IsRayTracingEnabled": true,
+                        "ModelAsset": {
+                            "assetId": {
+                                "guid": "{574F609D-CE33-5485-A842-37F223CEB39B}",
+                                "subId": 276934108
+                            },
+                            "assetHint": "assets/models/waterworld/parksign/parksign.fbx.azmodel"
+                        }
+                    }
+                }
+            },
+            "EditorMaterialComponent": {
+                "$type": "EditorMaterialComponent",
+                "Id": 3893060604431977797,
+                "Controller": {
+                    "Configuration": {
+                        "materials": {
+                            "{}": {
+                                "MaterialAsset": {
+                                    "assetId": {
+                                        "guid": "{3C4FC065-8B8E-5D18-9C55-F93B1266D3DD}"
+                                    },
+                                    "assetHint": "assets/models/waterworld/parksign/parksign.azmaterial"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "Entities": {}
+}

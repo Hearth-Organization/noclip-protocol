@@ -202,7 +202,7 @@ WIKI = [
  (40, "Roller Rockin' Pizza!", "halls", "an 80s pizza arcade, dark blue neon carpet, blue walls, planets and stars, cabinets, glowing green sauce", "dim", 2, ["Faceling", "Clown"], "Pop music; one game makes players vanish"),
  (41, "The Black Lake", "outdoor", "a round lake of hot black tar in grey fog, charcoal sand, telegraph poles, pylons, sunken rooftops, piers", "dim", 4, ["Diver"], "Boiling tar and fumes; something huge in the lake"),
  (42, "a place of interest", "outdoor", "dim violet light with no source: a black pier in fog, dry plains with floating grey pillars, a black ocean", "dark", 3, ["Watcher"], "Islands over an abyss"),
- (43, "Water World", "water", "a sunny park, a dim aquarium, orange stone halls, then a flooded zone", "normal", 3, ["Hound", "Smiler", "Diver", "Wretch"], "Floods; fish things"),
+ (43, "Water World", "outdoor", "a sunny park, a dim aquarium, orange stone halls, then a flooded zone", "normal", 3, ["Hound", "Smiler", "Diver", "Wretch"], "Floods; fish things"),
  (44, "Corroding Retail Outlet", "halls", "a dead retail outlet eaten by acid, half-working buzzing lights, windows showing the Frontrooms", "dim", 4, ["Wretch"], "Corrosive black fluid; moans above the ceiling"),
  (45, "Abyss Inc.", "stairs", "skyscraper interiors in an ink-black void, styrofoam furniture, fire escapes between towers, yellow glowing birds", "dark", 4, ["Deathmoth"], "Fall and you're gone; blackouts in the outer towers"),
  (46, "Arabian Desert", "outdoor", "a hot sand desert with ruins, sandstone doors and oases", "bright", 3, ["Hound"], "Scorching days, freezing nights, sandstorms"),
@@ -403,7 +403,7 @@ WIKI_SURFACES = {
     39: ("wood", "dirt", "sky", (0.78, 0.64, 0.5)),  # the forest floor: dark earth under leaf litter (BuildEnchantedForest lays the paths)
     35: ("concrete", "concrete", "concrete", None), 36: ("plaster", "carpet", "ceilingtile", (0.9, 0.85, 1.0)),
     40: ("spacemural", "neoncarpet", "blackceiling", (1.0, 1.0, 1.0)), 41: ("rock", "sand", "sky", (0.075, 0.072, 0.075)),  # charcoal-black sand; the tar is BuildBlackLake's own
-    42: ("rock", "grass", "sky", (0.78, 0.66, 0.42)), 44: ("tile", "tile", "ceilingtile", (0.8, 0.75, 0.6)),
+    42: ("rock", "grass", "sky", (0.78, 0.66, 0.42)), 43: ("tile", "grass", "ceilingtile", None), 44: ("tile", "tile", "ceilingtile", (0.8, 0.75, 0.6)),
     45: ("glass", "carpet", "ceilingtile", (0.9, 0.9, 0.8)), 46: ("rock", "sand", "sky", (1.0, 0.92, 0.75)),
     48: ("wood", "sand", "sky", None), 49: ("wood", "dirt", "sky", (0.75, 0.65, 0.5)), 50: ("concrete", "sand", "sky", None),
     51: ("rock", "tile", "rock", (1.0, 0.95, 0.8)), 53: ("wallpaper", "wood", "plaster", None),

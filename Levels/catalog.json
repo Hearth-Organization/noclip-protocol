@@ -1500,7 +1500,7 @@
       "number": 43,
       "name": "Water World",
       "kind": "fan",
-      "layout": "water",
+      "layout": "outdoor",
       "look": "a sunny park, a dim aquarium, orange stone halls, then a flooded zone",
       "light": "normal",
       "danger": 3,
@@ -1513,8 +1513,8 @@
       "note": "Floods; fish things",
       "surfaces": {
         "wall": "tile",
-        "floor": "water",
-        "ceiling": "plaster",
+        "floor": "grass",
+        "ceiling": "ceilingtile",
         "pillar": "tile"
       },
       "tint": [
@@ -1527,7 +1527,15 @@
         0.93,
         0.8
       ],
-      "outdoor": null
+      "outdoor": {
+        "mood": 0,
+        "fog_color": [
+          0.62,
+          0.68,
+          0.76
+        ],
+        "fog_distance": 400.0
+      }
     },
     {
       "number": 44,

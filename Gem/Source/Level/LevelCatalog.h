@@ -69,7 +69,7 @@ namespace NoclipProtocol::Catalog
         { 40, "Roller Rockin' Pizza!", true, 1, 2, 2, 0x100002u, { 0.55f, 0.70f, 1.00f }, "Pop music; one game makes players vanish", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 41, "The Black Lake", true, 3, 2, 4, 0x10000u, { 1.00f, 0.93f, 0.80f }, "Boiling tar and fumes; something huge in the lake", 1, { 0.420f, 0.420f, 0.430f }, 90.0f },
         { 42, "a place of interest", true, 3, 3, 3, 0x8000000u, { 0.72f, 0.58f, 1.00f }, "Islands over an abyss", 2, { 0.026f, 0.022f, 0.036f }, 650.0f },
-        { 43, "Water World", true, 5, 1, 3, 0x10061u, { 1.00f, 0.93f, 0.80f }, "Floods; fish things", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
+        { 43, "Water World", true, 3, 1, 3, 0x10061u, { 1.00f, 0.93f, 0.80f }, "Floods; fish things", 0, { 0.620f, 0.680f, 0.760f }, 400.0f },
         { 44, "Corroding Retail Outlet", true, 1, 2, 4, 0x40u, { 1.00f, 0.93f, 0.80f }, "Corrosive black fluid; moans above the ceiling", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 45, "Abyss Inc.", true, 6, 3, 4, 0x800u, { 1.00f, 0.70f, 0.40f }, "Fall and you're gone; blackouts in the outer towers", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 46, "Arabian Desert", true, 3, 0, 3, 0x20u, { 1.00f, 0.93f, 0.80f }, "Scorching days, freezing nights, sandstorms", 0, { 0.620f, 0.680f, 0.760f }, 400.0f },

@@ -1049,7 +1049,7 @@ namespace NoclipProtocol
         {
             registry->Get(under, "/NoclipProtocol/Player/Underwater");
         }
-        under = under && deep;
+        under = under && (deep || m_settings.m_scene == 36); // and Level 43's flooded Water World
         if (under != m_underwaterFog && m_outdoorSet)
         {
             m_underwaterFog = under;
@@ -1066,10 +1066,11 @@ namespace NoclipProtocol
             }
             const bool sea = m_settings.m_scene == 30; // the sea: murky, a few metres; the pools: clear blue-green; the tar: black at once
             const bool tar = m_settings.m_scene == 34 || m_settings.m_scene == 35; // and Level 42's black ocean
+            const bool tank = m_settings.m_scene == 36; // Level 43's Water World: aquarium water, blue
             AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogColor,
-                under ? (tar ? AZ::Vector3(0.0f, 0.0f, 0.0f) : sea ? AZ::Vector3(0.05f, 0.08f, 0.06f) : AZ::Vector3(0.05f, 0.3f, 0.28f)) : m_dryFogColor);
+                under ? (tank ? AZ::Vector3(0.03f, 0.16f, 0.26f) : tar ? AZ::Vector3(0.0f, 0.0f, 0.0f) : sea ? AZ::Vector3(0.05f, 0.08f, 0.06f) : AZ::Vector3(0.05f, 0.3f, 0.28f)) : m_dryFogColor);
             AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogStartDistance, under ? (tar ? 0.05f : 0.3f) : m_dryFogStart);
-            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, under ? (tar ? 0.6f : sea ? 9.0f : 22.0f) : m_dryFogEnd);
+            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, under ? (tank ? 28.0f : tar ? 0.6f : sea ? 9.0f : 22.0f) : m_dryFogEnd);
         }
     }
 
@@ -1563,7 +1564,7 @@ namespace NoclipProtocol
                 // outdoors a pillar becomes a tree or a shed; not where the level's pillars are columns or rails (the
                 // spring cavern's rock, the car park's columns, the airport, Level 38's roof rails)
                 const int scene = m_settings.m_scene;
-                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && !layout.m_roofed)
+                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && scene != 36 && !layout.m_roofed)
                 {
                     const AZ::u64 h = m_settings.m_seed ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cx)) * 0x9E3779B97F4A7C15ull)
                                     ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cy)) * 0xC2B2AE3D27D4EB4Full);
@@ -2016,7 +2017,10 @@ namespace NoclipProtocol
                                                       "prefabs/blacklake/pier.spawnable", "prefabs/blacklake/deadbush.spawnable", "prefabs/blacklake/tarflame.spawnable",
                                                       "prefabs/interest/pillara.spawnable", "prefabs/interest/pillarb.spawnable", "prefabs/interest/pillarc.spawnable",
                                                       "prefabs/interest/spireisland.spawnable", "prefabs/interest/stackedhouses.spawnable", "prefabs/interest/blackpier.spawnable",
-                                                      "prefabs/interest/whirlpool.spawnable" };
+                                                      "prefabs/interest/whirlpool.spawnable",
+                                                      "prefabs/waterworld/domefacade.spawnable", "prefabs/waterworld/ticketbooth.spawnable", "prefabs/waterworld/foodstand.spawnable",
+                                                      "prefabs/waterworld/restroomhut.spawnable", "prefabs/waterworld/parksign.spawnable", "prefabs/waterworld/ferriswheel.spawnable",
+                                                      "prefabs/waterworld/bigtank.spawnable", "prefabs/waterworld/piperun.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -2098,6 +2102,17 @@ namespace NoclipProtocol
             m_settings.m_scene = 31; // Level 38 (Level0Layout GenerateChunk: pieces of Levels 0-37); the sewer's water dark
             static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
                 "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/sewer_water.azmaterial" };
+            for (int i = 0; i < 3; ++i)
+            {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+            }
+        }
+        else if (AZStd::string(level.m_name) == "Water World")
+        {
+            m_settings.m_scene = 36; // Level 43 (Level0Layout BuildWaterWorld): the park, the main building, the staff halls, Water World
+            static const char* const scene[4] = { "assets/materials/outdoor/waterworld_tile.azmaterial", "assets/materials/outdoor/suburb_sidewalk.azmaterial",
+                "assets/materials/outdoor/pool_water.azmaterial", "" };
             for (int i = 0; i < 3; ++i)
             {
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
@@ -2576,7 +2591,7 @@ namespace NoclipProtocol
 
     void EndlessLevelComponent::UpdateWaterFx(float deltaTime)
     {
-        const bool want = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30 || m_settings.m_scene == 32 || m_settings.m_scene == 34 || m_settings.m_scene == 35; // 32: the forest ponds; 34: the tar; 35: the black ocean
+        const bool want = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30 || m_settings.m_scene == 32 || m_settings.m_scene == 34 || m_settings.m_scene == 35 || m_settings.m_scene == 36; // 32: the forest ponds; 34: the tar; 35: the black ocean; 36: the drips
         if (!want)
         {
             if (!m_ripples.empty() || !m_drops.empty() || m_flowSheets[0]) { RemoveWaterFx(); }
@@ -2597,7 +2612,7 @@ namespace NoclipProtocol
         for (int i = 0; i < 2; ++i)
         {
             if (!m_flowSheets[i]) { continue; }
-            if (m_settings.m_scene == 32 || m_settings.m_scene == 34 || m_settings.m_scene == 35) // the forest's ponds lie still, the tar oozes: only what you do moves them
+            if (m_settings.m_scene == 32 || m_settings.m_scene == 34 || m_settings.m_scene == 35 || m_settings.m_scene == 36) // the forest's ponds lie still, the tar oozes: only what you do moves them
             {
                 AZ::TransformBus::Event(m_flowSheets[i]->GetId(), &AZ::TransformBus::Events::SetWorldTM,
                     AZ::Transform::CreateTranslation(AZ::Vector3(0.0f, 0.0f, -500.0f)));

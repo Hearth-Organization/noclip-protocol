@@ -3654,6 +3654,293 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 43, the wiki's "Water World": an endless aquarium theme park, its zones one after another going north.
+        // The park (y < 240): bright day, quiet, sidewalks on a 24 m grid that loop round, benches, lamp posts, bins,
+        // food stands, restrooms, signposts pointing every way, swings and slides, now and then a broken Ferris wheel.
+        // At y 240 the front of the domed main building, its way in every 96 m (at x 0 the ticket booth and the
+        // revolving doors). The main building (240-480): dark aquarium rooms (tanks along the walls, Facelings' benches),
+        // food courts, flickering lights, dripping water, litter; its far wall has a "Staff Only" door every 48 m. The
+        // staff halls (480-720): narrow corridors of exposed pipes, mops and buckets, offices of broken computers. Then
+        // Water World (y > 720): the building again, but every room flooded to the ceiling (you swim; you can breathe).
+        // Kinds: 87 dome front, 88 ticket booth, 89 food stand, 90 restroom, 91 signpost, 92 Ferris wheel, 93 tank,
+        // 94 pipe run; 71 revolving door; 0 tree.
+        void BuildWaterWorld(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            layout.m_pools.clear();
+            layout.m_water.clear();
+            layout.m_walkables.clear();
+            layout.m_roads.clear();
+            layout.m_sidewalks.clear();
+            layout.m_blockers.clear();
+            layout.m_drips.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float h = settings.m_ceilingHeight, Pi = 3.1415927f, P = 1.5707963f;
+            constexpr float Front = 240.0f, Staff = 480.0f, Flood = 720.0f;
+            const float midY = (cy0 + cy1) * 0.5f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto put = [&](const char* name, float x, float y, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y)) { layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, 0.0f }, yaw, k }); }
+            };
+            auto place = [&](int kind, float x, float y, float yaw)
+            {
+                if (inChunk(x, y)) { layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, kind }); }
+            };
+            auto block = [&](float x, float y, float sx, float sy, float sz)
+            {
+                if (inChunk(x, y)) { layout.m_blockers.push_back(Box{ x, y, sz * 0.5f, sx, sy, sz }); }
+            };
+            // A straight wall with doorway gaps (centre, width), clipped to the chunk.
+            auto wall = [&](float xa, float ya, float xb, float yb, std::initializer_list<std::pair<float, float>> gaps)
+            {
+                const bool alongX = std::fabs(yb - ya) < 1.0e-3f;
+                const float fixed = alongX ? ya : xa;
+                const float flo = alongX ? cy0 : cx0, fhi = alongX ? cy1 : cx1, lo = alongX ? cx0 : cy0, hi = alongX ? cx1 : cy1;
+                if (fixed < flo || fixed >= fhi) { return; }
+                std::vector<std::pair<float, float>> spans{ { alongX ? std::min(xa, xb) : std::min(ya, yb), alongX ? std::max(xa, xb) : std::max(ya, yb) } };
+                for (const auto& g : gaps)
+                {
+                    std::vector<std::pair<float, float>> next;
+                    for (const auto& sp : spans)
+                    {
+                        const float g0 = g.first - g.second * 0.5f, g1 = g.first + g.second * 0.5f;
+                        if (g1 <= sp.first || g0 >= sp.second) { next.push_back(sp); continue; }
+                        if (g0 > sp.first) { next.push_back({ sp.first, g0 }); }
+                        if (g1 < sp.second) { next.push_back({ g1, sp.second }); }
+                    }
+                    spans.swap(next);
+                }
+                for (const auto& sp : spans)
+                {
+                    const float a = std::max(sp.first, lo), b = std::min(sp.second, hi);
+                    if (b - a < 0.05f) { continue; }
+                    const int pieces = static_cast<int>(std::ceil((b - a) / 2.0f - 1.0e-3f));
+                    for (int i = 0; i < pieces; ++i)
+                    {
+                        const float p0 = a + (b - a) * static_cast<float>(i) / static_cast<float>(pieces);
+                        const float p1 = a + (b - a) * static_cast<float>(i + 1) / static_cast<float>(pieces);
+                        layout.m_walls.push_back(alongX ? Box{ (p0 + p1) * 0.5f, fixed, h * 0.5f, p1 - p0, 0.3f, h }
+                                                        : Box{ fixed, (p0 + p1) * 0.5f, h * 0.5f, 0.3f, p1 - p0, h });
+                    }
+                }
+            };
+            auto lights = [&](float spacing, float dark, float flicker, int salt)
+            {
+                for (float x = std::floor(cx0 / spacing) * spacing + spacing * 0.5f; x < cx1; x += spacing)
+                {
+                    for (float y = std::floor(cy0 / spacing) * spacing + spacing * 0.5f; y < cy1; y += spacing)
+                    {
+                        if (!inChunk(x, y)) { continue; }
+                        const float r = Unit(Hash(settings.m_seed, TagLight, static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), salt));
+                        if (r < dark) { continue; }
+                        layout.m_lights.push_back(Light{ Point{ x, y, h }, r < dark + flicker ? LightState::Flickering : LightState::Working });
+                    }
+                }
+            };
+            if (midY < Front)
+            {
+                // ---- The park: sidewalks 3 m wide on a 24 m grid; now and then a stretch is missing, so they loop.
+                constexpr float G = 24.0f, Walk = 3.0f;
+                for (int gx = static_cast<int>(std::floor(cx0 / G)); static_cast<float>(gx) * G < cx1; ++gx)
+                {
+                    for (int gy = static_cast<int>(std::floor(cy0 / G)); static_cast<float>(gy) * G < cy1; ++gy)
+                    {
+                        const float X = static_cast<float>(gx) * G, Y = static_cast<float>(gy) * G;
+                        const uint64_t g = Hash(settings.m_seed, TagZone, gx, gy, 430);
+                        const bool eastWalk = Unit(Mix(g ^ 1)) > 0.18f, northWalk = Unit(Mix(g ^ 2)) > 0.18f;
+                        auto strip = [&](float x0, float y0, float x1, float y1)
+                        {
+                            x0 = std::max(x0, cx0); x1 = std::min(x1, cx1); y0 = std::max(y0, cy0); y1 = std::min(y1, std::min(cy1, Front - 1.0f));
+                            if (x1 - x0 > 0.05f && y1 - y0 > 0.05f) { layout.m_sidewalks.push_back(Box{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, 0.012f, x1 - x0, y1 - y0, 0.02f }); }
+                        };
+                        strip(X - Walk * 0.5f, Y - Walk * 0.5f, X + Walk * 0.5f, Y + Walk * 0.5f); // the crossing
+                        if (eastWalk) { strip(X + Walk * 0.5f, Y - Walk * 0.5f, X + G - Walk * 0.5f, Y + Walk * 0.5f); }
+                        if (northWalk) { strip(X - Walk * 0.5f, Y + Walk * 0.5f, X + Walk * 0.5f, Y + G - Walk * 0.5f); }
+                        if (Y + G > Front - 1.0f) { continue; }
+                        // At the crossing: a signpost pointing every way, or a lamp.
+                        if (Unit(Mix(g ^ 3)) < 0.35f) { place(91, X + 2.2f, Y + 2.2f, Unit(Mix(g ^ 4)) * 6.28f); block(X + 2.2f, Y + 2.2f, 0.3f, 0.3f, 3.0f); }
+                        else { put("StreetLamp", X + 2.0f, Y + 2.0f, 0.0f); }
+                        // Along the walks: benches and bins.
+                        if (eastWalk && Unit(Mix(g ^ 5)) < 0.6f) { put("ParkBench", X + G * 0.5f, Y + Walk * 0.5f + 0.6f, Pi); put("PublicBin", X + G * 0.5f + 1.6f, Y + Walk * 0.5f + 0.5f, 0.0f); }
+                        if (northWalk && Unit(Mix(g ^ 6)) < 0.5f) { put("ParkBench", X + Walk * 0.5f + 0.6f, Y + G * 0.5f, -P); }
+                        if (eastWalk && Unit(Mix(g ^ 15)) < 0.3f) { put("StreetLamp", X + G * 0.5f + 4.0f, Y - Walk * 0.5f - 0.5f, 0.0f); }
+                        // In the lawn between the walks: one thing, or a couple of trees.
+                        const float lx = X + G * 0.5f, ly = Y + G * 0.5f;
+                        const float roll = Unit(Mix(g ^ 7));
+                        const float yaw = std::floor(Unit(Mix(g ^ 8)) * 4.0f) * P;
+                        if (roll < 0.12f) { place(89, lx, ly, yaw); block(lx, ly, 4.0f, 4.0f, 2.5f); put("PlasticChair", lx + 2.5f, ly - 2.0f, 0.0f); }
+                        else if (roll < 0.20f) { place(90, lx, ly, yaw); block(lx, ly, 6.2f, 6.2f, 3.0f); }
+                        else if (roll < 0.30f) { put("SwingSet", lx, ly, yaw); put("PlaygroundSlide", lx + 5.0f, ly + 3.0f, yaw); }
+                        else if (roll < 0.34f) { place(92, lx, ly, yaw); block(lx - 5.0f, ly, 1.0f, 3.0f, 6.0f); block(lx + 5.0f, ly, 1.0f, 3.0f, 6.0f); }
+                        else if (roll < 0.40f) { put("InfoKiosk", lx, ly, yaw); }
+                        else if (roll < 0.75f)
+                        {
+                            for (int k = 0; k < 2; ++k)
+                            {
+                                const float tx = lx + (Unit(Mix(g ^ (20 + k))) - 0.5f) * 14.0f, ty = ly + (Unit(Mix(g ^ (30 + k))) - 0.5f) * 14.0f;
+                                place(10, tx, ty, Unit(Mix(g ^ (40 + k))) * 6.28f); // living park trees
+                                block(tx, ty, 0.6f, 0.6f, 4.0f);
+                            }
+                        }
+                    }
+                }
+                // The building's front: a dome front every 96 m, its way in at the middle.
+                if (cy1 >= Front - 30.0f)
+                {
+                    for (int k = static_cast<int>(std::floor((cx0 - 48.0f) / 96.0f)); static_cast<float>(k) * 96.0f - 48.0f < cx1; ++k)
+                    {
+                        const float fx = static_cast<float>(k) * 96.0f;
+                        place(87, fx, Front - 0.5f, 0.0f); // its front (and its sign) toward the park, the dome over the building
+                        for (float seg = -48.0f; seg < 48.0f; seg += 4.0f)
+                        {
+                            if (seg + 4.0f > -2.2f && seg < 2.2f) { continue; }
+                            const float bx = fx + seg + 2.0f;
+                            if (inChunk(bx, Front - 0.5f)) { layout.m_blockers.push_back(Box{ bx, Front - 0.5f, 4.5f, 4.0f, 1.0f, 9.0f }); }
+                        }
+                        if (k == 0)
+                        {
+                            place(88, -5.5f, Front - 4.0f, 0.0f);
+                            block(-5.5f, Front - 4.0f, 2.4f, 2.0f, 2.2f);
+                            put("Turnstile", 0.0f, Front - 3.0f, 0.0f);
+                        }
+                        place(71, fx, Front - 0.5f, 0.0f); // the spinning doors in the way in
+                    }
+                }
+                return;
+            }
+            // ---- Indoors from here on: under a roof, on tile.
+            layout.m_roofed = true;
+            layout.m_roads.push_back(Box{ (cx0 + cx1) * 0.5f, (cy0 + cy1) * 0.5f, 0.012f, cx1 - cx0, cy1 - cy0, 0.02f });
+            const bool flooded = midY > Flood;
+            if (midY < Staff || flooded)
+            {
+                // ---- The main building (and, flooded, Water World): rooms on a 24 m grid, doorways between.
+                constexpr float R = 24.0f;
+                for (int rx = static_cast<int>(std::floor(cx0 / R)); static_cast<float>(rx) * R < cx1; ++rx)
+                {
+                    for (int ry = static_cast<int>(std::floor(cy0 / R)); static_cast<float>(ry) * R < cy1; ++ry)
+                    {
+                        const float X = static_cast<float>(rx) * R, Y = static_cast<float>(ry) * R;
+                        const uint64_t g = Hash(settings.m_seed, TagZone, rx, ry, flooded ? 432 : 431);
+                        const float dw = 4.0f + 6.0f * Unit(Mix(g ^ 1)), ds = 4.0f + 6.0f * Unit(Mix(g ^ 2));
+                        wall(X, Y, X, Y + R, { { Y + R * 0.5f, dw } });
+                        if (Y > Front + 1.0f) { wall(X, Y, X + R, Y, { { X + R * 0.5f, ds } }); }
+                        const bool aquarium = Unit(g) < 0.62f;
+                        if (aquarium)
+                        {
+                            // Tanks along the walls (the glass facing in), benches in the middle to sit and watch.
+                            for (int side = 0; side < 4; ++side)
+                            {
+                                for (int k = 0; k < 2; ++k)
+                                {
+                                    const float t = (k == 0 ? 6.0f : 18.0f);
+                                    if (Unit(Mix(g ^ (10 + side * 2 + k))) < 0.2f) { continue; }
+                                    const float yaw = side == 0 ? -P : side == 1 ? P : side == 2 ? Pi : 0.0f;
+                                    const float tx = side == 0 ? X + 0.3f : side == 1 ? X + R - 0.3f : X + t;
+                                    const float ty = side == 0 || side == 1 ? Y + t : (side == 2 ? Y + 0.3f : Y + R - 0.3f);
+                                    if (side == 2 && Y <= Front + 1.0f) { continue; }
+                                    place(93, tx, ty, yaw);
+                                    const bool alongX = side >= 2;
+                                    const float bx = side == 0 ? tx + 0.8f : side == 1 ? tx - 0.8f : tx;
+                                    const float by = side == 2 ? ty + 0.8f : side == 3 ? ty - 0.8f : ty;
+                                    block(bx, by, alongX ? 8.4f : 1.7f, alongX ? 1.7f : 8.4f, 3.8f);
+                                }
+                            }
+                            put("ParkBench", X + R * 0.5f - 2.0f, Y + R * 0.5f, 0.0f);
+                            put("ParkBench", X + R * 0.5f + 2.0f, Y + R * 0.5f, Pi);
+                            if (Unit(Mix(g ^ 30)) < 0.5f) { put("Aquarium", X + R * 0.5f, Y + R * 0.5f + 4.0f, 0.0f); }
+                        }
+                        else
+                        {
+                            // A food court: tables and chairs, counters along one wall, vending machines.
+                            for (float tx = X + 5.0f; tx < X + R - 3.0f; tx += 4.5f)
+                            {
+                                for (float ty = Y + 5.0f; ty < Y + R - 6.0f; ty += 4.5f)
+                                {
+                                    const uint64_t c = Mix(g ^ static_cast<uint64_t>(tx * 7.0f + ty * 13.0f));
+                                    put("RoundTable", tx, ty, 0.0f);
+                                    if (Unit(c) < 0.8f) { put("PlasticChair", tx - 0.8f, ty, -P); }
+                                    if (Unit(Mix(c ^ 1)) < 0.8f) { put("PlasticChair", tx + 0.8f, ty, P); }
+                                    if (Unit(Mix(c ^ 2)) < 0.15f) { put("TrashBags", tx, ty + 1.4f, 0.0f); }
+                                }
+                            }
+                            for (float cx = X + 4.0f; cx < X + R - 4.0f; cx += 1.2f) { put("KitchenCounter", cx, Y + R - 0.6f, Pi); }
+                            put("VendingMachine", X + 0.6f, Y + 4.0f, -P);
+                            put("VendingMachine", X + 0.6f, Y + 6.0f, -P);
+                            if (Unit(Mix(g ^ 31)) < 0.4f) { put("ArcadeCabinet", X + 0.6f, Y + 9.0f, -P); }
+                        }
+                        // Litter, a wet-floor sign, water dripping from the ceiling.
+                        if (Unit(Mix(g ^ 40)) < 0.5f) { put("Papers", X + 3.0f + 18.0f * Unit(Mix(g ^ 41)), Y + 3.0f + 18.0f * Unit(Mix(g ^ 42)), 0.0f); }
+                        if (Unit(Mix(g ^ 43)) < 0.3f) { put("WetFloorSign", X + 3.0f + 18.0f * Unit(Mix(g ^ 44)), Y + 3.0f + 18.0f * Unit(Mix(g ^ 45)), 0.0f); }
+                        if (!flooded)
+                        {
+                            for (int k = 0; k < 3; ++k)
+                            {
+                                const float dx = X + 3.0f + 18.0f * Unit(Mix(g ^ (50 + k))), dy = Y + 3.0f + 18.0f * Unit(Mix(g ^ (60 + k)));
+                                if (inChunk(dx, dy)) { layout.m_drips.push_back(ChunkLayout::Drip{ dx, dy, h - 0.02f, 0.0f, 1.5f + 2.5f * Unit(Mix(g ^ (70 + k))), Unit(Mix(g ^ (80 + k))) * 3.0f }); }
+                            }
+                        }
+                    }
+                }
+                lights(6.0f, flooded ? 0.35f : 0.45f, 0.25f, flooded ? 433 : 434); // most of the power is off
+                // The main building's far wall: a "Staff Only" door every 48 m.
+                if (!flooded) { wall(cx0, Staff, cx1, Staff, { { std::floor(cx0 / 48.0f) * 48.0f + 24.0f, 1.2f }, { std::floor(cx0 / 48.0f) * 48.0f + 72.0f, 1.2f } }); }
+                if (flooded)
+                {
+                    // Water World: every room flooded to the ceiling.
+                    layout.m_water.push_back(Box{ (cx0 + cx1) * 0.5f, (cy0 + cy1) * 0.5f, (h - 1.0f) * 0.5f - 0.05f, cx1 - cx0, cy1 - cy0, h - 1.1f }); // to a hand's breadth of air under the ceiling, so a swimmer's head stays inside
+                }
+                return;
+            }
+            // ---- The staff halls: 3 m corridors on an 8 m grid, rooms between (now and then an office).
+            constexpr float S = 8.0f, C = 3.0f;
+            for (int sx = static_cast<int>(std::floor(cx0 / S)); static_cast<float>(sx) * S < cx1; ++sx)
+            {
+                for (int sy = static_cast<int>(std::floor(cy0 / S)); static_cast<float>(sy) * S < cy1; ++sy)
+                {
+                    const float X = static_cast<float>(sx) * S, Y = static_cast<float>(sy) * S;
+                    const uint64_t g = Hash(settings.m_seed, TagZone, sx, sy, 435);
+                    const bool office = Unit(g) < 0.22f;
+                    // The block between the corridors: solid, or an office with a doorway onto the corridor.
+                    const float bx0 = X + C, by0 = Y + C, bx1 = X + S, by1 = Y + S;
+                    if (!office)
+                    {
+                        if (inChunk((bx0 + bx1) * 0.5f, (by0 + by1) * 0.5f)) { layout.m_walls.push_back(Box{ (bx0 + bx1) * 0.5f, (by0 + by1) * 0.5f, h * 0.5f, bx1 - bx0, by1 - by0, h }); }
+                        // pipes along the corridor sides of it
+                        place(94, (bx0 + bx1) * 0.5f, by0 - 0.02f, Pi);
+                        if (Unit(Mix(g ^ 1)) < 0.5f) { place(94, bx0 - 0.02f, (by0 + by1) * 0.5f, P); }
+                    }
+                    else
+                    {
+                        wall(bx0, by0, bx1, by0, { { bx0 + 2.5f, 1.1f } });
+                        wall(bx0, by1, bx1, by1, {});
+                        wall(bx0, by0, bx0, by1, {});
+                        wall(bx1, by0, bx1, by1, {});
+                        put("OfficeDesk", bx0 + 2.5f, by1 - 0.6f, Pi);
+                        put(Unit(Mix(g ^ 2)) < 0.6f ? "CrtMonitorPile" : "FilingCabinet", bx1 - 0.6f, by0 + 2.5f, P);
+                        put("OfficeChair", bx0 + 2.5f, by1 - 1.5f, 0.0f);
+                        put("FlatMonitor", bx0 + 2.5f, by1 - 0.6f, Pi);
+                    }
+                    const uint64_t c = Mix(g ^ 3);
+                    if (Unit(c) < 0.18f) { put("MopBucket", X + 1.5f, Y + 1.0f, 0.0f); }
+                    if (Unit(Mix(c ^ 1)) < 0.12f) { put("WetFloorSign", X + 1.0f, Y + 1.8f, 0.0f); }
+                    if (Unit(Mix(c ^ 2)) < 0.1f) { put("ValveManifold", X + C - 0.3f, Y + 1.5f, P); }
+                }
+            }
+            lights(8.0f, 0.2f, 0.3f, 436);
+        }
+
         // Level 42, the wiki's "a place of interest" (a page left unfinished): a dull violet tint over everything with
         // no source, a huge mass low in the sky (EndlessLevelComponent). In the middle, plains of dried grass with big
         // grey pillars hanging tilted in the air out of reach, and irregular buildings grown into each other like
@@ -5815,6 +6102,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 36)
+        {
+            BuildWaterWorld(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 35)
         {
