@@ -605,7 +605,7 @@ pub fn generate_chunk(s: &Settings, chunk_x: i32, chunk_y: i32, shift: i32) -> C
             options[count] = (x + 1, y);
             count += 1;
         }
-        if x - 1 >= 0 && !seen[(x - 1) as usize][y as usize] {
+        if x > 0 && !seen[(x - 1) as usize][y as usize] {
             options[count] = (x - 1, y);
             count += 1;
         }
@@ -613,7 +613,7 @@ pub fn generate_chunk(s: &Settings, chunk_x: i32, chunk_y: i32, shift: i32) -> C
             options[count] = (x, y + 1);
             count += 1;
         }
-        if y - 1 >= 0 && !seen[x as usize][(y - 1) as usize] {
+        if y > 0 && !seen[x as usize][(y - 1) as usize] {
             options[count] = (x, y - 1);
             count += 1;
         }
