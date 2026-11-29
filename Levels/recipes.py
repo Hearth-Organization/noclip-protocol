@@ -59,7 +59,7 @@ r(36, ceiling=6.0, cell=8.0, open=0.8, rooms=0.6, pillars=0.5, clutter=0.45, sca
 
 # ---- 37-60
 r(37, ceiling=4.0, open=0.7, rooms=0.8, pillars=0.4, clutter=0.0, scatter=0.0)
-r(38, ceiling=3.0, open=0.3, rooms=0.4, clutter=0.45, scatter=0.25, props="OfficeChair:2 CardboardBoxes:3 PipeJunction:2 WreckedCar:1 WindowToNothing:2 DoorInWall:2 Lockers:1 RustyBarrel:1", scenes="AbandonedCamp:1 OfficeIsland:1")
+r(38, ceiling=3.4, cell=8.0, open=1.0, clutter=0.3, scatter=0.1, props="Couch:1 Armchair:1 Bookshelf:1 FloorLamp:1 CardboardBoxes:2 KitchenChair:1 Dresser:1 CrtTv:1 SingleBed:1 Radio:1 TrashBags:2 TinCans:2 RustyBarrel:1 Bucket:1")
 r(39, open=1.0, pillars=0.7, trees=100, houses=0, clutter=0.0)
 r(40, ceiling=3.5, open=0.6, rooms=0.8, clutter=0.6, scatter=0.3, props="ArcadeCabinet:7 PinballMachine:2 VendingMachine:2 WallTv:2 PartyTable:3 PlasticChair:3 Balloons:2 ClawMachine:2 Jukebox:1", scenes="Party:3")
 r(41, ceiling=8.0, open=1.0, rooms=1.0, pillars=0.1, clutter=0.03, scatter=0.0, props="CableSpool StreetLamp")

@@ -1314,33 +1314,39 @@
     },
     {
       "number": 38,
-      "name": "Fold Point",
+      "name": "The Polluted Orange",
       "kind": "fan",
-      "layout": "rooms",
-      "look": "rooms and landscapes stitched from Levels 0 to 37, brick, stone, white tiles, flooded rooms",
+      "layout": "outdoor",
+      "look": "a finite town locked in by an endless ocean under a thick orange haze: white blocky houses trimmed in gold and silver, brick walkways, plazas, rock gardens, palms",
       "light": "dim",
-      "danger": 3,
-      "monsters": [
-        "Faceling"
-      ],
-      "note": "The layout shifts; fall into other levels",
+      "danger": 1,
+      "monsters": [],
+      "note": "Fixed size; sandstorms; stairs through walls; the sea goes on in fog",
       "surfaces": {
-        "wall": "tile",
-        "floor": "tile",
+        "wall": "plaster",
+        "floor": "sand",
         "ceiling": "plaster",
-        "pillar": "tile"
+        "pillar": "metal"
       },
       "tint": [
         1.0,
-        1.0,
-        1.0
+        0.98,
+        0.95
       ],
       "light_color": [
-        0.92,
-        0.97,
-        1.0
+        1.0,
+        0.62,
+        0.3
       ],
-      "outdoor": null
+      "outdoor": {
+        "mood": 1,
+        "fog_color": [
+          0.78,
+          0.45,
+          0.18
+        ],
+        "fog_distance": 110.0
+      }
     },
     {
       "number": 39,

@@ -3750,6 +3750,227 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 38, the wiki's "The Polluted Orange": a finite town locked in by an ocean that seems to go on forever,
+        // under a haze so thick there's no day or night, everything orange in it. White blocky houses, a little gold
+        // and silver on them, brick walkways, open plazas, rock gardens and palms (most blown over by the wind). Inside,
+        // the houses are cramped and cluttered under bare flickering bulbs. Round the town a jagged rock beach littered
+        // with plastic, then the sea: shallow at first, then the bottom drops away. The sea is real water (swim in it);
+        // as in Level 37 the ground's collider moves down out of its way, so every floor here is a walkable.
+        void BuildOrangeTown(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            layout.m_pools.clear();
+            layout.m_water.clear();
+            layout.m_walkables.clear();
+            layout.m_roads.clear();
+            layout.m_sidewalks.clear();
+            layout.m_caustics.clear();
+            layout.m_blockers.clear();
+            layout.m_drips.clear();
+            layout.m_houses.clear();
+            layout.m_suburbProps.clear();
+            layout.m_frames.clear();
+            layout.m_voids.clear();
+            layout.m_screens.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float P = 1.5707963f;
+            constexpr float Patch = 8.0f, Block = 32.0f, Walk = 4.0f, Storey = 3.4f, Surface = -0.06f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto clip = [&](float& x0, float& y0, float& x1, float& y1)
+            {
+                x0 = std::max(x0, cx0); x1 = std::min(x1, cx1); y0 = std::max(y0, cy0); y1 = std::min(y1, cy1);
+                return x1 - x0 > 0.01f && y1 - y0 > 0.01f;
+            };
+            auto floorRect = [&](float x0, float y0, float x1, float y1, float zTop, float thick)
+            {
+                if (thick < 0.03f || !clip(x0, y0, x1, y1)) { return; }
+                const Box b{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zTop - thick * 0.5f, x1 - x0, y1 - y0, thick };
+                layout.m_floorParts.push_back(b);
+                layout.m_walkables.push_back(b);
+            };
+            // A solid box (a wall, a roof, a floor upstairs): drawn in the wall's white plaster, clipped to the chunk.
+            auto solid = [&](float x0, float y0, float x1, float y1, float z0, float z1)
+            {
+                if (z1 - z0 < 0.03f || !clip(x0, y0, x1, y1)) { return; }
+                layout.m_walls.push_back(Box{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f, x1 - x0, y1 - y0, z1 - z0 });
+            };
+            auto put = [&](const char* name, float x, float y, float z, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y)) { layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, z }, yaw, k }); }
+            };
+            // Where the land ends: about 235 m out, a ragged coast.
+            auto coastAt = [&](float x, float y)
+            {
+                const float a = std::atan2(y, x);
+                return 235.0f + 18.0f * std::sin(3.0f * a + 0.7f) + 9.0f * std::sin(7.0f * a + 2.1f);
+            };
+            // The ground, patch by patch: town, beach, or sea.
+            for (int px = static_cast<int>(std::floor(cx0 / Patch)); static_cast<float>(px) * Patch < cx1; ++px)
+            {
+                for (int py = static_cast<int>(std::floor(cy0 / Patch)); static_cast<float>(py) * Patch < cy1; ++py)
+                {
+                    const float x0 = static_cast<float>(px) * Patch, y0 = static_cast<float>(py) * Patch;
+                    const float x = x0 + Patch * 0.5f, y = y0 + Patch * 0.5f;
+                    const float out = std::hypot(x, y) - coastAt(x, y); // < 0 on land
+                    const uint64_t h = Hash(settings.m_seed, TagProp, px, py, 38);
+                    if (out < 0.0f)
+                    {
+                        floorRect(x0, y0, x0 + Patch, y0 + Patch, 0.0f, 0.3f);
+                        if (out > -18.0f)
+                        {
+                            // the beach: jagged rocks, plastic and leaking metal washed up
+                            if (Unit(Mix(h ^ 1)) < 0.35f)
+                            {
+                                layout.m_placed.push_back({ Point{ x + (Unit(Mix(h ^ 2)) - 0.5f) * 5.0f, y + (Unit(Mix(h ^ 3)) - 0.5f) * 5.0f, 0.0f }, Unit(Mix(h ^ 4)) * 6.28f, 40 });
+                            }
+                            // now and then a rusting sailboat, no paddles, hauled up on the rocks
+                            if (Unit(Mix(h ^ 12)) < 0.04f && inChunk(x, y))
+                            {
+                                layout.m_placed.push_back({ Point{ x, y, 0.0f }, Unit(Mix(h ^ 13)) * 6.28f, 61 });
+                                layout.m_blockers.push_back(Box{ x, y, 0.5f, 3.0f, 3.0f, 1.0f });
+                            }
+                            static const char* const junk[4] = { "TrashBags", "TinCans", "RustyBarrel", "Bucket" };
+                            if (Unit(Mix(h ^ 5)) < 0.45f) { put(junk[Mix(h ^ 6) % 4ull], x + (Unit(Mix(h ^ 7)) - 0.5f) * 6.0f, y + (Unit(Mix(h ^ 8)) - 0.5f) * 6.0f, 0.0f, Unit(Mix(h ^ 9)) * 6.28f); }
+                        }
+                        continue;
+                    }
+                    // The sea: shallow for 30 m off the beach, then the bottom drops away.
+                    const float depth = out < 30.0f ? 0.8f + out * 0.04f : 9.0f;
+                    floorRect(x0, y0, x0 + Patch, y0 + Patch, -depth, 0.3f);
+                    float wx0 = x0, wy0 = y0, wx1 = x0 + Patch, wy1 = y0 + Patch;
+                    if (clip(wx0, wy0, wx1, wy1))
+                    {
+                        const float mx = (wx0 + wx1) * 0.5f, my = (wy0 + wy1) * 0.5f, sx = wx1 - wx0, sy = wy1 - wy0;
+                        layout.m_water.push_back(Box{ mx, my, (-depth + Surface) * 0.5f, sx, sy, Surface + depth });
+                        layout.m_pools.push_back(Box{ mx, my, -0.05f, sx, sy, 0.01f });
+                        if (depth > 2.0f) { layout.m_sidewalks.push_back(Box{ mx, my, -1.6f, sx, sy, 0.01f }); }
+                        // far out, now and then the bottom lets you through: somewhere else
+                        if (out > 300.0f && Unit(Mix(h ^ 30)) < 0.01f && inChunk(x, y))
+                        {
+                            layout.m_exits.push_back(ChunkLayout::Exit{ Point{ x, y, -depth }, 0.0f, 4, 2.0f, 2.0f });
+                        }
+                    }
+                }
+            }
+            // The town, block by block (32 m): brick walkways round each block; in it a plaza, or a house.
+            const float townR = 205.0f;
+            for (int bx = static_cast<int>(std::floor(cx0 / Block)) - 1; static_cast<float>(bx) * Block < cx1 + Block; ++bx)
+            {
+                for (int by = static_cast<int>(std::floor(cy0 / Block)) - 1; static_cast<float>(by) * Block < cy1 + Block; ++by)
+                {
+                    const float X = static_cast<float>(bx) * Block, Y = static_cast<float>(by) * Block;
+                    const float mx = X + Block * 0.5f, my = Y + Block * 0.5f;
+                    if (std::hypot(mx, my) > townR) { continue; }
+                    const uint64_t g = Hash(settings.m_seed, TagZone, bx, by, 38);
+                    // the walkways along the block's south and west edges (the next blocks lay the others)
+                    float ax0 = X, ay0 = Y, ax1 = X + Block, ay1 = Y + Walk;
+                    if (clip(ax0, ay0, ax1, ay1)) { layout.m_roads.push_back(Box{ (ax0 + ax1) * 0.5f, (ay0 + ay1) * 0.5f, 0.01f, ax1 - ax0, ay1 - ay0, 0.02f }); }
+                    ax0 = X; ay0 = Y + Walk; ax1 = X + Walk; ay1 = Y + Block;
+                    if (clip(ax0, ay0, ax1, ay1)) { layout.m_roads.push_back(Box{ (ax0 + ax1) * 0.5f, (ay0 + ay1) * 0.5f, 0.01f, ax1 - ax0, ay1 - ay0, 0.02f }); }
+                    // palms along the walkway, most of them down
+                    for (int k = 0; k < 2; ++k)
+                    {
+                        const uint64_t c = Mix(g ^ (10 + k));
+                        if (Unit(c) < 0.5f)
+                        {
+                            const float along = Walk + Unit(Mix(c ^ 1)) * (Block - Walk);
+                            const float tx = k ? X + Walk + 0.8f : X + along, ty = k ? Y + along : Y + Walk + 0.8f;
+                            if (inChunk(tx, ty))
+                            {
+                                // the wiki: most are uprooted by the wind
+                                layout.m_placed.push_back({ Point{ tx, ty, 0.0f }, Unit(Mix(c ^ 3)) * 6.28f, Unit(Mix(c ^ 2)) < 0.35f ? 59 : 60 });
+                            }
+                        }
+                    }
+                    const float ix0 = X + Walk, iy0 = Y + Walk, ix1 = X + Block, iy1 = Y + Block; // the block inside the walkways
+                    if (Unit(g) < 0.16f || (bx == 0 && by == 0) || (bx == -1 && by == -1))
+                    {
+                        // A plaza: paved all over, a rock garden in the middle, palms round it.
+                        float qx0 = ix0, qy0 = iy0, qx1 = ix1, qy1 = iy1;
+                        if (clip(qx0, qy0, qx1, qy1)) { layout.m_roads.push_back(Box{ (qx0 + qx1) * 0.5f, (qy0 + qy1) * 0.5f, 0.01f, qx1 - qx0, qy1 - qy0, 0.02f }); }
+                        const float cxp = (ix0 + ix1) * 0.5f, cyp = (iy0 + iy1) * 0.5f;
+                        if (inChunk(cxp, cyp)) { layout.m_placed.push_back({ Point{ cxp, cyp, 0.0f }, Unit(Mix(g ^ 20)) * 6.28f, 40 }); }
+                        for (int k = 0; k < 4; ++k)
+                        {
+                            const float a = static_cast<float>(k) * P + 0.6f;
+                            const float tx = cxp + std::cos(a) * 8.0f, ty = cyp + std::sin(a) * 8.0f;
+                            if (inChunk(tx, ty) && Unit(Mix(g ^ (30 + k))) < 0.6f) { layout.m_placed.push_back({ Point{ tx, ty, 0.0f }, a, Unit(Mix(g ^ (40 + k))) < 0.5f ? 59 : 60 }); }
+                        }
+                        continue;
+                    }
+                    // A house: white, blocky, one to three storeys, a flat roof with a silver rail; the door toward a walkway.
+                    const float w = 11.0f + Unit(Mix(g ^ 1)) * 8.0f, d = 10.0f + Unit(Mix(g ^ 2)) * 8.0f;
+                    const float hx0 = ix0 + 1.5f + Unit(Mix(g ^ 3)) * (ix1 - ix0 - 3.0f - w), hy0 = iy0 + 1.5f + Unit(Mix(g ^ 4)) * (iy1 - iy0 - 3.0f - d);
+                    const float hx1 = hx0 + w, hy1 = hy0 + d;
+                    const int storeys = 1 + static_cast<int>(Mix(g ^ 5) % 3ull);
+                    const float top = Storey * static_cast<float>(storeys);
+                    constexpr float T = 0.4f, DoorW = 1.4f, DoorH = 2.3f;
+                    const float doorX = (hx0 + hx1) * 0.5f + (Unit(Mix(g ^ 6)) - 0.5f) * (w - 3.0f);
+                    // south wall with the door (it faces the walkway below), then the other three
+                    solid(hx0, hy0, doorX - DoorW * 0.5f, hy0 + T, 0.0f, top);
+                    solid(doorX + DoorW * 0.5f, hy0, hx1, hy0 + T, 0.0f, top);
+                    solid(doorX - DoorW * 0.5f, hy0, doorX + DoorW * 0.5f, hy0 + T, DoorH, top);
+                    solid(hx0, hy1 - T, hx1, hy1, 0.0f, top);
+                    solid(hx0, hy0 + T, hx0 + T, hy1 - T, 0.0f, top);
+                    solid(hx1 - T, hy0 + T, hx1, hy1 - T, 0.0f, top);
+                    // floors upstairs (a hole for the stairs), the roof, and the rail round it (silver: the pillars' metal)
+                    for (int s = 1; s <= storeys; ++s)
+                    {
+                        const float z = Storey * static_cast<float>(s);
+                        if (s < storeys)
+                        {
+                            solid(hx0 + T, hy0 + T, hx1 - T - 2.6f, hy1 - T, z - 0.25f, z);
+                            solid(hx1 - T - 2.6f, hy0 + T + 4.0f, hx1 - T, hy1 - T, z - 0.25f, z);
+                        }
+                        else
+                        {
+                            solid(hx0, hy0, hx1, hy1, z - 0.25f, z);
+                        }
+                    }
+                    for (int e = 0; e < 4; ++e)
+                    {
+                        float ex0 = e == 1 ? hx1 - 0.15f : hx0, ex1 = e == 0 ? hx0 + 0.15f : hx1;
+                        float ey0 = e == 3 ? hy1 - 0.15f : hy0, ey1 = e == 2 ? hy0 + 0.15f : hy1;
+                        if (clip(ex0, ey0, ex1, ey1)) { layout.m_pillars.push_back(Box{ (ex0 + ex1) * 0.5f, (ey0 + ey1) * 0.5f, top + 0.35f, ex1 - ex0, ey1 - ey0, 0.7f }); }
+                    }
+                    // stairs up, in the back corner (steps you climb: walkables, drawn as floor pieces)
+                    for (int s = 0; s + 1 < storeys; ++s)
+                    {
+                        for (int i = 0; i < 17; ++i)
+                        {
+                            const float z = Storey * static_cast<float>(s) + 0.2f * static_cast<float>(i + 1);
+                            const float sy = hy0 + T + 0.25f * static_cast<float>(i);
+                            floorRect(hx1 - T - 1.2f, sy, hx1 - T, sy + 0.25f, z, 0.2f);
+                        }
+                    }
+                    // inside: cramped, cluttered, furniture set down any old way; bare bulbs flickering
+                    static const char* const stuff[10] = { "Couch", "Armchair", "Bookshelf", "FloorLamp", "CardboardBoxes",
+                        "KitchenChair", "Dresser", "CrtTv", "SingleBed", "Radio" };
+                    for (int s = 0; s < storeys; ++s)
+                    {
+                        const float z = Storey * static_cast<float>(s);
+                        for (int k = 0; k < 7; ++k)
+                        {
+                            const uint64_t c = Mix(g ^ (100 + s * 16 + k));
+                            put(stuff[Mix(c ^ 1) % 10ull], hx0 + T + 0.8f + Unit(c) * (w - 2.0f * T - 4.2f), hy0 + T + 0.8f + Unit(Mix(c ^ 2)) * (d - 2.0f * T - 1.6f), z, Unit(Mix(c ^ 3)) * 6.28f);
+                        }
+                        const float lx = (hx0 + hx1) * 0.5f - 1.0f, ly = (hy0 + hy1) * 0.5f;
+                        if (inChunk(lx, ly)) { layout.m_lights.push_back(Light{ Point{ lx, ly, z + Storey - 0.3f }, Unit(Mix(g ^ (200 + s))) < 0.6f ? LightState::Flickering : LightState::Working }); }
+                    }
+                }
+            }
+        }
+
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -4699,6 +4920,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 30)
+        {
+            BuildOrangeTown(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 29)
         {

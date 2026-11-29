@@ -208,13 +208,16 @@ namespace NoclipProtocol
         AZ::EntityId m_groundCollider;    // the level's ground collider (20 km at z 0)
         bool m_groundLowered = false;     // moved down out of the way for a level with deep water (Level 37)
         bool m_underwaterFog = false;     // the fog is the underwater one (the player's eyes are under water)
+        AZ::Vector3 m_dryFogColor = AZ::Vector3(0.3f, 0.34f, 0.34f); // the level's own fog, put back on coming up
+        float m_dryFogStart = 18.0f;
+        float m_dryFogEnd = 60.0f;
         float m_outdoorTries = 0.0f;
         void SetUpOutdoors(float deltaTime);
         void UpdateDeepWater(float deltaTime); // Level 37: the ground collider out of the deep pools' way, the underwater fog
         AZ::Data::Asset<AzFramework::Spawnable> m_houseAssets[6]; // Level 9's houses (SuburbHouses.h: HouseCount)
         AZStd::vector<AZ::Data::Asset<AzFramework::Spawnable>> m_suburbPropAssets; // and its street and yard props (SuburbProps.h)
-        static constexpr int LandmarkCount = 59;
-        AZ::Data::Asset<AzFramework::Spawnable> m_landmarkAssets[LandmarkCount]; // tree, house, street lamp; lit and flickering street lamps; grass (short, long, dry); Level 10: wheat, barley, field tree, shrub, barn, shed; Level 11: glass tower, office, brick block, shop row, billboard; Level 14: crimson grass, reaching tree, waterfall, bones; Level 16: ferns, rainforest tree, bush, sand tree; Level 19: roof slope, insulation, glowing boards; Level 23: glowing fungi (blue, pink), glowing bush, ruined column, pottery; Level 24: headframe, shaft collar, PlasticWorks, rocks; Level 27: spring fall, rock pile; Level 28: keep, rune stone, broken stone, mountain; Level 29: red tree, flowers, house, hut, watchtower; Level 32: hanging skeleton; Level 35: ambulance, hearse, school bus; Level 36: check-in row, baggage belt, gate sign, departure board, travelator
+        static constexpr int LandmarkCount = 62;
+        AZ::Data::Asset<AzFramework::Spawnable> m_landmarkAssets[LandmarkCount]; // tree, house, street lamp; lit and flickering street lamps; grass (short, long, dry); Level 10: wheat, barley, field tree, shrub, barn, shed; Level 11: glass tower, office, brick block, shop row, billboard; Level 14: crimson grass, reaching tree, waterfall, bones; Level 16: ferns, rainforest tree, bush, sand tree; Level 19: roof slope, insulation, glowing boards; Level 23: glowing fungi (blue, pink), glowing bush, ruined column, pottery; Level 24: headframe, shaft collar, PlasticWorks, rocks; Level 27: spring fall, rock pile; Level 28: keep, rune stone, broken stone, mountain; Level 29: red tree, flowers, house, hut, watchtower; Level 32: hanging skeleton; Level 35: ambulance, hearse, school bus; Level 36: check-in row, baggage belt, gate sign, departure board, travelator; Level 38: palm, fallen palm, sailboat
         AZ::Data::AssetId m_sceneMaterials[4]; // dress 4-7 (7: Level 37's pool bottoms)
         // The sun or moon you can see (the owner, Nov 28: "make the moon and sun visible"): a glowing disc far off,
         // opposite the way the sunlight falls, kept round the player like the sky.

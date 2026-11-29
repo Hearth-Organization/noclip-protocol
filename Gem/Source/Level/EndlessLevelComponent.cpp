@@ -983,13 +983,25 @@ namespace NoclipProtocol
         // Level 37's pools are real and deep, so the ground's 20 km collider at z 0 has to go down out of their way
         // (every floor there is a walkable box). It goes down once the chunk under the player is in (so there's a floor
         // to stand on), and back up as soon as the level is another.
-        const bool deep = !m_outdoorLevel && m_settings.m_scene == 29;
+        // (Level 37's pools; Level 38's sea)
+        const bool deep = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30;
         if (!m_groundCollider.IsValid())
         {
             AZ::ComponentApplicationBus::Broadcast(&AZ::ComponentApplicationRequests::EnumerateEntities, [&](AZ::Entity* entity)
             {
                 if (entity->GetState() == AZ::Entity::State::Active && entity->GetName() == "GroundCollider") { m_groundCollider = entity->GetId(); }
             });
+        }
+        if (m_groundCollider.IsValid())
+        {
+            AZ::Entity* still = nullptr;
+            AZ::ComponentApplicationBus::BroadcastResult(still, &AZ::ComponentApplicationRequests::FindEntity, m_groundCollider);
+            if (!still) // the game level changed (indoors / outdoors): its own collider is new, at 0
+            {
+                m_groundCollider.SetInvalid();
+                m_groundLowered = false;
+                return;
+            }
         }
         if (m_groundCollider.IsValid())
         {
@@ -1027,10 +1039,17 @@ namespace NoclipProtocol
             {
                 if (entity->GetState() == AZ::Entity::State::Active && entity->GetName() == "Atom Default Environment") { environment = entity->GetId(); }
             });
+            if (under) // keep the level's own fog to put back
+            {
+                AZ::Render::DeferredFogRequestsBus::EventResult(m_dryFogColor, environment, &AZ::Render::DeferredFogRequests::GetFogColor);
+                AZ::Render::DeferredFogRequestsBus::EventResult(m_dryFogStart, environment, &AZ::Render::DeferredFogRequests::GetFogStartDistance);
+                AZ::Render::DeferredFogRequestsBus::EventResult(m_dryFogEnd, environment, &AZ::Render::DeferredFogRequests::GetFogEndDistance);
+            }
+            const bool sea = m_settings.m_scene == 30; // the sea: murky, a few metres; the pools: clear blue-green
             AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogColor,
-                under ? AZ::Vector3(0.05f, 0.3f, 0.28f) : AZ::Vector3(0.3f, 0.34f, 0.34f)); // under: blue-green, like the water
-            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogStartDistance, under ? 0.5f : 18.0f);
-            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, under ? 22.0f : 60.0f);
+                under ? (sea ? AZ::Vector3(0.05f, 0.08f, 0.06f) : AZ::Vector3(0.05f, 0.3f, 0.28f)) : m_dryFogColor);
+            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogStartDistance, under ? 0.3f : m_dryFogStart);
+            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, under ? (sea ? 9.0f : 22.0f) : m_dryFogEnd);
         }
     }
 
@@ -1498,7 +1517,7 @@ namespace NoclipProtocol
         }
         // Outdoors the pillars are landmarks: trees, houses and street lamps (Tripo3D models), not boxes.
         // The trees, houses and lamps must all be there; the grass is spawned only where its prefab is (else bare lawn).
-        bool landmarks = IsOutdoors() || m_settings.m_scene == 11 || m_settings.m_scene == 15 || m_settings.m_scene == 19 || m_settings.m_scene == 27 || m_settings.m_scene == 28; // and the indoor scenes' models
+        bool landmarks = IsOutdoors() || m_settings.m_scene == 11 || m_settings.m_scene == 15 || m_settings.m_scene == 19 || m_settings.m_scene == 27 || m_settings.m_scene == 28 || m_settings.m_scene == 30; // and the indoor scenes' models
         for (int i = 0; i < 5; ++i)
         {
             landmarks = landmarks && m_landmarkAssets[i].IsReady();
@@ -1521,7 +1540,10 @@ namespace NoclipProtocol
         {
             for (const Level0::Box& pillar : layout.m_pillars)
             {
-                if (landmarks && m_settings.m_scene != 19) // the spring cavern's pillars stay rock
+                // outdoors a pillar becomes a tree or a shed; not where the level's pillars are columns or rails (the
+                // spring cavern's rock, the car park's columns, the airport, Level 38's roof rails)
+                const int scene = m_settings.m_scene;
+                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30)
                 {
                     const AZ::u64 h = m_settings.m_seed ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cx)) * 0x9E3779B97F4A7C15ull)
                                     ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cy)) * 0xC2B2AE3D27D4EB4Full);
@@ -1963,7 +1985,8 @@ namespace NoclipProtocol
                                                       "prefabs/hyperia/watchtower.spawnable", "prefabs/skeleton/hangingskeleton.spawnable",
                                                       "prefabs/carpark/ambulance.spawnable", "prefabs/carpark/hearse.spawnable", "prefabs/carpark/schoolbus.spawnable",
                                                       "prefabs/airport/checkinrow.spawnable", "prefabs/airport/baggagebelt.spawnable", "prefabs/airport/gatesign.spawnable",
-                                                      "prefabs/airport/departureboard.spawnable", "prefabs/airport/travelator.spawnable" };
+                                                      "prefabs/airport/departureboard.spawnable", "prefabs/airport/travelator.spawnable",
+                                                      "prefabs/orange/palm.spawnable", "prefabs/orange/fallenpalm.spawnable", "prefabs/orange/sailboat.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -2034,6 +2057,17 @@ namespace NoclipProtocol
             m_settings.m_scene = 26; // Level 34 (Level0Layout BuildSewer): its channels are dark sewer water
             static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
                 "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/sewer_water.azmaterial" };
+            for (int i = 0; i < 3; ++i)
+            {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+            }
+        }
+        else if (AZStd::string(level.m_name) == "The Polluted Orange")
+        {
+            m_settings.m_scene = 30; // Level 38 (Level0Layout BuildOrangeTown): brick walkways, the deep sea round the town
+            static const char* const scene[4] = { "assets/materials/catalog/brick_56f1cb45.azmaterial",
+                "assets/materials/outdoor/pool_depth.azmaterial", "assets/materials/outdoor/sea_water.azmaterial", "" };
             for (int i = 0; i < 3; ++i)
             {
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
@@ -2456,13 +2490,13 @@ namespace NoclipProtocol
 
     void EndlessLevelComponent::UpdateWaterFx(float deltaTime)
     {
-        const bool want = !m_outdoorLevel && m_settings.m_scene == 29;
+        const bool want = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30;
         if (!want)
         {
-            if (!m_ripples.empty() || !m_drops.empty()) { RemoveWaterFx(); }
+            if (!m_ripples.empty() || !m_drops.empty() || m_flowSheets[0]) { RemoveWaterFx(); }
             return;
         }
-        if (m_ripples.empty() && m_drops.empty())
+        if (m_ripples.empty() && m_drops.empty() && !m_flowSheets[0])
         {
             MakeWaterFx();
         }
