@@ -14,6 +14,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CARGO_TERM_COLOR: never
+
 jobs:
   parity:
     runs-on: ubuntu-24.04
@@ -34,6 +37,7 @@ jobs:
           set -o pipefail
           if ! cargo clippy --release --message-format=short -- -D warnings 2>&1 | tee clippy.log; then
             grep -E '(error|warning)(\[|:)' clippy.log | head -30 | while IFS= read -r l; do echo "::error title=Clippy::$l"; done
+            echo "::error title=Clippy (last lines)::$(tail -25 clippy.log | tr '\n' '|' | cut -c1-3000)"
             exit 1
           fi
       - name: Build both
@@ -41,6 +45,7 @@ jobs:
           set -o pipefail
           if ! cargo build --release --message-format=short 2>&1 | tee build.log; then
             grep -E 'error(\[|:)|panicked' build.log | head -30 | while IFS= read -r l; do echo "::error title=Build::$l"; done
+            echo "::error title=Build (last lines)::$(tail -25 build.log | tr '\n' '|' | cut -c1-3000)"
             exit 1
           fi
           g++ -std=c++20 -O2 -o ../../dump-cpp tests/cpp/dump.cpp ../../Gem/Source/Level/Level0Layout.cpp
