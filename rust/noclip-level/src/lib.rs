@@ -1,6 +1,10 @@
 //! The Backrooms' map generator (Gem/Source/Level/Level0Layout.cpp), line for line in Rust: the same hashes, the same
 //! random streams in the same order, the same float maths, so a seed gives every machine the same chunks in both.
 //! Names follow the C++ (m_walls is walls, GenerateChunk is generate_chunk).
+// A faithful port: the C++'s own float literals (1.5707963f, 6.2831853f, 3.14159265f) and its index loops stay as they
+// are, so both make bit-for-bit the same maps.
+#![allow(clippy::approx_constant, clippy::excessive_precision, clippy::needless_range_loop, clippy::manual_range_contains,
+    clippy::collapsible_else_if, clippy::nonminimal_bool, clippy::too_many_arguments)]
 
 pub mod clutter {
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -339,7 +343,7 @@ pub fn is_border_open(s: &Settings, vertical: bool, line_index: i32, cell: i32) 
     let local = modp(cell, n);
     let h = hash(s.seed, TAG_BORDER_GUARANTEED, vertical as i64, line_index as i64, segment as i64);
     let first = (h % n as u64) as i32;
-    let second = (first + 1 + ((h >> 32) % (1.max(n - 1)) as u64) as i32) % n;
+    let second = (first + 1 + ((h >> 32) % (1i32.max(n - 1)) as u64) as i32) % n;
     if local == first || local == second {
         return true;
     }
@@ -523,7 +527,7 @@ fn generate_facility(s: &Settings, chunk_x: i32, chunk_y: i32) -> ChunkLayout {
     }
     let h = s.ceiling_height;
     let t = s.wall_thickness;
-    let mut wall = |l: &mut ChunkLayout, x0: f32, y0: f32, x1: f32, y1: f32| {
+    let wall = |l: &mut ChunkLayout, x0: f32, y0: f32, x1: f32, y1: f32| {
         let along_x = (y1 - y0).abs() < 0.01;
         l.walls.push(if along_x {
             bx((x0 + x1) * 0.5, y0, h * 0.5, (x1 - x0).abs() + t, t, h)
@@ -674,8 +678,8 @@ pub fn generate_chunk(s: &Settings, chunk_x: i32, chunk_y: i32, shift: i32) -> C
     if rng.next_unit() < s.room_chance && n >= 3 {
         let rw = 2 + rng.next_int(2);
         let rd = 2 + rng.next_int(2);
-        let rx = rng.next_int(1.max(n - rw));
-        let ry = rng.next_int(1.max(n - rd));
+        let rx = rng.next_int(1i32.max(n - rw));
+        let ry = rng.next_int(1i32.max(n - rd));
         open_room(&mut h, &mut v, rx, ry, rw, rd);
     }
 
@@ -690,8 +694,8 @@ pub fn generate_chunk(s: &Settings, chunk_x: i32, chunk_y: i32, shift: i32) -> C
             let long3 = room_rng.next_unit() < 0.4;
             let rw = if wide && long3 { 3 } else { 2 };
             let rd = if !wide && long3 { 3 } else { 2 };
-            let rx = room_rng.next_int(1.max(n - rw + 1));
-            let ry = room_rng.next_int(1.max(n - rd + 1));
+            let rx = room_rng.next_int(1i32.max(n - rw + 1));
+            let ry = room_rng.next_int(1i32.max(n - rd + 1));
             if !make {
                 continue;
             }
@@ -710,7 +714,7 @@ pub fn generate_chunk(s: &Settings, chunk_x: i32, chunk_y: i32, shift: i32) -> C
             return 0;
         }
         if a != b {
-            let door_x = 1.max(r - 1);
+            let door_x = 1i32.max(r - 1);
             let north = (ay == r && by == r + 1) || (ay == r + 1 && by == r);
             let door = ax == bx_ && (ax == door_x || ax == -door_x) && north;
             return if door { 0 } else { 1 };

@@ -30,10 +30,19 @@ jobs:
         with:
           workspaces: rust/noclip-level
       - name: Clippy
-        run: cargo clippy --release -- -D warnings
+        run: |
+          set -o pipefail
+          if ! cargo clippy --release --message-format=short -- -D warnings 2>&1 | tee clippy.log; then
+            grep -E '(error|warning)(\[|:)' clippy.log | head -30 | while IFS= read -r l; do echo "::error title=Clippy::$l"; done
+            exit 1
+          fi
       - name: Build both
         run: |
-          cargo build --release
+          set -o pipefail
+          if ! cargo build --release --message-format=short 2>&1 | tee build.log; then
+            grep -E 'error(\[|:)|panicked' build.log | head -30 | while IFS= read -r l; do echo "::error title=Build::$l"; done
+            exit 1
+          fi
           g++ -std=c++20 -O2 -o ../../dump-cpp tests/cpp/dump.cpp ../../Gem/Source/Level/Level0Layout.cpp
       - name: Compare every chunk
         run: |
