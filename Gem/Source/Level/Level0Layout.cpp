@@ -3654,6 +3654,166 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 44, the wiki's "Corroding Retail Outlet": an empty outlet of many rooms, harder to find your way in the
+        // farther you go from where you started. World space: 32 m blocks, a 6 m concourse along each block's west and
+        // south sides, four shops in the rest (13 m square, their fronts on the concourses: glass, a doorway, an empty
+        // sign band). A black, coal-like acid lies about in puddles, eating the place (it burns you to stand in) and
+        // giving off black steam; it has eaten holes through some shop walls. Some lights still buzz; some shops are
+        // dark. Some windows show the Frontrooms. Now and then a metal door: out to Level 9 or Level 11.
+        // Kinds: 95 storefront, 96 acid puddle, 97 black steam, 98 Frontrooms window.
+        void BuildRetailOutlet(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_clutter.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            layout.m_placed.clear();
+            layout.m_walkables.clear();
+            layout.m_blockers.clear();
+            layout.m_water.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float h = settings.m_ceilingHeight, Pi = 3.1415927f, P = 1.5707963f;
+            constexpr float B = 32.0f, Con = 6.0f, Shop = 13.0f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto put = [&](const char* name, float x, float y, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y)) { layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, 0.0f }, yaw, k }); }
+            };
+            auto place = [&](int kind, float x, float y, float yaw) { if (inChunk(x, y)) { layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, kind }); } };
+            auto box = [&](float x0, float y0, float x1, float y1, float z0, float z1)
+            {
+                const float x = (x0 + x1) * 0.5f, y = (y0 + y1) * 0.5f;
+                if (inChunk(x, y) && x1 - x0 > 0.02f && y1 - y0 > 0.02f) { layout.m_walls.push_back(Box{ x, y, (z0 + z1) * 0.5f, x1 - x0, y1 - y0, z1 - z0 }); }
+            };
+            // A wall line in 1 m pieces (so each piece sits in one chunk), with gaps.
+            auto wall = [&](float xa, float ya, float xb, float yb, std::initializer_list<std::pair<float, float>> gaps)
+            {
+                const bool alongX = std::fabs(yb - ya) < 1.0e-3f;
+                const float a = alongX ? std::min(xa, xb) : std::min(ya, yb), b = alongX ? std::max(xa, xb) : std::max(ya, yb);
+                for (float t = a; t < b - 1.0e-3f; t += 1.0f)
+                {
+                    const float t1 = std::min(b, t + 1.0f), m = (t + t1) * 0.5f;
+                    bool open = false;
+                    for (const auto& g : gaps) { if (std::fabs(m - g.first) < g.second * 0.5f) { open = true; } }
+                    if (open) { continue; }
+                    if (alongX) { box(t, ya - 0.15f, t1, ya + 0.15f, 0.0f, h); }
+                    else { box(xa - 0.15f, t, xa + 0.15f, t1, 0.0f, h); }
+                }
+            };
+            auto light = [&](float x, float y, float dark, uint64_t hsh)
+            {
+                if (!inChunk(x, y)) { return; }
+                const float r = Unit(hsh);
+                if (r < dark) { return; }
+                layout.m_lights.push_back(Light{ Point{ x, y, h }, r < dark + 0.3f ? LightState::Flickering : LightState::Working });
+            };
+            for (int bx = static_cast<int>(std::floor(cx0 / B)); static_cast<float>(bx) * B < cx1; ++bx)
+            {
+                for (int by = static_cast<int>(std::floor(cy0 / B)); static_cast<float>(by) * B < cy1; ++by)
+                {
+                    const float X0 = static_cast<float>(bx) * B, Y0 = static_cast<float>(by) * B;
+                    const uint64_t g = Hash(settings.m_seed, TagZone, bx, by, 440);
+                    const float far = std::min(1.0f, std::hypot(X0 + 16.0f, Y0 + 16.0f) / 500.0f); // the farther, the stranger
+                    // The concourses: lit (mostly); farther out, now and then walled off into a dead end.
+                    for (float t = 4.0f; t < B; t += 8.0f)
+                    {
+                        light(X0 + 3.0f, Y0 + t, 0.15f + 0.3f * far, Hash(settings.m_seed, TagLight, bx, by, static_cast<int>(t)));
+                        light(X0 + t, Y0 + 3.0f, 0.15f + 0.3f * far, Hash(settings.m_seed, TagLight, bx, by, 100 + static_cast<int>(t)));
+                    }
+                    if (bx != 0 || by != 0)
+                    {
+                        if (Unit(Mix(g ^ 1)) < 0.35f * far) { wall(X0, Y0 + Con * 0.5f - 3.0f, X0, Y0 + Con * 0.5f + 3.0f, {}); }
+                        if (Unit(Mix(g ^ 2)) < 0.35f * far) { wall(X0 + Con * 0.5f - 3.0f, Y0, X0 + Con * 0.5f + 3.0f, Y0, {}); }
+                    }
+                    // A metal door out, in a concourse's wall (the shops' side walls on the concourse).
+                    if (Unit(Mix(g ^ 3)) < 0.04f && inChunk(X0 + Con, Y0 + Con + 3.0f))
+                    {
+                        layout.m_exits.push_back(ChunkLayout::Exit{ Point{ X0 + Con + 0.15f, Y0 + Con + 3.0f, 0.0f }, P, 0, 0.0f, 0.0f });
+                    }
+                    // The four shops.
+                    for (int sx = 0; sx < 2; ++sx)
+                    {
+                        for (int sy = 0; sy < 2; ++sy)
+                        {
+                            const float x0 = X0 + Con + static_cast<float>(sx) * Shop, y0 = Y0 + Con + static_cast<float>(sy) * Shop;
+                            const float x1 = x0 + Shop, y1 = y0 + Shop, mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f;
+                            const uint64_t s = Mix(g ^ (10 + sx * 2 + sy));
+                            const bool south = sy == 0; // its front on this block's south concourse, or the next block's
+                            const float fy = south ? y0 : y1;
+                            // The front: the storefront model, solid either side of its doorway, wall above the band.
+                            place(95, mx, fy, south ? Pi : 0.0f);
+                            if (inChunk(mx, fy))
+                            {
+                                layout.m_blockers.push_back(Box{ mx - 3.6f, fy, 1.5f, 4.8f, 0.3f, 3.0f });
+                                layout.m_blockers.push_back(Box{ mx + 3.6f, fy, 1.5f, 4.8f, 0.3f, 3.0f });
+                            }
+                            box(x0, fy - 0.15f, mx - 6.0f, fy + 0.15f, 0.0f, h);
+                            box(mx + 6.0f, fy - 0.15f, x1, fy + 0.15f, 0.0f, h);
+                            if (h > 3.0f) { box(mx - 6.0f, fy - 0.15f, mx + 6.0f, fy + 0.15f, 3.0f, h); }
+                            // Its other walls; the acid has eaten through some of them.
+                            const float hole = Unit(Mix(s ^ 1)) < 0.25f ? 2.0f + 2.0f * Unit(Mix(s ^ 2)) : 0.0f;
+                            if (sx == 0) { wall(x0, y0, x0, y1, {}); }
+                            wall(x1, y0, x1, y1, { { my + (Unit(Mix(s ^ 3)) - 0.5f) * 6.0f, hole } });
+                            if (sy == 0) { wall(x0, y1, x1, y1, { { mx + (Unit(Mix(s ^ 4)) - 0.5f) * 6.0f, hole * 0.8f } }); }
+                            // What it sold, left behind.
+                            const float kind = Unit(Mix(s ^ 5));
+                            const float facing = south ? 0.0f : Pi;
+                            if (kind < 0.25f)
+                            {
+                                for (float rx = x0 + 2.5f; rx < x1 - 1.5f; rx += 2.5f)
+                                {
+                                    for (float ry = y0 + 3.0f; ry < y1 - 2.5f; ry += 3.0f) { if (Unit(Mix(s ^ static_cast<uint64_t>(rx * 9.0f + ry))) < 0.7f) { put("ClothesRack", rx, ry, 0.0f); } }
+                                }
+                                put("Mannequin", mx - 4.0f, south ? y0 + 1.5f : y1 - 1.5f, facing);
+                                put("MannequinTorso", mx + 4.0f, south ? y0 + 1.5f : y1 - 1.5f, facing);
+                            }
+                            else if (kind < 0.5f)
+                            {
+                                for (float rx = x0 + 2.0f; rx < x1 - 1.0f; rx += 3.0f)
+                                {
+                                    for (float ry = y0 + 2.5f; ry < y1 - 2.0f; ry += 1.2f) { put(Unit(Mix(s ^ static_cast<uint64_t>(rx * 3.0f + ry * 5.0f))) < 0.5f ? "StoreShelf" : "SnackShelf", rx, ry, P); }
+                                }
+                                put("ShoppingCart", mx, south ? y0 + 1.2f : y1 - 1.2f, 0.7f);
+                                put("CheckoutCounter", x1 - 2.0f, south ? y0 + 1.5f : y1 - 1.5f, facing);
+                            }
+                            else if (kind < 0.65f)
+                            {
+                                put("TvStack", x0 + 0.6f, my, -P);
+                                put("FlatTvStand", x1 - 0.6f, my, P);
+                                put("CrtMonitorPile", mx, south ? y1 - 0.6f : y0 + 0.6f, south ? Pi : 0.0f);
+                                put("CheckoutCounter", mx, my, facing);
+                            }
+                            else
+                            {
+                                put("CardboardBoxes", x0 + 1.0f, south ? y1 - 1.0f : y0 + 1.0f, 0.0f);
+                                put("FallenCeilingTiles", mx, my, Unit(Mix(s ^ 6)) * 6.28f);
+                                put("ShelvingRack", x1 - 0.6f, my, P);
+                            }
+                            // Light (unless this one is dark), the acid, the steam, a window to the Frontrooms.
+                            if (Unit(Mix(s ^ 7)) > 0.25f + 0.25f * far) { light(mx, my, 0.0f, Mix(s ^ 8)); }
+                            if (Unit(Mix(s ^ 9)) < 0.5f)
+                            {
+                                const float ax = x0 + 2.5f + 8.0f * Unit(Mix(s ^ 10)), ay = y0 + 2.5f + 8.0f * Unit(Mix(s ^ 11));
+                                place(96, ax, ay, Unit(Mix(s ^ 12)) * 6.28f);
+                                if (inChunk(ax, ay)) { layout.m_water.push_back(Box{ ax, ay, 0.0f, 3.0f, 3.0f, 0.2f }); } // it burns to stand in
+                                if (Unit(Mix(s ^ 13)) < 0.6f) { place(97, ax, ay, Unit(Mix(s ^ 14)) * 6.28f); }
+                            }
+                            if (Unit(Mix(s ^ 15)) < 0.22f)
+                            {
+                                const float wy = south ? y1 - 0.15f : y0 + 0.15f; // on the back wall, looking out
+                                place(98, mx + (Unit(Mix(s ^ 16)) - 0.5f) * 6.0f, wy, south ? Pi : 0.0f);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Level 43, the wiki's "Water World": an endless aquarium theme park, its zones one after another going north.
         // The park (y < 240): bright day, quiet, sidewalks on a 24 m grid that loop round, benches, lamp posts, bins,
         // food stands, restrooms, signposts pointing every way, swings and slides, now and then a broken Ferris wheel.
@@ -6102,6 +6262,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 37)
+        {
+            BuildRetailOutlet(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 36)
         {

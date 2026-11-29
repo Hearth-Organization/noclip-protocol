@@ -1025,8 +1025,9 @@ namespace NoclipProtocol
                 AZ::TransformBus::Event(m_groundCollider, &AZ::TransformBus::Events::SetWorldTranslation, at);
             }
         }
-        // Level 41's tar is boiling: in it, it burns (wading a little, swimming more, under it fast).
-        if (m_settings.m_scene == 34)
+        // Level 41's tar is boiling: in it, it burns (wading a little, swimming more, under it fast). Level 44's acid
+        // puddles burn too (only ever ankle-deep).
+        if (m_settings.m_scene == 34 || m_settings.m_scene == 37)
         {
             if (auto* registry = AZ::SettingsRegistry::Get())
             {
@@ -1538,7 +1539,7 @@ namespace NoclipProtocol
         }
         // Outdoors the pillars are landmarks: trees, houses and street lamps (Tripo3D models), not boxes.
         // The trees, houses and lamps must all be there; the grass is spawned only where its prefab is (else bare lawn).
-        bool landmarks = IsOutdoors() || m_settings.m_scene == 11 || m_settings.m_scene == 15 || m_settings.m_scene == 19 || m_settings.m_scene == 27 || m_settings.m_scene == 28 || m_settings.m_scene == 30 || m_settings.m_scene == 33; // and the indoor scenes' models
+        bool landmarks = IsOutdoors() || m_settings.m_scene == 11 || m_settings.m_scene == 15 || m_settings.m_scene == 19 || m_settings.m_scene == 27 || m_settings.m_scene == 28 || m_settings.m_scene == 30 || m_settings.m_scene == 33 || m_settings.m_scene == 37; // and the indoor scenes' models
         for (int i = 0; i < 5; ++i)
         {
             landmarks = landmarks && m_landmarkAssets[i].IsReady();
@@ -1564,7 +1565,7 @@ namespace NoclipProtocol
                 // outdoors a pillar becomes a tree or a shed; not where the level's pillars are columns or rails (the
                 // spring cavern's rock, the car park's columns, the airport, Level 38's roof rails)
                 const int scene = m_settings.m_scene;
-                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && scene != 36 && !layout.m_roofed)
+                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && scene != 36 && scene != 37 && !layout.m_roofed)
                 {
                     const AZ::u64 h = m_settings.m_seed ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cx)) * 0x9E3779B97F4A7C15ull)
                                     ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cy)) * 0xC2B2AE3D27D4EB4Full);
@@ -1977,7 +1978,7 @@ namespace NoclipProtocol
         {
             asset = {};
         }
-        if (IsOutdoors() || AZStd::string(level.m_name) == "Attic Floorboards" || AZStd::string(level.m_name) == "The Petrified Garden" || AZStd::string(level.m_name) == "The Bunker Springs" || AZStd::string(level.m_name) == "An Empty Car Park" || AZStd::string(level.m_name) == "Timeless Airport" || AZStd::string(level.m_name) == "Roller Rockin' Pizza!")
+        if (IsOutdoors() || AZStd::string(level.m_name) == "Attic Floorboards" || AZStd::string(level.m_name) == "The Petrified Garden" || AZStd::string(level.m_name) == "The Bunker Springs" || AZStd::string(level.m_name) == "An Empty Car Park" || AZStd::string(level.m_name) == "Timeless Airport" || AZStd::string(level.m_name) == "Roller Rockin' Pizza!" || AZStd::string(level.m_name) == "Corroding Retail Outlet")
         {
             static const char* const landmarks[LandmarkCount] = { "prefabs/landmarks/tree.spawnable", "prefabs/landmarks/house.spawnable",
                                                       "prefabs/landmarks/streetlamp.spawnable", "prefabs/landmarks/streetlamplit.spawnable",
@@ -2020,7 +2021,9 @@ namespace NoclipProtocol
                                                       "prefabs/interest/whirlpool.spawnable",
                                                       "prefabs/waterworld/domefacade.spawnable", "prefabs/waterworld/ticketbooth.spawnable", "prefabs/waterworld/foodstand.spawnable",
                                                       "prefabs/waterworld/restroomhut.spawnable", "prefabs/waterworld/parksign.spawnable", "prefabs/waterworld/ferriswheel.spawnable",
-                                                      "prefabs/waterworld/bigtank.spawnable", "prefabs/waterworld/piperun.spawnable" };
+                                                      "prefabs/waterworld/bigtank.spawnable", "prefabs/waterworld/piperun.spawnable",
+                                                      "prefabs/outlet/storefront.spawnable", "prefabs/outlet/acidpuddle.spawnable", "prefabs/outlet/blacksteam.spawnable",
+                                                      "prefabs/outlet/frontwindow.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -2107,6 +2110,10 @@ namespace NoclipProtocol
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
+        }
+        else if (AZStd::string(level.m_name) == "Corroding Retail Outlet")
+        {
+            m_settings.m_scene = 37; // Level 44 (Level0Layout BuildRetailOutlet): the shops, the concourses, the acid
         }
         else if (AZStd::string(level.m_name) == "Water World")
         {
@@ -3568,7 +3575,7 @@ namespace NoclipProtocol
                 };
                 int to = exit.m_kind == 5 ? 9 + static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 48.0f) + std::floor(exit.m_at.m_y / 48.0f))) % 3 // Level 40's revolving door: Level 9, 10 or 11
                        : exit.m_kind == 3 ? (from * 7 + 13) % 100 // fallen off the world: somewhere else
-                       : exit.m_kind == 0 ? (m_settings.m_scene == 33 ? 0 : AZStd::min(from + 1, Catalog::LevelCount - 1)) // Level 40's employee door: Level 0
+                       : exit.m_kind == 0 ? (m_settings.m_scene == 33 ? 0 : m_settings.m_scene == 37 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 32.0f))) % 2 ? 11 : 9) : AZStd::min(from + 1, Catalog::LevelCount - 1)) // Level 40's employee door: Level 0
                        : exit.m_kind == 1 ? nextWith(6, AZStd::min(from + 2, Catalog::LevelCount - 1))
                                           : (from < 37 ? 37 : nextWith(5, 37));
                 if (from == Catalog::LevelCount - 1 && exit.m_kind == 0)
