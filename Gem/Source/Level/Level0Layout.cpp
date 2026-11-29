@@ -3654,6 +3654,237 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 45, the wiki's "Abyss Inc.": skyscrapers floating in an ink-black void, 33 round a central one in rings;
+        // you walk one storey of each (offices, everything in them a useless foam sculpture), and the fire escapes are the
+        // only way from one to the next. Step off and you fall into the abyss (and are somewhere else). The towers near
+        // the middle have power; the outer ones black out. Birds drift in the void, dotted with yellow light like stars.
+        // The central tower's lift lobby has the door out. Kinds: 99 tower, 100 central tower, 101 fire escape, 102 bird.
+        namespace Abyss
+        {
+            struct Tower { float x, y, hw; int ring; };
+            struct Escape { float x0, y0, x1, y1; };
+            inline const std::vector<Tower>& Towers()
+            {
+                static const std::vector<Tower> towers = []
+                {
+                    std::vector<Tower> t{ { 0.0f, 0.0f, 30.0f, 0 } };
+                    const int counts[3] = { 8, 12, 13 };
+                    const float radii[3] = { 120.0f, 230.0f, 340.0f }, offsets[3] = { 0.39f, 0.13f, 0.27f };
+                    for (int r = 0; r < 3; ++r)
+                    {
+                        for (int k = 0; k < counts[r]; ++k)
+                        {
+                            const float a = offsets[r] + 6.2831853f * static_cast<float>(k) / static_cast<float>(counts[r]);
+                            t.push_back({ std::cos(a) * radii[r], std::sin(a) * radii[r], 20.0f, r + 1 });
+                        }
+                    }
+                    return t;
+                }();
+                return towers;
+            }
+            // Where a tower's fire-escape door toward a point is: the middle of the side that faces it.
+            inline void Door(const Tower& t, float tx, float ty, float& x, float& y)
+            {
+                const float dx = tx - t.x, dy = ty - t.y;
+                if (std::fabs(dx) > std::fabs(dy)) { x = t.x + (dx > 0.0f ? t.hw : -t.hw); y = t.y; }
+                else { x = t.x; y = t.y + (dy > 0.0f ? t.hw : -t.hw); }
+            }
+            inline const std::vector<Escape>& Escapes()
+            {
+                static const std::vector<Escape> escapes = []
+                {
+                    const std::vector<Tower>& t = Towers();
+                    std::vector<std::pair<int, int>> pairs;
+                    for (int i = 1; i < static_cast<int>(t.size()); ++i)
+                    {
+                        // to the next tower round its ring (the towers are listed ring by ring), and inward to the
+                        // nearest tower of the ring inside it
+                        int first = i, last = i;
+                        while (first > 1 && t[first - 1].ring == t[i].ring) { --first; }
+                        while (last + 1 < static_cast<int>(t.size()) && t[last + 1].ring == t[i].ring) { ++last; }
+                        pairs.push_back({ i, i == last ? first : i + 1 });
+                        int in = -1;
+                        float bestIn = 1.0e9f;
+                        for (int j = 0; j < static_cast<int>(t.size()); ++j)
+                        {
+                            const float d = std::hypot(t[j].x - t[i].x, t[j].y - t[i].y);
+                            if (t[j].ring == t[i].ring - 1 && d < bestIn) { bestIn = d; in = j; }
+                        }
+                        if (in >= 0) { pairs.push_back({ i, in }); }
+                    }
+                    std::vector<Escape> e;
+                    for (const auto& [i, j] : pairs)
+                    {
+                        float ax, ay, bx, by;
+                        Door(t[i], t[j].x, t[j].y, ax, ay);
+                        Door(t[j], t[i].x, t[i].y, bx, by);
+                        e.push_back({ ax, ay, bx, by });
+                    }
+                    return e;
+                }();
+                return escapes;
+            }
+        }
+
+        void BuildAbyssInc(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            layout.m_pools.clear();
+            layout.m_water.clear();
+            layout.m_walkables.clear();
+            layout.m_sidewalks.clear();
+            layout.m_blockers.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float Pi = 3.1415927f, P = 1.5707963f;
+            constexpr float Storey = 3.8f, Patch = 4.0f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto clip = [&](float& x0, float& y0, float& x1, float& y1)
+            {
+                x0 = std::max(x0, cx0); x1 = std::min(x1, cx1); y0 = std::max(y0, cy0); y1 = std::min(y1, cy1);
+                return x1 - x0 > 0.01f && y1 - y0 > 0.01f;
+            };
+            auto put = [&](const char* name, float x, float y, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y)) { layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, 0.0f }, yaw, k }); }
+            };
+            auto solid = [&](float x0, float y0, float x1, float y1)
+            {
+                if (clip(x0, y0, x1, y1)) { layout.m_blockers.push_back(Box{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, Storey * 0.5f, x1 - x0, y1 - y0, Storey }); }
+            };
+            layout.m_floorParts.push_back(Box{ (cx0 + cx1) * 0.5f, (cy0 + cy1) * 0.5f, -400.0f, 0.1f, 0.1f, 0.05f }); // a chunk of nothing but void
+            const std::vector<Abyss::Tower>& towers = Abyss::Towers();
+            for (size_t ti = 0; ti < towers.size(); ++ti)
+            {
+                const Abyss::Tower& t = towers[ti];
+                if (t.x + t.hw < cx0 || t.x - t.hw > cx1 || t.y + t.hw < cy0 || t.y - t.hw > cy1) { continue; }
+                const uint64_t g = Hash(settings.m_seed, TagZone, static_cast<int>(ti), t.ring, 450);
+                if (inChunk(t.x, t.y)) { layout.m_placed.push_back({ Point{ t.x, t.y, 0.0f }, 0.0f, ti == 0 ? 100 : 99 }); }
+                // Its floor, and its glass walls (open at each side's middle, where the fire escapes come in).
+                float fx0 = t.x - t.hw, fy0 = t.y - t.hw, fx1 = t.x + t.hw, fy1 = t.y + t.hw;
+                if (clip(fx0, fy0, fx1, fy1))
+                {
+                    const Box b{ (fx0 + fx1) * 0.5f, (fy0 + fy1) * 0.5f, -0.15f, fx1 - fx0, fy1 - fy0, 0.3f };
+                    layout.m_floorParts.push_back(b);
+                    layout.m_walkables.push_back(b);
+                }
+                const float door = ti == 0 ? 1.5f : 1.2f;
+                for (float s : { -1.0f, 1.0f })
+                {
+                    solid(t.x - t.hw, t.y + s * t.hw - 0.12f, t.x - door, t.y + s * t.hw + 0.12f);
+                    solid(t.x + door, t.y + s * t.hw - 0.12f, t.x + t.hw, t.y + s * t.hw + 0.12f);
+                    solid(t.x + s * t.hw - 0.12f, t.y - t.hw, t.x + s * t.hw + 0.12f, t.y - door);
+                    solid(t.x + s * t.hw - 0.12f, t.y + door, t.x + s * t.hw + 0.12f, t.y + t.hw);
+                }
+                // The offices: desks in rows, cubicle walls, plants, water coolers (all foam); the cross through the
+                // middle kept clear from door to door.
+                for (float ox = -t.hw + 4.0f; ox < t.hw - 3.0f; ox += 6.0f)
+                {
+                    for (float oy = -t.hw + 4.0f; oy < t.hw - 3.0f; oy += 6.0f)
+                    {
+                        if (std::fabs(ox) < 3.5f || std::fabs(oy) < 3.5f) { continue; }
+                        if (ti == 0 && std::fabs(ox) < 7.0f && oy < -5.0f && oy > -19.0f) { continue; } // the lift lobby
+                        const uint64_t c = Mix(g ^ static_cast<uint64_t>((ox + 100.0f) * 31.0f + (oy + 100.0f) * 7.0f));
+                        const float x = t.x + ox, y = t.y + oy, roll = Unit(c);
+                        if (roll < 0.55f)
+                        {
+                            put("OfficeDesk", x, y, 0.0f);
+                            put("OfficeChair", x, y - 0.9f, 0.0f);
+                            put("FlatMonitor", x, y, Pi);
+                            if (Unit(Mix(c ^ 1)) < 0.5f) { put("CubicleWall", x, y + 1.2f, 0.0f); }
+                        }
+                        else if (roll < 0.65f) { put("WaterCooler", x, y, 0.0f); }
+                        else if (roll < 0.78f) { put("OfficePlant", x, y, 0.0f); }
+                        else if (roll < 0.86f) { put("Photocopier", x, y, 0.0f); }
+                        else if (roll < 0.93f) { put("FilingCabinet", x, y, 0.0f); }
+                    }
+                }
+                // Power: steady near the middle; out in the outer rings, blackouts.
+                const float dark = t.ring <= 1 ? 0.0f : t.ring == 2 ? 0.3f : 0.6f;
+                for (float lx = -t.hw + 4.0f; lx < t.hw; lx += 8.0f)
+                {
+                    for (float ly = -t.hw + 4.0f; ly < t.hw; ly += 8.0f)
+                    {
+                        const float x = t.x + lx, y = t.y + ly;
+                        if (!inChunk(x, y)) { continue; }
+                        const float r = Unit(Hash(settings.m_seed, TagLight, static_cast<int>(x), static_cast<int>(y), 451));
+                        if (r < dark) { continue; }
+                        layout.m_lights.push_back(Light{ Point{ x, y, Storey }, r < dark + 0.2f + 0.2f * static_cast<float>(t.ring >= 2) ? LightState::Flickering : LightState::Working });
+                        layout.m_lit = true;
+                    }
+                }
+                if (ti == 0)
+                {
+                    // The central tower's lift lobby, and its door out.
+                    solid(-4.0f, -16.0f, 4.0f, -8.0f);
+                    put("ElevatorDoors", -2.0f, -16.15f, Pi);
+                    put("ElevatorDoors", 2.0f, -16.15f, Pi);
+                    put("ReceptionDesk", 0.0f, -22.0f, 0.0f);
+                    if (inChunk(0.0f, -7.85f)) { layout.m_exits.push_back(ChunkLayout::Exit{ Point{ 0.0f, -7.85f, 0.0f }, Pi, 0, 0.0f, 0.0f }); }
+                }
+            }
+            // The fire escapes: walkways from door to door, across the void.
+            const std::vector<Abyss::Escape>& escapes = Abyss::Escapes();
+            for (const Abyss::Escape& e : escapes)
+            {
+                const float dx = e.x1 - e.x0, dy = e.y1 - e.y0, len = std::hypot(dx, dy);
+                if (len < 0.5f) { continue; }
+                const float ux = dx / len, uy = dy / len, yaw = std::atan2(-dx, dy);
+                for (float d = 0.0f; d < len; d += 4.0f)
+                {
+                    const float x = e.x0 + ux * d, y = e.y0 + uy * d;
+                    if (inChunk(x, y)) { layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, 101 }); }
+                }
+                for (float d = 0.0f; d <= len; d += 0.8f)
+                {
+                    const float x = e.x0 + ux * d, y = e.y0 + uy * d;
+                    float b0 = x - 1.05f, b1 = y - 1.05f, b2 = x + 1.05f, b3 = y + 1.05f;
+                    if (inChunk(x, y) && clip(b0, b1, b2, b3)) { layout.m_walkables.push_back(Box{ (b0 + b2) * 0.5f, (b1 + b3) * 0.5f, -0.05f, b2 - b0, b3 - b1, 0.1f }); }
+                }
+            }
+            // The void: wherever there is no tower and no fire escape, fall 12 m and you are somewhere else.
+            auto nearEscape = [&](float x, float y)
+            {
+                for (const Abyss::Escape& e : escapes)
+                {
+                    const float dx = e.x1 - e.x0, dy = e.y1 - e.y0, l2 = dx * dx + dy * dy;
+                    const float t = l2 > 0.0f ? std::clamp(((x - e.x0) * dx + (y - e.y0) * dy) / l2, 0.0f, 1.0f) : 0.0f;
+                    if (std::hypot(x - (e.x0 + dx * t), y - (e.y0 + dy * t)) < 3.2f) { return true; }
+                }
+                return false;
+            };
+            for (int px = static_cast<int>(std::floor(cx0 / Patch)); static_cast<float>(px) * Patch < cx1; ++px)
+            {
+                for (int py = static_cast<int>(std::floor(cy0 / Patch)); static_cast<float>(py) * Patch < cy1; ++py)
+                {
+                    const float x = (static_cast<float>(px) + 0.5f) * Patch, y = (static_cast<float>(py) + 0.5f) * Patch;
+                    bool inTower = false;
+                    for (const Abyss::Tower& t : towers) { if (std::fabs(x - t.x) < t.hw + 2.0f && std::fabs(y - t.y) < t.hw + 2.0f) { inTower = true; break; } }
+                    if (inTower || !inChunk(x, y) || nearEscape(x, y)) { continue; }
+                    layout.m_exits.push_back(ChunkLayout::Exit{ Point{ x, y, 0.0f }, 0.0f, 3, Patch * 0.5f, Patch * 0.5f });
+                }
+            }
+            // Birds drifting in the void, glowing like stars.
+            for (int k = 0; k < 3; ++k)
+            {
+                const uint64_t b = Hash(settings.m_seed, TagProp, baseX, baseY, 452 + k);
+                const float x = cx0 + (cx1 - cx0) * Unit(Mix(b ^ 1)), y = cy0 + (cy1 - cy0) * Unit(Mix(b ^ 2));
+                bool inTower = false;
+                for (const Abyss::Tower& t : towers) { if (std::fabs(x - t.x) < t.hw + 3.0f && std::fabs(y - t.y) < t.hw + 3.0f) { inTower = true; } }
+                if (!inTower) { layout.m_placed.push_back({ Point{ x, y, -40.0f + 110.0f * Unit(Mix(b ^ 3)) }, Unit(Mix(b ^ 4)) * 6.28f, 102 }); }
+            }
+            (void)P;
+        }
+
         // Level 44, the wiki's "Corroding Retail Outlet": an empty outlet of many rooms, harder to find your way in the
         // farther you go from where you started. World space: 32 m blocks, a 6 m concourse along each block's west and
         // south sides, four shops in the rest (13 m square, their fronts on the concourses: glass, a doorway, an empty
@@ -6262,6 +6493,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 38)
+        {
+            BuildAbyssInc(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 37)
         {

@@ -71,7 +71,7 @@ namespace NoclipProtocol::Catalog
         { 42, "a place of interest", true, 3, 3, 3, 0x8000000u, { 0.72f, 0.58f, 1.00f }, "Islands over an abyss", 2, { 0.026f, 0.022f, 0.036f }, 650.0f },
         { 43, "Water World", true, 3, 1, 3, 0x10061u, { 1.00f, 0.93f, 0.80f }, "Floods; fish things", 0, { 0.620f, 0.680f, 0.760f }, 400.0f },
         { 44, "Corroding Retail Outlet", true, 1, 2, 4, 0x40u, { 1.00f, 0.93f, 0.80f }, "Corrosive black fluid; moans above the ceiling", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
-        { 45, "Abyss Inc.", true, 6, 3, 4, 0x800u, { 1.00f, 0.70f, 0.40f }, "Fall and you're gone; blackouts in the outer towers", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
+        { 45, "Abyss Inc.", true, 3, 3, 4, 0x800u, { 1.00f, 0.70f, 0.40f }, "Fall and you're gone; blackouts in the outer towers", 2, { 0.000f, 0.000f, 0.001f }, 700.0f },
         { 46, "Arabian Desert", true, 3, 0, 3, 0x20u, { 1.00f, 0.93f, 0.80f }, "Scorching days, freezing nights, sandstorms", 0, { 0.620f, 0.680f, 0.760f }, 400.0f },
         { 47, "The Adderwood", true, 3, 2, 4, 0x8020u, { 0.55f, 0.70f, 1.00f }, "Wolves howl; never hurt a snake", 2, { 0.044f, 0.046f, 0.048f }, 60.0f },
         { 48, "The Sunset Beach", true, 3, 0, 1, 0x0u, { 1.00f, 0.70f, 0.40f }, "Calm; strange bright animals", 1, { 0.700f, 0.720f, 0.750f }, 320.0f },

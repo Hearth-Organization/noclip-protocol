@@ -183,6 +183,7 @@ namespace NoclipProtocol::Level0
         std::vector<Box> m_floorParts;    // the floor in pieces round a hole (stairs, water); empty: m_floor whole
         bool m_hasSlabs = true;           // false: no floor or ceiling (the empty chunks around the intro facility)
         bool m_roofed = false;        // an indoor part of an outdoor level (Level 38's folded rooms): ceiling and lights after all
+        bool m_lit = false;           // outdoors, but its lights drawn (no ceiling): Level 45's towers, whose ceilings are their models
         std::vector<Box> m_frames;        // Breach 4-A's hazard-striped frame (columns and lintel)
         std::vector<Box> m_voids;         // the breach itself where it is not a way out (Level 0's end of Breach 4-A)
         std::vector<Box> m_screens;       // glowing terminal screens

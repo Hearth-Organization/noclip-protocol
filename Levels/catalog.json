@@ -1571,7 +1571,7 @@
       "number": 45,
       "name": "Abyss Inc.",
       "kind": "fan",
-      "layout": "stairs",
+      "layout": "outdoor",
       "look": "skyscraper interiors in an ink-black void, styrofoam furniture, fire escapes between towers, yellow glowing birds",
       "light": "dark",
       "danger": 4,
@@ -1595,7 +1595,15 @@
         0.7,
         0.4
       ],
-      "outdoor": null
+      "outdoor": {
+        "mood": 2,
+        "fog_color": [
+          0.0,
+          0.0,
+          0.001
+        ],
+        "fog_distance": 700.0
+      }
     },
     {
       "number": 46,

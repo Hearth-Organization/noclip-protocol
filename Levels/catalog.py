@@ -204,7 +204,7 @@ WIKI = [
  (42, "a place of interest", "outdoor", "dim violet light with no source: a black pier in fog, dry plains with floating grey pillars, a black ocean", "dark", 3, ["Watcher"], "Islands over an abyss"),
  (43, "Water World", "outdoor", "a sunny park, a dim aquarium, orange stone halls, then a flooded zone", "normal", 3, ["Hound", "Smiler", "Diver", "Wretch"], "Floods; fish things"),
  (44, "Corroding Retail Outlet", "halls", "a dead retail outlet eaten by acid, half-working buzzing lights, windows showing the Frontrooms", "dim", 4, ["Wretch"], "Corrosive black fluid; moans above the ceiling"),
- (45, "Abyss Inc.", "stairs", "skyscraper interiors in an ink-black void, styrofoam furniture, fire escapes between towers, yellow glowing birds", "dark", 4, ["Deathmoth"], "Fall and you're gone; blackouts in the outer towers"),
+ (45, "Abyss Inc.", "outdoor", "skyscraper interiors in an ink-black void, styrofoam furniture, fire escapes between towers, yellow glowing birds", "dark", 4, ["Deathmoth"], "Fall and you're gone; blackouts in the outer towers"),
  (46, "Arabian Desert", "outdoor", "a hot sand desert with ruins, sandstone doors and oases", "bright", 3, ["Hound"], "Scorching days, freezing nights, sandstorms"),
  (47, "The Adderwood", "outdoor", "old-growth forest, moss and lichen on everything, day fog, full moon and stars at night, a winding trail", "dim", 4, ["Hound", "Scarecrow"], "Wolves howl; never hurt a snake"),
  (48, "The Sunset Beach", "outdoor", "a sandy beach at endless sunset, a warm sea, luxury hotels on the shore, a tropical forest behind", "bright", 1, [], "Calm; strange bright animals"),
@@ -437,7 +437,7 @@ SURFACES = sorted({v for r in L for v in r["surfaces"].values()})
 # sun or a moon, and fog. Mood: 0 day, 1 dusk, 2 night (from the light, or the look's words). Fog: colour and how far
 # you see (meters).
 OUTDOOR_FOG = {  # by keyword in the name or look: (colour, distance)
-    "orange haze": ((0.78, 0.45, 0.18), 110.0), "grey fog": ((0.42, 0.42, 0.43), 90.0), "violet light": ((0.33, 0.27, 0.45), 650.0), "late dusk": ((0.34, 0.26, 0.32), 150.0),
+    "orange haze": ((0.78, 0.45, 0.18), 110.0), "grey fog": ((0.42, 0.42, 0.43), 90.0), "violet light": ((0.33, 0.27, 0.45), 650.0), "ink-black void": ((0.0, 0.0, 0.008), 700.0), "late dusk": ((0.34, 0.26, 0.32), 150.0),
     "white abyss": ((0.96, 0.96, 0.96), 140.0), "pale pink sky": ((0.95, 0.78, 0.82), 700.0), "windswept": ((0.42, 0.48, 0.6), 1600.0), "solar system": ((0.04, 0.04, 0.06), 1500.0), "rainforest": ((0.3, 0.34, 0.27), 70.0),
     "swamp": ((0.30, 0.34, 0.28), 45.0), "snow": ((0.85, 0.88, 0.92), 55.0), "beach": ((0.70, 0.72, 0.75), 320.0),
     "overcast": ((0.66, 0.68, 0.72), 300.0), "fog": ((0.55, 0.57, 0.60), 60.0), "void": ((0.0, 0.0, 0.0), 70.0),

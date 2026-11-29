@@ -984,7 +984,7 @@ namespace NoclipProtocol
         // (every floor there is a walkable box). It goes down once the chunk under the player is in (so there's a floor
         // to stand on), and back up as soon as the level is another.
         // (Level 37's pools; Level 38's sea)
-        const bool deep = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30 || m_settings.m_scene == 34 || m_settings.m_scene == 35; // and Level 41's tar, Level 42's abyss
+        const bool deep = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30 || m_settings.m_scene == 34 || m_settings.m_scene == 35 || m_settings.m_scene == 38; // and Level 41's tar, Level 42's and 45's abysses
         if (!m_groundCollider.IsValid())
         {
             AZ::ComponentApplicationBus::Broadcast(&AZ::ComponentApplicationRequests::EnumerateEntities, [&](AZ::Entity* entity)
@@ -1020,7 +1020,7 @@ namespace NoclipProtocol
                 AZ::Vector3 at = AZ::Vector3::CreateZero();
                 AZ::TransformBus::EventResult(at, m_groundCollider, &AZ::TransformBus::Events::GetWorldTranslation);
                 // the collider's top sits at its translation's height plus half its depth; move it by the deepest pool
-                const float drop = m_settings.m_scene == 35 ? 300.0f : 11.0f; // Level 42: the abyss has no floor at all
+                const float drop = (m_settings.m_scene == 35 || m_settings.m_scene == 38) ? 300.0f : 11.0f; // Level 42: the abyss has no floor at all
                 at.SetZ(at.GetZ() + (want ? -drop : drop));
                 AZ::TransformBus::Event(m_groundCollider, &AZ::TransformBus::Events::SetWorldTranslation, at);
             }
@@ -1565,7 +1565,7 @@ namespace NoclipProtocol
                 // outdoors a pillar becomes a tree or a shed; not where the level's pillars are columns or rails (the
                 // spring cavern's rock, the car park's columns, the airport, Level 38's roof rails)
                 const int scene = m_settings.m_scene;
-                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && scene != 36 && scene != 37 && !layout.m_roofed)
+                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && scene != 36 && scene != 37 && scene != 38 && !layout.m_roofed)
                 {
                     const AZ::u64 h = m_settings.m_seed ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cx)) * 0x9E3779B97F4A7C15ull)
                                     ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cy)) * 0xC2B2AE3D27D4EB4Full);
@@ -1676,7 +1676,7 @@ namespace NoclipProtocol
                 SpawnBox(chunk.m_tickets[PieceCeiling], layout.m_ceiling, true, 0.0f, false, 2);
             }
         }
-        for (const Level0::Light& light : IsOutdoors() && !layout.m_roofed ? AZStd::vector<Level0::Light>() : AZStd::vector<Level0::Light>(layout.m_lights.begin(), layout.m_lights.end()))
+        for (const Level0::Light& light : IsOutdoors() && !layout.m_roofed && !layout.m_lit ? AZStd::vector<Level0::Light>() : AZStd::vector<Level0::Light>(layout.m_lights.begin(), layout.m_lights.end()))
         {
             Level0::LightState state = light.m_state;
             if (state == Level0::LightState::Flickering && !m_enableFlicker)
@@ -2023,7 +2023,9 @@ namespace NoclipProtocol
                                                       "prefabs/waterworld/restroomhut.spawnable", "prefabs/waterworld/parksign.spawnable", "prefabs/waterworld/ferriswheel.spawnable",
                                                       "prefabs/waterworld/bigtank.spawnable", "prefabs/waterworld/piperun.spawnable",
                                                       "prefabs/outlet/storefront.spawnable", "prefabs/outlet/acidpuddle.spawnable", "prefabs/outlet/blacksteam.spawnable",
-                                                      "prefabs/outlet/frontwindow.spawnable" };
+                                                      "prefabs/outlet/frontwindow.spawnable",
+                                                      "prefabs/abyss/tower.spawnable", "prefabs/abyss/hqtower.spawnable", "prefabs/abyss/fireescape.spawnable",
+                                                      "prefabs/abyss/voidbird.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -2110,6 +2112,10 @@ namespace NoclipProtocol
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
+        }
+        else if (AZStd::string(level.m_name) == "Abyss Inc.")
+        {
+            m_settings.m_scene = 38; // Level 45 (Level0Layout BuildAbyssInc): towers in the void, fire escapes between them
         }
         else if (AZStd::string(level.m_name) == "Corroding Retail Outlet")
         {
@@ -3575,7 +3581,7 @@ namespace NoclipProtocol
                 };
                 int to = exit.m_kind == 5 ? 9 + static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 48.0f) + std::floor(exit.m_at.m_y / 48.0f))) % 3 // Level 40's revolving door: Level 9, 10 or 11
                        : exit.m_kind == 3 ? (from * 7 + 13) % 100 // fallen off the world: somewhere else
-                       : exit.m_kind == 0 ? (m_settings.m_scene == 33 ? 0 : m_settings.m_scene == 37 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 32.0f))) % 2 ? 11 : 9) : AZStd::min(from + 1, Catalog::LevelCount - 1)) // Level 40's employee door: Level 0
+                       : exit.m_kind == 0 ? ((m_settings.m_scene == 33 || m_settings.m_scene == 38) ? 0 : m_settings.m_scene == 37 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 32.0f))) % 2 ? 11 : 9) : AZStd::min(from + 1, Catalog::LevelCount - 1)) // Level 40's employee door: Level 0
                        : exit.m_kind == 1 ? nextWith(6, AZStd::min(from + 2, Catalog::LevelCount - 1))
                                           : (from < 37 ? 37 : nextWith(5, 37));
                 if (from == Catalog::LevelCount - 1 && exit.m_kind == 0)
