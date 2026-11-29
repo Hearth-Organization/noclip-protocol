@@ -55,7 +55,7 @@ namespace NoclipProtocol::Catalog
         { 26, "The SS Fun =)", true, 0, 1, 4, 0x1001u, { 0.90f, 1.00f, 0.82f }, "The Partygoers want you at the party", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 27, "The Bunker Springs", true, 4, 2, 1, 0x0u, { 1.00f, 0.93f, 0.80f }, "Safe water; rest here", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 28, "Final Virtue", true, 3, 2, 3, 0x40u, { 1.00f, 0.93f, 0.80f }, "Fixed size, about 13 km across; moving lightning", 1, { 0.420f, 0.480f, 0.600f }, 1600.0f },
-        { 29, "Hyperian", true, 3, 0, 1, 0x0u, { 1.00f, 0.25f, 0.20f }, "A sun that never moves; friendly towns", 0, { 0.620f, 0.680f, 0.760f }, 400.0f },
+        { 29, "Hyperian", true, 3, 0, 1, 0x0u, { 1.00f, 0.94f, 0.90f }, "A sun that never moves; friendly towns", 0, { 0.950f, 0.780f, 0.820f }, 700.0f },
         { 30, "Shifted Beyond Reality", true, 3, 0, 2, 0x800u, { 1.00f, 0.93f, 0.80f }, "Fall and you're somewhere else", 0, { 0.620f, 0.680f, 0.760f }, 400.0f },
         { 31, "The Roller Rink", true, 1, 2, 2, 0x2u, { 0.55f, 0.70f, 1.00f }, "Arcade, food court, small cinema; despair if you stay", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 32, "Forest of the Skeleton Queen", true, 3, 3, 5, 0x20u, { 1.00f, 0.93f, 0.80f }, "The Belle lures you to the Queen", 2, { 0.020f, 0.025f, 0.045f }, 55.0f },

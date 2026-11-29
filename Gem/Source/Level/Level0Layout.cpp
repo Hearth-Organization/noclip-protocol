@@ -2593,6 +2593,222 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 29, the wiki's "Hyperian" island: plains, hills and forests vivid with flowers and tall red-trunked
+        // white-leaved trees; small towns of wooden houses round a square, ringed by crop fields and scattered huts;
+        // watchtowers on the high ground; a pale pink sky, the sun never moving. Kinds: 5-7 grass, 8 wheat, 9 barley,
+        // 45 red tree, 46 flowers, 47 house, 48 hut, 49 watchtower. 160 m regions: a town in some, country in the rest.
+        void BuildHyperia(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            constexpr float Patch = 8.0f, Region = 160.0f;
+            const float P = 1.5707963f;
+            auto isTown = [&](int rx, int ry) { return Unit(Hash(settings.m_seed, TagZone, rx, ry, 29)) < 0.3f; };
+            for (int px = static_cast<int>(std::floor(cx0 / Patch)); static_cast<float>(px) * Patch < cx1; ++px)
+            {
+                for (int py = static_cast<int>(std::floor(cy0 / Patch)); static_cast<float>(py) * Patch < cy1; ++py)
+                {
+                    const float x = (static_cast<float>(px) + 0.5f) * Patch, y = (static_cast<float>(py) + 0.5f) * Patch;
+                    if (!inChunk(x, y))
+                    {
+                        continue;
+                    }
+                    const int rx = static_cast<int>(std::floor(x / Region)), ry = static_cast<int>(std::floor(y / Region));
+                    const float lx = x - static_cast<float>(rx) * Region, ly = y - static_cast<float>(ry) * Region; // 0..160
+                    const uint64_t h = Hash(settings.m_seed, TagProp, px, py, 29);
+                    const float yaw = static_cast<float>(Mix(h ^ 1) % 4ull) * P;
+                    if (isTown(rx, ry))
+                    {
+                        const float dx = lx - 80.0f, dy = ly - 80.0f;
+                        const float d = std::max(std::fabs(dx), std::fabs(dy));
+                        if (d < 12.0f)
+                        {
+                            continue; // the square: bare ground
+                        }
+                        if (d < 44.0f)
+                        {
+                            // Houses in rings round the square, facing in, a lane between each ring.
+                            const int ring = static_cast<int>((d - 12.0f) / 16.0f);
+                            const float inRing = std::fmod(d - 12.0f, 16.0f);
+                            if (inRing > 4.0f && inRing < 12.0f && Mod(std::fabs(dx) > std::fabs(dy) ? py : px, 2) == 0 && Unit(Mix(h ^ 2)) < 0.85f)
+                            {
+                                const float face = std::fabs(dx) > std::fabs(dy) ? (dx > 0 ? P : -P) : (dy > 0 ? 3.1415927f : 0.0f);
+                                const bool hut = ring > 0 && Unit(Mix(h ^ 3)) < 0.3f;
+                                layout.m_placed.push_back({ Point{ x, y, 0.0f }, face, hut ? 48 : 47 });
+                                layout.m_blockers.push_back(Box{ x, y, 3.0f, hut ? 3.4f : 7.4f, hut ? 3.4f : 7.4f, 6.0f });
+                            }
+                            continue;
+                        }
+                        // The town's crop fields round it.
+                        if (d < 76.0f)
+                        {
+                            layout.m_placed.push_back({ Point{ x, y, 0.0f }, 0.0f, Mod(FloorDiv(px, 4) + FloorDiv(py, 4), 2) == 0 ? 8 : 9 });
+                            continue;
+                        }
+                    }
+                    // The country: grass and flowers, groves of red trees, a scattered hut.
+                    const float r = Unit(h);
+                    if (r < 0.22f)
+                    {
+                        layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, 46 });
+                    }
+                    else if (r < 0.85f)
+                    {
+                        layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, r < 0.5f ? 5 : 6 });
+                    }
+                    const uint64_t grove = Hash(settings.m_seed, TagZone, FloorDiv(px, 8), FloorDiv(py, 8), 291);
+                    if (Unit(grove) < 0.35f && Unit(Mix(h ^ 4)) < 0.35f)
+                    {
+                        const float tx = x + (Unit(Mix(h ^ 5)) - 0.5f) * 5.0f, ty = y + (Unit(Mix(h ^ 6)) - 0.5f) * 5.0f;
+                        layout.m_placed.push_back({ Point{ tx, ty, 0.0f }, Unit(Mix(h ^ 7)) * 6.28f, 45 });
+                        layout.m_blockers.push_back(Box{ tx, ty, 4.0f, 1.4f, 1.4f, 8.0f });
+                    }
+                    else if (Unit(Mix(h ^ 8)) < 0.004f)
+                    {
+                        layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, 48 });
+                        layout.m_blockers.push_back(Box{ x, y, 1.5f, 3.4f, 3.4f, 3.0f });
+                    }
+                }
+            }
+            // A watchtower at the corner of some regions.
+            for (int rx = static_cast<int>(std::floor(cx0 / Region)); static_cast<float>(rx) * Region < cx1; ++rx)
+            {
+                for (int ry = static_cast<int>(std::floor(cy0 / Region)); static_cast<float>(ry) * Region < cy1; ++ry)
+                {
+                    const float x = static_cast<float>(rx) * Region + 12.0f, y = static_cast<float>(ry) * Region + 12.0f;
+                    if (inChunk(x, y) && Unit(Hash(settings.m_seed, TagZone, rx, ry, 292)) < 0.4f)
+                    {
+                        layout.m_placed.push_back({ Point{ x, y, 0.0f }, 0.0f, 49 });
+                        layout.m_blockers.push_back(Box{ x, y, 5.0f, 4.0f, 4.0f, 10.0f });
+                    }
+                }
+            }
+        }
+
+        // Level 30, the wiki's "Shifted Beyond Reality": flat islands, a thin skin of grass over stone, hanging in an
+        // endless daytime sky, bridges reaching between them; below, nothing (fall and you're somewhere else).
+        // Islands on a 300 m grid, 50-110 m round; a 3 m bridge from each to its east and north neighbours.
+        void BuildIslands(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            constexpr float Grid = 300.0f, Depth = 8.0f, BridgeHalf = 1.5f;
+            auto island = [&](int ix, int iy, float& x, float& y, float& r)
+            {
+                const uint64_t g = Hash(settings.m_seed, TagZone, ix, iy, 30);
+                x = static_cast<float>(ix) * Grid + (Unit(g) - 0.5f) * 80.0f;
+                y = static_cast<float>(iy) * Grid + (Unit(Mix(g ^ 1)) - 0.5f) * 80.0f;
+                r = 50.0f + Unit(Mix(g ^ 2)) * 60.0f;
+                if (ix == 0 && iy == 0)
+                {
+                    x = 0.0f; y = 0.0f; r = 90.0f; // the one you arrive on
+                }
+            };
+            auto onLand = [&](float px, float py)
+            {
+                const int ix = static_cast<int>(std::round(px / Grid)), iy = static_cast<int>(std::round(py / Grid));
+                for (int ax = ix - 1; ax <= ix + 1; ++ax)
+                {
+                    for (int ay = iy - 1; ay <= iy + 1; ++ay)
+                    {
+                        float x, y, r;
+                        island(ax, ay, x, y, r);
+                        if (std::hypot(px - x, py - y) < r)
+                        {
+                            return 1;
+                        }
+                        // bridges east and north from (ax, ay)
+                        for (int dir = 0; dir < 2; ++dir)
+                        {
+                            float x2, y2, r2;
+                            island(ax + (dir == 0 ? 1 : 0), ay + (dir == 1 ? 1 : 0), x2, y2, r2);
+                            const float vx = x2 - x, vy = y2 - y, len = std::hypot(vx, vy);
+                            const float t = ((px - x) * vx + (py - y) * vy) / (len * len);
+                            if (t > 0.0f && t < 1.0f)
+                            {
+                                const float qx = x + vx * t, qy = y + vy * t;
+                                if (std::hypot(px - qx, py - qy) < BridgeHalf)
+                                {
+                                    return 2;
+                                }
+                            }
+                        }
+                    }
+                }
+                return 0;
+            };
+            // The ground where there is land or bridge, row by row (4 m rows, each run of land one box); nothing where
+            // there is none.
+            constexpr float Piece = 4.0f;
+            bool any = false;
+            for (float y = cy0; y < cy1; y += Piece)
+            {
+                int runKind = 0;
+                float runStart = cx0;
+                for (float x = cx0; x <= cx1; x += Piece)
+                {
+                    const int land = x < cx1 ? onLand(x + Piece * 0.5f, y + Piece * 0.5f) : 0;
+                    if (land != runKind)
+                    {
+                        if (runKind)
+                        {
+                            const float deep = runKind == 1 ? Depth : 0.4f;
+                            layout.m_floorParts.push_back(Box{ (runStart + x) * 0.5f, y + Piece * 0.5f, -deep * 0.5f, x - runStart, Piece, deep });
+                            any = true;
+                        }
+                        runKind = land;
+                        runStart = x;
+                    }
+                }
+            }
+            if (!any)
+            {
+                layout.m_floorParts.push_back(Box{ cx0, cy0, -900.0f, 0.01f, 0.01f, 0.01f }); // no floor at all here
+            }
+            // Fall off anywhere in this chunk and you land somewhere else.
+            layout.m_exits.push_back(ChunkLayout::Exit{ Point{ (cx0 + cx1) * 0.5f, (cy0 + cy1) * 0.5f, 0.0f }, 0.0f, 3,
+                (cx1 - cx0) * 0.5f, (cy1 - cy0) * 0.5f });
+            // Grass on the islands.
+            for (int px = static_cast<int>(std::floor(cx0 / 8.0f)); static_cast<float>(px) * 8.0f < cx1; ++px)
+            {
+                for (int py = static_cast<int>(std::floor(cy0 / 8.0f)); static_cast<float>(py) * 8.0f < cy1; ++py)
+                {
+                    const float x = (static_cast<float>(px) + 0.5f) * 8.0f, y = (static_cast<float>(py) + 0.5f) * 8.0f;
+                    if (x < cx0 || x >= cx1 || y < cy0 || y >= cy1 || onLand(x, y) != 1)
+                    {
+                        continue;
+                    }
+                    const uint64_t h = Hash(settings.m_seed, TagProp, px, py, 30);
+                    if (Unit(h) < 0.6f && onLand(x + 4.0f, y) == 1 && onLand(x - 4.0f, y) == 1 && onLand(x, y + 4.0f) == 1 && onLand(x, y - 4.0f) == 1)
+                    {
+                        layout.m_placed.push_back({ Point{ x, y, 0.0f }, static_cast<float>(Mix(h ^ 1) % 4ull) * 1.5707963f, 5 });
+                    }
+                }
+            }
+            layout.m_noclipSpots.clear();
+            layout.m_pickups.erase(std::remove_if(layout.m_pickups.begin(), layout.m_pickups.end(),
+                [&](const ChunkLayout::Pickup& p) { return onLand(p.m_at.m_x, p.m_at.m_y) == 0; }), layout.m_pickups.end());
+        }
+
         void BuildSuburb(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -3542,6 +3758,14 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 22)
+        {
+            BuildIslands(settings, layout, baseX, baseY, n, cell);
+        }
+        else if (settings.m_scene == 21)
+        {
+            BuildHyperia(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 20)
         {

@@ -165,7 +165,7 @@ namespace NoclipProtocol::Level0
         {
             Point m_at;      // door: on the wall's face, at the floor; stairs and water: the middle of the hole
             float m_yaw;     // radians: the way the door faces / the way the stairs go down (0 = toward -Y)
-            int m_kind;      // 0 EXIT door, 1 stairs down, 2 drop into water
+            int m_kind;      // 0 EXIT door, 1 stairs down, 2 drop into water, 3 a fall into the void (no model)
             float m_halfX;   // the hole's half size (stairs, water), turned with m_yaw
             float m_halfY;
         };

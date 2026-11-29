@@ -1501,7 +1501,7 @@ namespace NoclipProtocol
             bool holesReady = true;
             for (const Level0::ChunkLayout::Exit& exit : layout.m_exits)
             {
-                holesReady = holesReady && (exit.m_kind == 0 || m_exitAssets[AZStd::clamp(exit.m_kind, 0, 2)].IsReady());
+                holesReady = holesReady && (exit.m_kind == 0 || exit.m_kind == 3 || m_exitAssets[AZStd::clamp(exit.m_kind, 0, 2)].IsReady());
             }
             if (layout.m_floorParts.empty() || !holesReady)
             {
@@ -1595,6 +1595,11 @@ namespace NoclipProtocol
         // The ways on (Level0Layout step 12): a door, stairs down, a drop into water.
         for (const Level0::ChunkLayout::Exit& exit : layout.m_exits)
         {
+            if (exit.m_kind == 3)
+            {
+                chunk.m_exits.push_back(exit); // a fall into the void: nothing to draw
+                continue;
+            }
             const auto& asset = m_exitAssets[AZStd::clamp(exit.m_kind, 0, 2)];
             if (asset.IsReady())
             {
@@ -1834,7 +1839,10 @@ namespace NoclipProtocol
                                                       "prefabs/moon/plasticworks.spawnable", "prefabs/moon/moonrocks.spawnable",
                                                       "prefabs/springs/springfall.spawnable", "prefabs/springs/rockpile.spawnable",
                                                       "prefabs/virtue/stormstonekeep.spawnable", "prefabs/virtue/runestone.spawnable",
-                                                      "prefabs/virtue/brokenstone.spawnable", "prefabs/virtue/mountain.spawnable" };
+                                                      "prefabs/virtue/brokenstone.spawnable", "prefabs/virtue/mountain.spawnable",
+                                                      "prefabs/hyperia/redtree.spawnable", "prefabs/hyperia/flowerpatch.spawnable",
+                                                      "prefabs/hyperia/woodhouse.spawnable", "prefabs/hyperia/woodhut.spawnable",
+                                                      "prefabs/hyperia/watchtower.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -1891,6 +1899,16 @@ namespace NoclipProtocol
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
+        }
+        else if (AZStd::string(level.m_name) == "Shifted Beyond Reality")
+        {
+            // Level 30, the wiki's floating islands (Level0Layout BuildIslands): no ground between them.
+            m_settings.m_scene = 22;
+        }
+        else if (AZStd::string(level.m_name) == "Hyperian")
+        {
+            // Level 29, the wiki's island (Level0Layout BuildHyperia): towns, fields, red trees, flowers.
+            m_settings.m_scene = 21;
         }
         else if (AZStd::string(level.m_name) == "Final Virtue")
         {
@@ -2977,7 +2995,8 @@ namespace NoclipProtocol
                 else
                 {
                     // Down the stairs / into the water: inside the hole and below the floor.
-                    through = std::fabs(dx) < exit.m_halfX && std::fabs(dy) < exit.m_halfY && at.GetZ() < (exit.m_kind == 1 ? -0.7f : -0.4f);
+                    through = std::fabs(dx) < exit.m_halfX && std::fabs(dy) < exit.m_halfY &&
+                              at.GetZ() < (exit.m_kind == 1 ? -0.7f : (exit.m_kind == 3 ? -12.0f : -0.4f));
                 }
                 if (!through)
                 {
@@ -2999,7 +3018,8 @@ namespace NoclipProtocol
                     }
                     return fallback;
                 };
-                int to = exit.m_kind == 0 ? AZStd::min(from + 1, Catalog::LevelCount - 1)
+                int to = exit.m_kind == 3 ? (from * 7 + 13) % 100 // fallen off the world: somewhere else
+                       : exit.m_kind == 0 ? AZStd::min(from + 1, Catalog::LevelCount - 1)
                        : exit.m_kind == 1 ? nextWith(6, AZStd::min(from + 2, Catalog::LevelCount - 1))
                                           : (from < 37 ? 37 : nextWith(5, 37));
                 if (from == Catalog::LevelCount - 1 && exit.m_kind == 0)
