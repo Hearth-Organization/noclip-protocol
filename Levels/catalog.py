@@ -200,7 +200,7 @@ WIKI = [
  (38, "Fold Point", "outdoor", "rooms and landscapes stitched from Levels 0 to 37, brick, stone, white tiles, flooded rooms, under a dome of moving cloud", "dim", 3, ["Faceling"], "The layout shifts; fall into other levels; mostly rooms, now and then outside"),
  (39, "Enchanted Forest", "outdoor", "a round oak forest at endless late dusk, dirt paths over leaves, moss and gravel, small ponds", "dim", 1, [], "Fixed size, about 300 km across; it lulls you to stay"),
  (40, "Roller Rockin' Pizza!", "halls", "an 80s pizza arcade, dark blue neon carpet, blue walls, planets and stars, cabinets, glowing green sauce", "dim", 2, ["Faceling", "Clown"], "Pop music; one game makes players vanish"),
- (41, "The Black Lake", "water", "a round lake of hot black tar in grey fog, charcoal sand, telegraph poles, pylons, sunken rooftops, piers", "dim", 4, ["Diver"], "Boiling tar and fumes; something huge in the lake"),
+ (41, "The Black Lake", "outdoor", "a round lake of hot black tar in grey fog, charcoal sand, telegraph poles, pylons, sunken rooftops, piers", "dim", 4, ["Diver"], "Boiling tar and fumes; something huge in the lake"),
  (42, "a place of interest", "outdoor", "dim violet light with no source: a black pier in fog, dry plains with floating grey pillars, a black ocean", "dark", 3, ["Watcher"], "Islands over an abyss"),
  (43, "Water World", "water", "a sunny park, a dim aquarium, orange stone halls, then a flooded zone", "normal", 3, ["Hound", "Smiler", "Diver", "Wretch"], "Floods; fish things"),
  (44, "Corroding Retail Outlet", "halls", "a dead retail outlet eaten by acid, half-working buzzing lights, windows showing the Frontrooms", "dim", 4, ["Wretch"], "Corrosive black fluid; moans above the ceiling"),
@@ -401,7 +401,7 @@ WIKI_SURFACES = {
     38: ("wallpaper", "carpet", "ceilingtile", None),  # Level 0's rooms the most of it; outside, earth over the carpet
     39: ("wood", "dirt", "sky", (0.78, 0.64, 0.5)),  # the forest floor: dark earth under leaf litter (BuildEnchantedForest lays the paths)
     35: ("concrete", "concrete", "concrete", None), 36: ("plaster", "carpet", "ceilingtile", (0.9, 0.85, 1.0)),
-    40: ("spacemural", "neoncarpet", "blackceiling", (1.0, 1.0, 1.0)), 41: ("rock", "water", "sky", (0.3, 0.3, 0.32)),
+    40: ("spacemural", "neoncarpet", "blackceiling", (1.0, 1.0, 1.0)), 41: ("rock", "sand", "sky", (0.075, 0.072, 0.075)),  # charcoal-black sand; the tar is BuildBlackLake's own
     42: ("rock", "grass", "sky", (0.8, 0.7, 1.0)), 44: ("tile", "tile", "ceilingtile", (0.8, 0.75, 0.6)),
     45: ("glass", "carpet", "ceilingtile", (0.9, 0.9, 0.8)), 46: ("rock", "sand", "sky", (1.0, 0.92, 0.75)),
     48: ("wood", "sand", "sky", None), 49: ("wood", "dirt", "sky", (0.75, 0.65, 0.5)), 50: ("concrete", "sand", "sky", None),
@@ -436,7 +436,7 @@ SURFACES = sorted({v for r in L for v in r["surfaces"].values()})
 # sun or a moon, and fog. Mood: 0 day, 1 dusk, 2 night (from the light, or the look's words). Fog: colour and how far
 # you see (meters).
 OUTDOOR_FOG = {  # by keyword in the name or look: (colour, distance)
-    "orange haze": ((0.78, 0.45, 0.18), 110.0), "late dusk": ((0.34, 0.26, 0.32), 150.0),
+    "orange haze": ((0.78, 0.45, 0.18), 110.0), "grey fog": ((0.42, 0.42, 0.43), 90.0), "late dusk": ((0.34, 0.26, 0.32), 150.0),
     "white abyss": ((0.96, 0.96, 0.96), 140.0), "pale pink sky": ((0.95, 0.78, 0.82), 700.0), "windswept": ((0.42, 0.48, 0.6), 1600.0), "solar system": ((0.04, 0.04, 0.06), 1500.0), "rainforest": ((0.3, 0.34, 0.27), 70.0),
     "swamp": ((0.30, 0.34, 0.28), 45.0), "snow": ((0.85, 0.88, 0.92), 55.0), "beach": ((0.70, 0.72, 0.75), 320.0),
     "overcast": ((0.66, 0.68, 0.72), 300.0), "fog": ((0.55, 0.57, 0.60), 60.0), "void": ((0.0, 0.0, 0.0), 70.0),

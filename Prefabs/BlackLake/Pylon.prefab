@@ -1,0 +1,84 @@
+{
+    "ContainerEntity": {
+        "Id": "ContainerEntity",
+        "Name": "Pylon",
+        "Components": {
+            "EditorEntitySortComponent": {
+                "$type": "EditorEntitySortComponent",
+                "Id": 6122305620996418520
+            },
+            "EditorInspectorComponent": {
+                "$type": "EditorInspectorComponent",
+                "Id": 1862073473895653020
+            },
+            "EditorLockComponent": {
+                "$type": "EditorLockComponent",
+                "Id": 9099327829924366437
+            },
+            "EditorOnlyEntityComponent": {
+                "$type": "EditorOnlyEntityComponent",
+                "Id": 8477241256063354436
+            },
+            "EditorPendingCompositionComponent": {
+                "$type": "EditorPendingCompositionComponent",
+                "Id": 8677031245735982026
+            },
+            "EditorPrefabComponent": {
+                "$type": "EditorPrefabComponent",
+                "Id": 8555054986774589842
+            },
+            "EditorVisibilityComponent": {
+                "$type": "EditorVisibilityComponent",
+                "Id": 2369847843760444829
+            },
+            "EditorDisabledCompositionComponent": {
+                "$type": "EditorDisabledCompositionComponent",
+                "Id": 4154450566653032050
+            },
+            "EditorEntityIconComponent": {
+                "$type": "EditorEntityIconComponent",
+                "Id": 4203016052098727609
+            },
+            "TransformComponent": {
+                "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                "Id": 642592377752775683,
+                "Parent Entity": ""
+            },
+            "AZ::Render::EditorMeshComponent": {
+                "$type": "AZ::Render::EditorMeshComponent",
+                "Id": 6450885645608288611,
+                "Controller": {
+                    "Configuration": {
+                        "IsRayTracingEnabled": true,
+                        "ModelAsset": {
+                            "assetId": {
+                                "guid": "{12C85AF6-DE0D-5477-88F1-3653FF893839}",
+                                "subId": 275116471
+                            },
+                            "assetHint": "assets/models/blacklake/pylon/pylon.fbx.azmodel"
+                        }
+                    }
+                }
+            },
+            "EditorMaterialComponent": {
+                "$type": "EditorMaterialComponent",
+                "Id": 4885377229257866347,
+                "Controller": {
+                    "Configuration": {
+                        "materials": {
+                            "{}": {
+                                "MaterialAsset": {
+                                    "assetId": {
+                                        "guid": "{617B9B51-B03F-551B-8519-3C358EC17965}"
+                                    },
+                                    "assetHint": "assets/models/blacklake/pylon/pylon.azmaterial"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "Entities": {}
+}

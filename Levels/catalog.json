@@ -1424,7 +1424,7 @@
       "number": 41,
       "name": "The Black Lake",
       "kind": "fan",
-      "layout": "water",
+      "layout": "outdoor",
       "look": "a round lake of hot black tar in grey fog, charcoal sand, telegraph poles, pylons, sunken rooftops, piers",
       "light": "dim",
       "danger": 4,
@@ -1434,21 +1434,29 @@
       "note": "Boiling tar and fumes; something huge in the lake",
       "surfaces": {
         "wall": "rock",
-        "floor": "water",
+        "floor": "sand",
         "ceiling": "sky",
         "pillar": "rock"
       },
       "tint": [
-        0.3,
-        0.3,
-        0.32
+        0.075,
+        0.072,
+        0.075
       ],
       "light_color": [
         1.0,
         0.93,
         0.8
       ],
-      "outdoor": null
+      "outdoor": {
+        "mood": 1,
+        "fog_color": [
+          0.42,
+          0.42,
+          0.43
+        ],
+        "fog_distance": 90.0
+      }
     },
     {
       "number": 42,

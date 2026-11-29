@@ -984,7 +984,7 @@ namespace NoclipProtocol
         // (every floor there is a walkable box). It goes down once the chunk under the player is in (so there's a floor
         // to stand on), and back up as soon as the level is another.
         // (Level 37's pools; Level 38's sea)
-        const bool deep = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30;
+        const bool deep = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30 || m_settings.m_scene == 34; // and Level 41's tar
         if (!m_groundCollider.IsValid())
         {
             AZ::ComponentApplicationBus::Broadcast(&AZ::ComponentApplicationRequests::EnumerateEntities, [&](AZ::Entity* entity)
@@ -1024,6 +1024,24 @@ namespace NoclipProtocol
                 AZ::TransformBus::Event(m_groundCollider, &AZ::TransformBus::Events::SetWorldTranslation, at);
             }
         }
+        // Level 41's tar is boiling: in it, it burns (wading a little, swimming more, under it fast).
+        if (m_settings.m_scene == 34)
+        {
+            if (auto* registry = AZ::SettingsRegistry::Get())
+            {
+                bool wading = false, swimming = false, under = false;
+                registry->Get(wading, "/NoclipProtocol/Player/Wading");
+                registry->Get(swimming, "/NoclipProtocol/Player/Swimming");
+                registry->Get(under, "/NoclipProtocol/Player/Underwater");
+                const double rate = under ? 30.0 : swimming ? 12.0 : wading ? 5.0 : 0.0;
+                if (rate > 0.0)
+                {
+                    double damage = 0.0;
+                    registry->Get(damage, "/NoclipProtocol/Player/Damage");
+                    registry->Set("/NoclipProtocol/Player/Damage", damage + rate * static_cast<double>(deltaTime));
+                }
+            }
+        }
         // Under water the fog closes in, blue-green; back out, the level's own.
         bool under = false;
         if (auto* registry = AZ::SettingsRegistry::Get())
@@ -1045,11 +1063,12 @@ namespace NoclipProtocol
                 AZ::Render::DeferredFogRequestsBus::EventResult(m_dryFogStart, environment, &AZ::Render::DeferredFogRequests::GetFogStartDistance);
                 AZ::Render::DeferredFogRequestsBus::EventResult(m_dryFogEnd, environment, &AZ::Render::DeferredFogRequests::GetFogEndDistance);
             }
-            const bool sea = m_settings.m_scene == 30; // the sea: murky, a few metres; the pools: clear blue-green
+            const bool sea = m_settings.m_scene == 30; // the sea: murky, a few metres; the pools: clear blue-green; the tar: black at once
+            const bool tar = m_settings.m_scene == 34;
             AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogColor,
-                under ? (sea ? AZ::Vector3(0.05f, 0.08f, 0.06f) : AZ::Vector3(0.05f, 0.3f, 0.28f)) : m_dryFogColor);
-            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogStartDistance, under ? 0.3f : m_dryFogStart);
-            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, under ? (sea ? 9.0f : 22.0f) : m_dryFogEnd);
+                under ? (tar ? AZ::Vector3(0.0f, 0.0f, 0.0f) : sea ? AZ::Vector3(0.05f, 0.08f, 0.06f) : AZ::Vector3(0.05f, 0.3f, 0.28f)) : m_dryFogColor);
+            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogStartDistance, under ? (tar ? 0.05f : 0.3f) : m_dryFogStart);
+            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, under ? (tar ? 0.6f : sea ? 9.0f : 22.0f) : m_dryFogEnd);
         }
     }
 
@@ -1543,7 +1562,7 @@ namespace NoclipProtocol
                 // outdoors a pillar becomes a tree or a shed; not where the level's pillars are columns or rails (the
                 // spring cavern's rock, the car park's columns, the airport, Level 38's roof rails)
                 const int scene = m_settings.m_scene;
-                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && !layout.m_roofed)
+                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && !layout.m_roofed)
                 {
                     const AZ::u64 h = m_settings.m_seed ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cx)) * 0x9E3779B97F4A7C15ull)
                                     ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cy)) * 0xC2B2AE3D27D4EB4Full);
@@ -1991,7 +2010,9 @@ namespace NoclipProtocol
                                                       "prefabs/forest/undergrowth.spawnable", "prefabs/forest/pond.spawnable", "prefabs/forest/pondwater.spawnable",
                                                       "prefabs/forest/pathpiece.spawnable",
                                                       "prefabs/arcade/bowlinglane.spawnable", "prefabs/arcade/ballreturn.spawnable", "prefabs/arcade/revolvingdoor.spawnable",
-                                                      "prefabs/arcade/pizzacounter.spawnable", "prefabs/arcade/neonplanet.spawnable" };
+                                                      "prefabs/arcade/pizzacounter.spawnable", "prefabs/arcade/neonplanet.spawnable",
+                                                      "prefabs/blacklake/telegraphpole.spawnable", "prefabs/blacklake/pylon.spawnable", "prefabs/blacklake/sunkenroof.spawnable",
+                                                      "prefabs/blacklake/pier.spawnable", "prefabs/blacklake/deadbush.spawnable", "prefabs/blacklake/tarflame.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -2074,6 +2095,16 @@ namespace NoclipProtocol
             static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
                 "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/sewer_water.azmaterial" };
             for (int i = 0; i < 3; ++i)
+            {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+            }
+        }
+        else if (AZStd::string(level.m_name) == "The Black Lake")
+        {
+            m_settings.m_scene = 34; // Level 41 (Level0Layout BuildBlackLake): the round tar lake in the charcoal desert
+            static const char* const scene[4] = { "", "assets/materials/outdoor/blacklake_depth.azmaterial", "assets/materials/outdoor/blacklake_tar.azmaterial", "" };
+            for (int i = 1; i < 3; ++i)
             {
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
@@ -2514,7 +2545,7 @@ namespace NoclipProtocol
 
     void EndlessLevelComponent::UpdateWaterFx(float deltaTime)
     {
-        const bool want = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30 || m_settings.m_scene == 32; // 32: the forest ponds
+        const bool want = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30 || m_settings.m_scene == 32 || m_settings.m_scene == 34; // 32: the forest ponds; 34: the tar
         if (!want)
         {
             if (!m_ripples.empty() || !m_drops.empty() || m_flowSheets[0]) { RemoveWaterFx(); }
@@ -2535,7 +2566,7 @@ namespace NoclipProtocol
         for (int i = 0; i < 2; ++i)
         {
             if (!m_flowSheets[i]) { continue; }
-            if (m_settings.m_scene == 32) // the forest's ponds lie still: only what you do to them moves them
+            if (m_settings.m_scene == 32 || m_settings.m_scene == 34) // the forest's ponds lie still, the tar oozes: only what you do moves them
             {
                 AZ::TransformBus::Event(m_flowSheets[i]->GetId(), &AZ::TransformBus::Events::SetWorldTM,
                     AZ::Transform::CreateTranslation(AZ::Vector3(0.0f, 0.0f, -500.0f)));

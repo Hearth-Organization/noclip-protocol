@@ -3654,6 +3654,164 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 41, the wiki's "The Black Lake": a bubbling, oozing, burning pit of asphalt tar, round, in a desert of
+        // charcoal-black sand under a grey fog that hides most of it. The sand has nothing on it but animal bones and
+        // dead bushes now and then; you come in on a dead-end pier that runs straight out over the tar. Telegraph poles
+        // and a line of power pylons stride on across the lake and the desert; drowned houses' roofs poke up out of the
+        // tar; patches of it burn. The tar: wading-deep for 14 m off the shore, then 12 m down; it burns you while you're
+        // in it (EndlessLevelComponent). Kinds: 74 telegraph pole, 75 pylon, 76 sunken roof, 77 pier, 78 dead bush,
+        // 79 burning tar; 22 bones, 40 rocks.
+        void BuildBlackLake(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            layout.m_pools.clear();
+            layout.m_water.clear();
+            layout.m_walkables.clear();
+            layout.m_roads.clear();
+            layout.m_sidewalks.clear();
+            layout.m_caustics.clear();
+            layout.m_blockers.clear();
+            layout.m_drips.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            constexpr float Patch = 4.0f, Surface = -0.06f, LakeY = 330.0f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto clip = [&](float& x0, float& y0, float& x1, float& y1)
+            {
+                x0 = std::max(x0, cx0); x1 = std::min(x1, cx1); y0 = std::max(y0, cy0); y1 = std::min(y1, cy1);
+                return x1 - x0 > 0.01f && y1 - y0 > 0.01f;
+            };
+            auto floorRect = [&](float x0, float y0, float x1, float y1, float zTop, float thick)
+            {
+                if (!clip(x0, y0, x1, y1)) { return; }
+                const Box b{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zTop - thick * 0.5f, x1 - x0, y1 - y0, thick };
+                layout.m_floorParts.push_back(b);
+                layout.m_walkables.push_back(b);
+            };
+            auto place = [&](int kind, float x, float y, float z, float yaw)
+            {
+                if (inChunk(x, y)) { layout.m_placed.push_back({ Point{ x, y, z }, yaw, kind }); }
+            };
+            // How far inside the lake a point is (< 0 on the sand): a round lake, 300 m across the middle, ragged.
+            auto inside = [&](float x, float y)
+            {
+                const float dx = x, dy = y - LakeY;
+                const float a = std::atan2(dy, dx);
+                const float r = 300.0f + 14.0f * std::sin(3.0f * a + 1.1f) + 7.0f * std::sin(8.0f * a + 0.4f);
+                return r - std::hypot(dx, dy);
+            };
+            // The ground and the tar, patch by patch.
+            for (int px = static_cast<int>(std::floor(cx0 / Patch)); static_cast<float>(px) * Patch < cx1; ++px)
+            {
+                for (int py = static_cast<int>(std::floor(cy0 / Patch)); static_cast<float>(py) * Patch < cy1; ++py)
+                {
+                    const float x0 = static_cast<float>(px) * Patch, y0 = static_cast<float>(py) * Patch;
+                    const float x = x0 + Patch * 0.5f, y = y0 + Patch * 0.5f;
+                    const float in = inside(x, y);
+                    const uint64_t h = Hash(settings.m_seed, TagProp, px, py, 410);
+                    auto jitter = [&](uint64_t salt) { return (Unit(Mix(h ^ salt)) - 0.5f) * Patch * 0.8f; };
+                    if (in < 0.0f)
+                    {
+                        floorRect(x0, y0, x0 + Patch, y0 + Patch, 0.0f, 0.3f);
+                        // The charcoal desert: bones, dead bushes, a rock now and then; nothing else.
+                        if (Unit(Mix(h ^ 1)) < 0.025f) { place(78, x + jitter(2), y + jitter(3), 0.0f, Unit(Mix(h ^ 4)) * 6.28f); }
+                        if (Unit(Mix(h ^ 5)) < 0.006f) { place(22, x + jitter(6), y + jitter(7), 0.0f, Unit(Mix(h ^ 8)) * 6.28f); }
+                        if (Unit(Mix(h ^ 9)) < 0.004f) { place(40, x + jitter(10), y + jitter(11), 0.0f, Unit(Mix(h ^ 12)) * 6.28f); }
+                        continue;
+                    }
+                    // The tar: wading-deep off the shore, then the bottom drops away.
+                    const float depth = in < 14.0f ? 0.7f : 12.0f;
+                    floorRect(x0, y0, x0 + Patch, y0 + Patch, -depth, 0.3f);
+                    float wx0 = x0, wy0 = y0, wx1 = x0 + Patch, wy1 = y0 + Patch;
+                    if (clip(wx0, wy0, wx1, wy1))
+                    {
+                        const float mx = (wx0 + wx1) * 0.5f, my = (wy0 + wy1) * 0.5f, sx = wx1 - wx0, sy = wy1 - wy0;
+                        layout.m_water.push_back(Box{ mx, my, (-depth + Surface) * 0.5f, sx, sy, Surface + depth });
+                        layout.m_pools.push_back(Box{ mx, my, -0.05f, sx, sy, 0.01f });
+                        layout.m_sidewalks.push_back(Box{ mx, my, -std::min(depth, 1.6f) + 0.02f, sx, sy, 0.01f }); // black below
+                    }
+                    // Patches of it burning.
+                    if (in > 6.0f && Unit(Mix(h ^ 20)) < 0.009f) { place(79, x + jitter(21), y + jitter(22), -0.05f, Unit(Mix(h ^ 23)) * 6.28f); }
+                }
+            }
+            // Sunken houses, a roof every so often out in the deep tar (32 m squares), solid to swim round.
+            for (int bx = static_cast<int>(std::floor(cx0 / 32.0f)); static_cast<float>(bx) * 32.0f < cx1; ++bx)
+            {
+                for (int by = static_cast<int>(std::floor(cy0 / 32.0f)); static_cast<float>(by) * 32.0f < cy1; ++by)
+                {
+                    const uint64_t h = Hash(settings.m_seed, TagZone, bx, by, 411);
+                    const float x = (static_cast<float>(bx) + 0.2f + 0.6f * Unit(Mix(h ^ 1))) * 32.0f;
+                    const float y = (static_cast<float>(by) + 0.2f + 0.6f * Unit(Mix(h ^ 2))) * 32.0f;
+                    if (Unit(h) < 0.16f && inside(x, y) > 25.0f && inChunk(x, y))
+                    {
+                        const bool turned = Unit(Mix(h ^ 3)) < 0.5f;
+                        place(76, x, y, Unit(Mix(h ^ 4)) * 0.4f - 0.3f, turned ? 1.5707963f : 0.0f);
+                        layout.m_blockers.push_back(turned ? Box{ x, y, 0.5f, 10.4f, 9.2f, 4.0f } : Box{ x, y, 0.5f, 9.2f, 10.4f, 4.0f });
+                    }
+                }
+            }
+            // Telegraph poles: lines running north-south every 110 m, a pole every 32 m, over sand and tar alike.
+            for (int lx = static_cast<int>(std::floor(cx0 / 110.0f)) - 1; static_cast<float>(lx) * 110.0f < cx1 + 110.0f; ++lx)
+            {
+                const float x = static_cast<float>(lx) * 110.0f + 37.0f;
+                for (int k = static_cast<int>(std::floor(cy0 / 32.0f)); static_cast<float>(k) * 32.0f < cy1; ++k)
+                {
+                    const uint64_t h = Hash(settings.m_seed, TagProp, lx, k, 412);
+                    const float px = x + (Unit(h) - 0.5f) * 3.0f, py = static_cast<float>(k) * 32.0f + 8.0f;
+                    if (Unit(Mix(h ^ 1)) < 0.08f || !inChunk(px, py)) { continue; } // one fallen, gone
+                    place(74, px, py, 0.0f, (Unit(Mix(h ^ 2)) - 0.5f) * 0.2f);
+                    layout.m_blockers.push_back(Box{ px, py, 4.0f, 0.4f, 0.4f, 8.0f });
+                }
+            }
+            // The power line: pylons 90 m apart on an east-west line straight across the lake's middle.
+            for (int k = static_cast<int>(std::floor(cx0 / 90.0f)); static_cast<float>(k) * 90.0f < cx1; ++k)
+            {
+                const float px = static_cast<float>(k) * 90.0f + 20.0f, py = LakeY - 40.0f;
+                if (!inChunk(px, py)) { continue; }
+                place(75, px, py, 0.0f, 0.0f);
+                for (float sx : { -3.4f, 3.4f })
+                {
+                    for (float sy : { -3.4f, 3.4f }) { layout.m_blockers.push_back(Box{ px + sx, py + sy, 2.0f, 0.5f, 0.5f, 4.0f }); }
+                }
+            }
+            // Piers: the dead-end one you come in on, running north out over the tar; others round the shore.
+            auto pier = [&](float x, float y, int dir)
+            {
+                // dir 0: runs north (+Y), 1 east, 2 south, 3 west; its deck is 2.4 m wide, 20 m long, at 0.2 m
+                static const float yaw[4] = { 0.0f, -1.5707963f, 3.1415927f, 1.5707963f };
+                const float ex = dir == 1 ? 1.0f : dir == 3 ? -1.0f : 0.0f, ey = dir == 0 ? 1.0f : dir == 2 ? -1.0f : 0.0f;
+                place(77, x, y, -0.7f, yaw[dir]);
+                const float mx = x + ex * 10.0f, my = y + ey * 10.0f;
+                Box deck = ex != 0.0f ? Box{ mx, my, 0.175f, 20.0f, 2.4f, 0.05f } : Box{ mx, my, 0.175f, 2.4f, 20.0f, 0.05f };
+                float d0 = deck.m_cx - deck.m_sx * 0.5f, d1 = deck.m_cy - deck.m_sy * 0.5f, d2 = deck.m_cx + deck.m_sx * 0.5f, d3 = deck.m_cy + deck.m_sy * 0.5f;
+                if (clip(d0, d1, d2, d3)) { layout.m_walkables.push_back(Box{ (d0 + d2) * 0.5f, (d1 + d3) * 0.5f, 0.175f, d2 - d0, d3 - d1, 0.05f }); }
+            };
+            {
+                const Point spawn = SpawnPoint(settings); // the lake's south shore is about 17 m north of it
+                pier(spawn.m_x, spawn.m_y + 14.0f, 0);
+            }
+            for (int k = 0; k < 24; ++k)
+            {
+                const uint64_t h = Hash(settings.m_seed, TagZone, k, 0, 413);
+                const float a = static_cast<float>(k) / 24.0f * 6.2831853f + (Unit(h) - 0.5f) * 0.2f;
+                if (std::fabs(a - 4.712389f) < 0.3f) { continue; } // not by the one you come in on
+                const float r = 300.0f + 14.0f * std::sin(3.0f * a + 1.1f) + 7.0f * std::sin(8.0f * a + 0.4f) + 10.0f;
+                const float x = std::cos(a) * r, y = LakeY + std::sin(a) * r;
+                // pointing at the lake, the nearest of the four ways
+                const float tx = -std::cos(a), ty = -std::sin(a);
+                const int dir = std::fabs(tx) > std::fabs(ty) ? (tx > 0.0f ? 1 : 3) : (ty > 0.0f ? 0 : 2);
+                pier(x, y, dir);
+            }
+        }
+
         // Level 40, the wiki's "Roller Rockin' Pizza!": a seemingly endless 1980s arcade. Dark blue neon carpet, concrete
         // walls painted with planets, stars and rockets (the catalog's surfaces). World space: 48 m blocks, each edge
         // with an 8 m opening of its own (so the blocks always join up). Most blocks are arcade halls: banks of cabinets
@@ -5501,6 +5659,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 34)
+        {
+            BuildBlackLake(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 33)
         {
