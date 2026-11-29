@@ -3,7 +3,7 @@
   pool_water_normal.png   ripples on the surface (a normal map; two surface layers scroll it two ways)
   pool_caustics.png       the light the ripples throw on the pool's bottom (white on black, its own opacity)
   ripple_normal.png       one ring of ripples spreading out (a normal map), and ripple_opacity.png where it shows
-  puddle_opacity.png      where the wet floor has standing water (blobs with soft wet edges; it tiles)
+  puddle_opacity.png      one puddle: an uneven blob of standing water with a thin wet sheen round it
 
 and the model Assets/Models/Water/RipplePatch (a flat 1 x 1 m square) the ripples are drawn on. The water is still
 until something disturbs it: EndlessLevelComponent spreads a ripple where a drip lands or the player goes in or swims.
@@ -59,10 +59,11 @@ def ripple():
 
 
 def puddles(seed):
-    """Low places in a wrapping height field hold the water: blobs, with a thin wet sheen round them."""
-    h = waves(seed, 90, 1, 6)
-    water = np.clip((h - 0.35) / 0.08, 0, 1)
-    sheen = np.clip((h - 0.2) / 0.15, 0, 1) * 0.35
+    """One puddle: a round-ish blob with a wavy edge (low places hold the water), a thin sheen round it."""
+    y, x = (np.mgrid[0:N, 0:N] + 0.5) / N * 2 - 1
+    h = 1.0 - np.hypot(x, y) * 1.25 + waves(seed, 90, 1, 6) * 0.3
+    water = np.clip((h - 0.25) / 0.06, 0, 1)
+    sheen = np.clip((h - 0.1) / 0.15, 0, 1) * 0.35
     return Image.fromarray((np.maximum(water, sheen) * 255).astype(np.uint8))
 
 

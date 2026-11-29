@@ -875,9 +875,12 @@ namespace NoclipProtocol
             m_swimming = EndlessLevelComponent::WaterAt(base + AZ::Vector3(0.0f, 0.0f, 1.0f), surface);
             float eyeSurface = 0.0f;
             const bool underwater = EndlessLevelComponent::WaterAt(base + AZ::Vector3(0.0f, 0.0f, 1.6f), eyeSurface);
+            float footSurface = 0.0f;
+            m_wading = !m_swimming && EndlessLevelComponent::WaterAt(base + AZ::Vector3(0.0f, 0.0f, 0.1f), footSurface);
             if (auto* registry = AZ::SettingsRegistry::Get())
             {
                 registry->Set("/NoclipProtocol/Player/Swimming", m_swimming);
+                registry->Set("/NoclipProtocol/Player/Wading", m_wading);
                 registry->Set("/NoclipProtocol/Player/Underwater", underwater);
             }
             if (m_swimming)
@@ -950,7 +953,7 @@ namespace NoclipProtocol
         {
             registry->Set("/NoclipProtocol/Player/Sprinting", sprinting);
         }
-        const float speed = (sprinting ? m_sprintSpeed : m_walkSpeed) * (m_swimming ? 0.55f : 1.0f);
+        const float speed = (sprinting ? m_sprintSpeed : m_walkSpeed) * (m_swimming ? 0.55f : (m_wading ? 0.72f : 1.0f)); // water slows you: wading, more so swimming
         move *= speed;
         move.SetZ(m_verticalSpeed);
 

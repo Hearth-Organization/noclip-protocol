@@ -531,6 +531,10 @@ namespace NoclipProtocol
         bodies.insert(bodies.end(), chunk.m_walkables.begin(), chunk.m_walkables.end());
         for (const Level0::Box& b : bodies)
         {
+            if (b.m_sx <= 0.001f || b.m_sy <= 0.001f || b.m_sz <= 0.001f)
+            {
+                continue; // a flat or inside-out box makes a body with no shape
+            }
             AzPhysics::StaticRigidBodyConfiguration body;
             body.m_debugName = "LevelSolid";
             body.m_position = AZ::Vector3(b.m_cx, b.m_cy, b.m_cz);
@@ -678,6 +682,7 @@ namespace NoclipProtocol
         m_outdoorSet = false;
         m_outdoorTries = 0.0f;
         m_underwaterFog = false;
+        m_flowEntities.clear();
         if (m_styleField == 4)
         {
             SetUpCatalogLevel();
@@ -1024,9 +1029,9 @@ namespace NoclipProtocol
                 if (entity->GetState() == AZ::Entity::State::Active && entity->GetName() == "Atom Default Environment") { environment = entity->GetId(); }
             });
             AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogColor,
-                under ? AZ::Vector3(0.02f, 0.14f, 0.18f) : AZ::Vector3(0.3f, 0.34f, 0.34f));
+                under ? AZ::Vector3(0.05f, 0.3f, 0.28f) : AZ::Vector3(0.3f, 0.34f, 0.34f)); // under: blue-green, like the water
             AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogStartDistance, under ? 0.5f : 18.0f);
-            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, under ? 16.0f : 60.0f);
+            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogEndDistance, under ? 22.0f : 60.0f);
         }
     }
 
@@ -2443,17 +2448,46 @@ namespace NoclipProtocol
             MakeWaterFx();
         }
         m_waterClock += deltaTime;
+        // The surface and the light on the bottom drift slowly, each its own way round (a slow circle, so it never
+        // looks like it's sliding off somewhere): the wiki's constant small rippling. 20 times a second is plenty.
+        m_flowWait -= deltaTime;
+        if (m_flowWait <= 0.0f && !m_flowEntities.empty())
+        {
+            m_flowWait = 0.05f;
+            for (size_t i = 0; i < m_flowEntities.size();)
+            {
+                const AZ::EntityId id = m_flowEntities[i].first;
+                AZ::Entity* entity = nullptr;
+                AZ::ComponentApplicationBus::BroadcastResult(entity, &AZ::ComponentApplicationRequests::FindEntity, id);
+                if (!entity) // its chunk went
+                {
+                    m_flowEntities[i] = m_flowEntities.back();
+                    m_flowEntities.pop_back();
+                    continue;
+                }
+                const bool bottom = m_flowEntities[i].second == 7;
+                const float speed = bottom ? 0.07f : 0.11f, radius = bottom ? 0.9f : 0.6f, turn = bottom ? -1.0f : 1.0f;
+                const float a = m_waterClock * speed * turn;
+                AZ::Render::MaterialComponentRequestBus::Event(id, &AZ::Render::MaterialComponentRequests::SetPropertyValue,
+                    AZ::Render::DefaultMaterialAssignmentId, AZStd::string("uv.offsetU"), AZStd::any(radius * std::cos(a) + m_waterClock * 0.004f));
+                AZ::Render::MaterialComponentRequestBus::Event(id, &AZ::Render::MaterialComponentRequests::SetPropertyValue,
+                    AZ::Render::DefaultMaterialAssignmentId, AZStd::string("uv.offsetV"), AZStd::any(radius * std::sin(a)));
+                ++i;
+            }
+        }
         AZ::Vector3 me = AZ::Vector3::CreateZero();
         if (m_followEntity.IsValid())
         {
             AZ::TransformBus::EventResult(me, m_followEntity, &AZ::TransformBus::Events::GetWorldTranslation);
         }
         // The player in the water: a big ring going in, rings behind as they swim, a slow one now and then treading water.
-        bool swimming = false;
+        bool swimming = false, wading = false;
         if (auto* registry = AZ::SettingsRegistry::Get())
         {
             registry->Get(swimming, "/NoclipProtocol/Player/Swimming");
+            registry->Get(wading, "/NoclipProtocol/Player/Wading");
         }
+        swimming = swimming || wading; // wading through the flooded floors disturbs the water too, a little less
         float surface = 0.0f;
         const bool overWater = EndlessLevelComponent::WaterAt(AZ::Vector3(me.GetX(), me.GetY(), -0.2f), surface);
         m_swimRippleWait -= deltaTime;
@@ -2462,8 +2496,8 @@ namespace NoclipProtocol
             const float moved = (me - m_lastSwimAt).GetLength() / AZStd::max(deltaTime, 0.001f);
             if (!m_wasSwimming)
             {
-                SpreadRipple(me.GetX(), me.GetY(), surface + 0.02f, 4.0f, 2.6f); // the splash going in
-                SpreadRipple(me.GetX(), me.GetY(), surface + 0.021f, 2.2f, 1.8f);
+                SpreadRipple(me.GetX(), me.GetY(), surface + 0.02f, wading ? 2.2f : 4.0f, 2.6f); // the splash going in
+                SpreadRipple(me.GetX(), me.GetY(), surface + 0.021f, wading ? 1.2f : 2.2f, 1.8f);
                 m_swimRippleWait = 0.4f;
             }
             else if (m_swimRippleWait <= 0.0f)
@@ -2645,6 +2679,10 @@ namespace NoclipProtocol
             if (material.IsValid())
             {
                 AZ::Render::MaterialComponentRequestBus::Event(id, &AZ::Render::MaterialComponentRequests::SetMaterialAssetIdOnDefaultSlot, material);
+                if (m_settings.m_scene == 29 && (dress == 6 || dress == 7))
+                {
+                    m_flowEntities.push_back({ id, dress }); // Level 37: the water moves (UpdateWaterFx)
+                }
             }
         }
         else if (dress >= 0 && dress < 3)

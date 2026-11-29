@@ -3438,13 +3438,16 @@ namespace NoclipProtocol::Level0
             }
         }
 
-        // Level 37, the wiki's "The Poolrooms": white tile everywhere, warm water, bright light from nowhere; wet floors. A grid of
-        // 12 m rooms; each wall between two is solid, has a low doorway under a lintel, or is not there at all, so rooms
-        // run together into long tiled halls. A room is dry with a little pool, or a deep pool with a ledge round it, or
-        // a pool hall (all water, pillars standing in it), or a channel across it. The pools are real: 1.8 to 9 m deep
-        // (6 to 30 ft), tiled down to the bottom, with steps down from the ledge; you swim in them. The ground's own
-        // collider is moved out of the way for this level (EndlessLevelComponent), so every floor here is a walkable.
-        // Now and then a drain at the bottom of a deep pool lets you through to somewhere else.
+        // Level 37, the wiki's "The Poolrooms": "an expansive complex of interconnected rooms and corridors submerged in
+        // lukewarm water". White tile everywhere, the only other colour the blue-green of the water. A grid of 12 m
+        // rooms; each wall between two is solid, has a low doorway under a lintel, or is not there at all. Nearly every
+        // room is flooded: knee-deep water over the whole floor, and in many a deep pool or pit (6 to 30 ft) with steps
+        // going down into it, or the whole room deep with pillars standing up out of the water, or a deep channel. Now
+        // and then a room is dry, raised out of the water a step at a time, its floor wet with puddles; the one you come
+        // into is one of those. Water drips from the ceiling. Some rooms are left completely dark. The water is still
+        // until something disturbs it (EndlessLevelComponent: ripples, drops, swimming, wading). The ground's own
+        // collider is moved out of the way for this level, so every floor here is a walkable. A drain at the bottom of
+        // some deep pools lets you through to somewhere else.
         void BuildPoolrooms(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
         {
             layout.m_walls.clear();
@@ -3458,14 +3461,14 @@ namespace NoclipProtocol::Level0
             layout.m_water.clear();
             layout.m_walkables.clear();
             layout.m_decals.clear();
+            layout.m_drips.clear();
             layout.m_roads.clear();
             layout.m_sidewalks.clear();
             layout.m_caustics.clear();
-            layout.m_drips.clear();
             const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
             const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
             const float h = settings.m_ceilingHeight, t = 0.35f;
-            constexpr float R = 12.0f, Door = 2.4f, DoorTop = 2.6f;
+            constexpr float R = 12.0f, Door = 2.4f, DoorTop = 2.6f, Shallow = 0.45f, Surface = -0.06f, Deepest = 9.5f;
             auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
             auto wall = [&](float xa, float ya, float xb, float yb, float z0, float z1)
             {
@@ -3485,65 +3488,70 @@ namespace NoclipProtocol::Level0
                                                     : Box{ fixed, (p0 + p1) * 0.5f, (z0 + z1) * 0.5f, t, p1 - p0, z1 - z0 });
                 }
             };
-            // A floor (drawn and stood on) over a rectangle, its top at zTop, clipped to this chunk.
-            auto floorRect = [&](float x0, float y0, float x1, float y1, float zTop, float thick)
+            auto clip = [&](float& x0, float& y0, float& x1, float& y1)
             {
                 x0 = std::max(x0, cx0); x1 = std::min(x1, cx1); y0 = std::max(y0, cy0); y1 = std::min(y1, cy1);
-                if (x1 - x0 > 0.01f && y1 - y0 > 0.01f)
+                return x1 - x0 > 0.01f && y1 - y0 > 0.01f;
+            };
+            // A floor (drawn and stood on) over a rectangle, its top at zTop.
+            auto floorRect = [&](float x0, float y0, float x1, float y1, float zTop, float thick)
+            {
+                if (thick < 0.03f || !clip(x0, y0, x1, y1)) { return; } // (a zero-height box is no body at all)
+                const Box b{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zTop - thick * 0.5f, x1 - x0, y1 - y0, thick };
+                layout.m_floorParts.push_back(b);
+                layout.m_walkables.push_back(b);
+            };
+            // Water over a rectangle from `bottom` up to the surface: what you wade or swim in, and the light on the bottom.
+            auto water = [&](float x0, float y0, float x1, float y1, float bottom)
+            {
+                if (!clip(x0, y0, x1, y1)) { return; }
+                const float mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f, sx = x1 - x0, sy = y1 - y0;
+                layout.m_water.push_back(Box{ mx, my, (bottom + Surface) * 0.5f, sx, sy, Surface - bottom });
+                if (bottom < -1.0f) // light on the bottom of the deep parts (kept off the shallows: fewer see-through pieces)
                 {
-                    const Box b{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zTop - thick * 0.5f, x1 - x0, y1 - y0, thick };
-                    layout.m_floorParts.push_back(b);
-                    layout.m_walkables.push_back(b);
-                    if (std::fabs(zTop) < 1.0e-3f)
-                    {
-                        // It's wet: standing water over the dry floor (puddles in its own tiling pattern, a sheen round them)
-                        layout.m_roads.push_back(Box{ b.m_cx, b.m_cy, 0.003f, b.m_sx, b.m_sy, 0.002f });
-                    }
+                    layout.m_caustics.push_back(Box{ mx, my, bottom + 0.015f, sx, sy, 0.01f });
+                }
+                // sheets of blue-green down a deep pool, so deep water reads deeper (water swallows the red first)
+                for (int k = 1; k <= 5 && 1.5f * static_cast<float>(k) < -bottom - 0.3f; ++k)
+                {
+                    layout.m_sidewalks.push_back(Box{ mx, my, -1.5f * static_cast<float>(k), sx, sy, 0.01f });
                 }
             };
-            // A pool: water from its bottom up to the floor, the surface drawn, a tiled basin, steps down from one side.
-            auto pool = [&](float x0, float y0, float x1, float y1, float depth, uint64_t ph, bool steps)
+            // The still surface over a rectangle (one piece per room).
+            auto surface = [&](float x0, float y0, float x1, float y1)
             {
-                // the basin's walls (their tops level with the floor) and its floor
-                wall(x0, y0, x1, y0, -depth, 0.0f);
-                wall(x0, y1, x1, y1, -depth, 0.0f);
-                wall(x0, y0, x0, y1, -depth, 0.0f);
-                wall(x1, y0, x1, y1, -depth, 0.0f);
+                if (!clip(x0, y0, x1, y1)) { return; }
+                layout.m_pools.push_back(Box{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, -0.05f, x1 - x0, y1 - y0, 0.01f });
+            };
+            // A deep pool sunk into a flooded floor: tiled sides from its bottom up to the shallow floor, its bottom, the
+            // water, and steps going down into it from one side (to 1.8 m; past that you swim).
+            auto deepPool = [&](float x0, float y0, float x1, float y1, float depth, uint64_t ph, bool steps)
+            {
+                wall(x0, y0, x1, y0, -depth, -Shallow);
+                wall(x0, y1, x1, y1, -depth, -Shallow);
+                wall(x0, y0, x0, y1, -depth, -Shallow);
+                wall(x1, y0, x1, y1, -depth, -Shallow);
                 floorRect(x0, y0, x1, y1, -depth, 0.3f);
+                water(x0, y0, x1, y1, -depth);
                 if (steps)
                 {
-                    // Steps down from the middle of the south or north side, 0.2 m each, to 1.8 m (then it's swimming).
                     const bool south = Unit(Mix(ph ^ 11)) < 0.5f;
                     const float sx = std::clamp(x0 + 1.0f + Unit(Mix(ph ^ 12)) * (x1 - x0 - 3.2f), x0 + 0.2f, x1 - 1.4f);
-                    for (int i = 0; i < 9; ++i)
+                    for (int i = 0; i < 7; ++i)
                     {
-                        const float top = -0.2f * static_cast<float>(i + 1);
+                        const float top = -Shallow - 0.2f * static_cast<float>(i + 1);
+                        if (top < -depth + 0.2f) { break; } // the steps stop above the bottom
                         const float ya = south ? y0 + 0.4f * static_cast<float>(i) : y1 - 0.4f * static_cast<float>(i + 1);
                         floorRect(sx, ya, sx + 1.2f, ya + 0.4f, top, depth + top);
                     }
                 }
-                const float wx0 = std::max(x0, cx0), wx1 = std::min(x1, cx1), wy0 = std::max(y0, cy0), wy1 = std::min(y1, cy1);
-                if (wx1 - wx0 > 0.05f && wy1 - wy0 > 0.05f)
-                {
-                    const float mx = (wx0 + wx1) * 0.5f, my = (wy0 + wy1) * 0.5f, sx = wx1 - wx0, sy = wy1 - wy0;
-                    layout.m_water.push_back(Box{ mx, my, -depth * 0.5f - 0.03f, sx, sy, depth - 0.06f });
-                    // How it's drawn: the still surface (EndlessLevelComponent spreads ripples on it when something
-                    // disturbs it), sheets of blue-green down the pool so deep water reads deeper, faint light on the bottom.
-                    layout.m_pools.push_back(Box{ mx, my, -0.05f, sx, sy, 0.01f });
-                    for (int k = 1; k <= 5 && 1.5f * static_cast<float>(k) < depth - 0.3f; ++k)
-                    {
-                        layout.m_sidewalks.push_back(Box{ mx, my, -1.5f * static_cast<float>(k), sx, sy, 0.01f });
-                    }
-                    layout.m_caustics.push_back(Box{ mx, my, -depth + 0.015f, sx, sy, 0.01f });
-                }
             };
             auto depthOf = [](uint64_t ph)
             {
-                // 6 to 30 ft, in whole feet
-                const float feet = 6.0f + std::floor(Unit(ph) * 25.0f);
+                const float feet = 6.0f + std::floor(Unit(ph) * 25.0f); // 6 to 30 ft, in whole feet
                 return feet * 0.3048f;
             };
-            // One wall of a room (from a to b along it): solid, a doorway, or open.
+            // One wall of a room (from a to b along it): solid, a doorway, or open. Walls go right down, under the water.
             auto roomWall = [&](bool alongX, float fixed, float a, float b, uint64_t w)
             {
                 const float r = Unit(w);
@@ -3552,18 +3560,18 @@ namespace NoclipProtocol::Level0
                     if (alongX) { wall(p0, fixed, p1, fixed, z0, z1); } else { wall(fixed, p0, fixed, p1, z0, z1); }
                 };
                 if (r < 0.22f) { return; } // open: the rooms run together
-                if (r < 0.32f) { seg(a, b, 0.0f, h); return; } // solid
+                if (r < 0.32f) { seg(a, b, -Deepest, h); return; } // solid
                 const int doors = Unit(Mix(w ^ 1)) < 0.35f ? 2 : 1;
                 float at = a;
                 for (int d = 0; d < doors; ++d)
                 {
                     const float span = (b - a) / static_cast<float>(doors);
                     const float c = a + span * (static_cast<float>(d) + 0.5f) + (Unit(Mix(w ^ (2 + d))) - 0.5f) * (span - Door - 1.0f);
-                    seg(at, c - Door * 0.5f, 0.0f, h);
+                    seg(at, c - Door * 0.5f, -Deepest, h);
                     seg(c - Door * 0.5f, c + Door * 0.5f, DoorTop, h); // the lintel
                     at = c + Door * 0.5f;
                 }
-                seg(at, b, 0.0f, h);
+                seg(at, b, -Deepest, h);
             };
             for (int gx = static_cast<int>(std::floor(cx0 / R)) - 1; static_cast<float>(gx) * R < cx1 + R; ++gx)
             {
@@ -3573,95 +3581,148 @@ namespace NoclipProtocol::Level0
                     const uint64_t g = Hash(settings.m_seed, TagZone, gx, gy, 37);
                     roomWall(true, Y, X, X + R, Hash(settings.m_seed, TagZone, gx, gy, 370));  // south
                     roomWall(false, X, Y, Y + R, Hash(settings.m_seed, TagZone, gx, gy, 371)); // west
-                    for (float lx = 3.0f; lx < R; lx += 6.0f)
+                    const bool origin = gx == 0 && gy == 0; // where you come in: dry
+                    const bool dark = !origin && Unit(Mix(g ^ 30)) < 0.12f; // the wiki: some places completely dark
+                    for (float lx = 3.0f; lx < R && !dark; lx += 6.0f)
                     {
                         for (float ly = 3.0f; ly < R; ly += 6.0f)
                         {
                             if (inChunk(X + lx, Y + ly)) { layout.m_lights.push_back(Light{ Point{ X + lx, Y + ly, h }, LightState::Working }); }
                         }
                     }
-                    const bool origin = gx == 0 && gy == 0; // where you come in: dry
-                    const float kind = origin ? 0.0f : Unit(g);
+                    const float kind = origin ? -1.0f : Unit(g);
                     const float depth = depthOf(Mix(g ^ 20));
-                    // The pool's rectangle (none for the room you come into); the rest of the room is dry floor.
-                    float px0 = 0.0f, py0 = 0.0f, px1 = 0.0f, py1 = 0.0f;
+                    bool dry = kind < 0.0f || kind < 0.1f;
+                    float px0 = 0.0f, py0 = 0.0f, px1 = 0.0f, py1 = 0.0f; // the deep part, if any
                     bool steps = true, hall = false;
-                    if (kind < 0.25f)
+                    if (dry)
                     {
-                        if (!origin)
+                        // Raised out of the water: the floor at 0, a step down round its edge to the water outside.
+                        floorRect(X + 0.7f, Y + 0.7f, X + R - 0.7f, Y + R - 0.7f, 0.0f, 0.3f);
+                        floorRect(X, Y, X + R, Y + 0.7f, -0.22f, 0.3f);
+                        floorRect(X, Y + R - 0.7f, X + R, Y + R, -0.22f, 0.3f);
+                        floorRect(X, Y + 0.7f, X + 0.7f, Y + R - 0.7f, -0.22f, 0.3f);
+                        floorRect(X + R - 0.7f, Y + 0.7f, X + R, Y + R - 0.7f, -0.22f, 0.3f);
+                        // its floor wet: puddles of standing water (drawn glossy)
+                        for (int k = 0; k < 6; ++k)
                         {
-                            px0 = X + 3.0f + Unit(Mix(g ^ 1)) * 3.0f; py0 = Y + 3.0f + Unit(Mix(g ^ 2)) * 3.0f;
-                            px1 = px0 + 3.0f + Unit(Mix(g ^ 3)) * 2.0f; py1 = py0 + 2.5f + Unit(Mix(g ^ 4)) * 2.0f;
+                            const uint64_t c = Mix(g ^ (420 + k));
+                            const float size = 0.8f + Unit(Mix(c ^ 2)) * 2.2f;
+                            const float x = X + 1.0f + size * 0.5f + Unit(c) * (R - 2.0f - size);
+                            const float y = Y + 1.0f + size * 0.5f + Unit(Mix(c ^ 1)) * (R - 2.0f - size);
+                            if (inChunk(x, y))
+                            {
+                                const float ratio = 0.6f + Unit(Mix(c ^ 3)) * 0.8f;
+                                layout.m_roads.push_back(Box{ x, y, 0.006f, size * ratio, size / ratio, 0.01f }); // (thinner than 1 cm crashed the ray tracing)
+                            }
                         }
-                    }
-                    else if (kind < 0.6f)
-                    {
-                        px0 = X + 1.4f; py0 = Y + 1.4f; px1 = X + R - 1.4f; py1 = Y + R - 1.4f; // a ledge round it
-                    }
-                    else if (kind < 0.85f)
-                    {
-                        px0 = X; py0 = Y; px1 = X + R; py1 = Y + R; // a pool hall: all water
-                        steps = false;
-                        hall = true;
-                    }
-                    else if (Unit(Mix(g ^ 5)) < 0.5f)
-                    {
-                        px0 = X; py0 = Y + 4.0f; px1 = X + R; py1 = Y + 8.0f; // a channel east-west
-                        steps = false;
                     }
                     else
                     {
-                        px0 = X + 4.0f; py0 = Y; px1 = X + 8.0f; py1 = Y + R; // a channel north-south
-                        steps = false;
+                        surface(X, Y, X + R, Y + R);
+                        if (kind < 0.45f)
+                        {
+                            // knee-deep all over; in some, a tiled platform up out of the water, a step up onto it
+                            if (Unit(Mix(g ^ 8)) < 0.45f)
+                            {
+                                const float w = 3.0f + Unit(Mix(g ^ 9)) * 3.0f, d = 2.5f + Unit(Mix(g ^ 10)) * 3.0f;
+                                const float ix = X + 1.5f + Unit(Mix(g ^ 11)) * (R - 3.0f - w), iy = Y + 1.5f + Unit(Mix(g ^ 12)) * (R - 3.0f - d);
+                                floorRect(ix, iy, ix + w, iy + d, 0.0f, Shallow);
+                                floorRect(ix, iy - 0.5f, ix + w, iy, -0.22f, Shallow - 0.22f);
+                                for (int k = 0; k < 2; ++k)
+                                {
+                                    const uint64_t c = Mix(g ^ (440 + k));
+                                    const float size = 0.6f + Unit(c) * 1.2f;
+                                    const float x = ix + size * 0.5f + Unit(Mix(c ^ 1)) * std::max(0.0f, w - size);
+                                    const float y = iy + size * 0.5f + Unit(Mix(c ^ 2)) * std::max(0.0f, d - size);
+                                    if (inChunk(x, y)) { layout.m_roads.push_back(Box{ x, y, 0.006f, size, size * 0.8f, 0.01f }); }
+                                }
+                            }
+                        }
+                        else if (kind < 0.72f)
+                        {
+                            const float w = 5.0f + Unit(Mix(g ^ 1)) * 4.0f, d = 4.0f + Unit(Mix(g ^ 2)) * 4.0f;
+                            px0 = X + 1.4f + Unit(Mix(g ^ 3)) * (R - 2.8f - w); py0 = Y + 1.4f + Unit(Mix(g ^ 4)) * (R - 2.8f - d);
+                            px1 = px0 + w; py1 = py0 + d; // a deep pool in the flooded floor
+                        }
+                        else if (kind < 0.9f)
+                        {
+                            px0 = X; py0 = Y; px1 = X + R; py1 = Y + R; // a pool hall: all deep, pillars standing in it
+                            steps = false;
+                            hall = true;
+                        }
+                        else if (Unit(Mix(g ^ 5)) < 0.5f)
+                        {
+                            px0 = X; py0 = Y + 4.0f; px1 = X + R; py1 = Y + 8.0f; // a deep channel east-west
+                            steps = false;
+                        }
+                        else
+                        {
+                            px0 = X + 4.0f; py0 = Y; px1 = X + 8.0f; py1 = Y + R; // a deep channel north-south
+                            steps = false;
+                        }
+                        if (px1 > px0)
+                        {
+                            deepPool(px0, py0, px1, py1, depth, Mix(g ^ 21), steps);
+                            floorRect(X, Y, px0, Y + R, -Shallow, 0.3f);
+                            floorRect(px1, Y, X + R, Y + R, -Shallow, 0.3f);
+                            floorRect(px0, Y, px1, py0, -Shallow, 0.3f);
+                            floorRect(px0, py1, px1, Y + R, -Shallow, 0.3f);
+                            water(X, Y, px0, Y + R, -Shallow);
+                            water(px1, Y, X + R, Y + R, -Shallow);
+                            water(px0, Y, px1, py0, -Shallow);
+                            water(px0, py1, px1, Y + R, -Shallow);
+                            const float mx = (px0 + px1) * 0.5f, my = (py0 + py1) * 0.5f;
+                            if (depth > 3.0f && Unit(Mix(g ^ 6)) < 0.08f && inChunk(mx, my))
+                            {
+                                layout.m_exits.push_back(ChunkLayout::Exit{ Point{ mx, my, -depth }, 0.0f, 4, 0.8f, 0.8f });
+                            }
+                        }
+                        else
+                        {
+                            floorRect(X, Y, X + R, Y + R, -Shallow, 0.3f);
+                            water(X, Y, X + R, Y + R, -Shallow);
+                        }
+                        // Pillars standing up out of the water ("in numbers too large to be practical").
+                        if (hall || Unit(Mix(g ^ 7)) < 0.3f)
+                        {
+                            const float base = hall ? depth : Shallow;
+                            for (float qx : { 4.0f, 8.0f })
+                            {
+                                for (float qy : { 4.0f, 8.0f })
+                                {
+                                    const float x = X + qx, y = Y + qy;
+                                    const bool inDeep = px1 > px0 && x > px0 && x < px1 && y > py0 && y < py1;
+                                    if (inChunk(x, y) && (hall || !inDeep))
+                                    {
+                                        layout.m_pillars.push_back(Box{ x, y, (h - base) * 0.5f, 0.7f, 0.7f, h + base });
+                                    }
+                                }
+                            }
+                        }
                     }
-                    // Water dripping from the ceiling, onto the wet floor and into the pools.
-                    auto inPool = [&](float x, float y, float pad)
-                    {
-                        return px1 > px0 && x > px0 - pad && x < px1 + pad && y > py0 - pad && y < py1 + pad;
-                    };
+                    // Water dripping from the ceiling, into the water or onto the wet floor.
                     for (int k = 0; k < 5; ++k)
                     {
                         const uint64_t c = Mix(g ^ (400 + k));
                         const float x = X + 0.6f + Unit(c) * (R - 1.2f), y = Y + 0.6f + Unit(Mix(c ^ 1)) * (R - 1.2f);
                         if (inChunk(x, y))
                         {
-                            const float bottom = inPool(x, y, 0.0f) ? -0.06f : 0.0f;
-                            layout.m_drips.push_back(ChunkLayout::Drip{ x, y, h - 0.02f, bottom, 1.2f + Unit(Mix(c ^ 4)) * 3.5f, Unit(Mix(c ^ 5)) * 5.0f });
+                            const bool wet = !dry || x < X + 0.7f || x > X + R - 0.7f || y < Y + 0.7f || y > Y + R - 0.7f;
+                            layout.m_drips.push_back(ChunkLayout::Drip{ x, y, h - 0.02f, wet ? Surface : 0.0f,
+                                1.2f + Unit(Mix(c ^ 4)) * 3.5f, Unit(Mix(c ^ 5)) * 5.0f });
                         }
                     }
-                    if (px1 > px0)
+                    if (dry) // the step round a dry room is in the water
                     {
-                        // a channel or a hall: its ends meet the next room's water or floor at the room's own edge, so no
-                        // basin wall is needed where the pool reaches the room's edge on an open side; keep them anyway
-                        // (a tiled lip under the doorway), it reads as one pool running on.
-                        pool(px0, py0, px1, py1, kind < 0.25f ? std::min(depth, 2.4f) : depth, Mix(g ^ 21), steps);
-                        floorRect(X, Y, px0, Y + R, 0.0f, 0.3f);
-                        floorRect(px1, Y, X + R, Y + R, 0.0f, 0.3f);
-                        floorRect(px0, Y, px1, py0, 0.0f, 0.3f);
-                        floorRect(px0, py1, px1, Y + R, 0.0f, 0.3f);
-                        if (hall)
-                        {
-                            for (float qx : { 4.0f, 8.0f })
-                            {
-                                for (float qy : { 4.0f, 8.0f })
-                                {
-                                    if (inChunk(X + qx, Y + qy))
-                                    {
-                                        layout.m_pillars.push_back(Box{ X + qx, Y + qy, (h - depth) * 0.5f, 0.7f, 0.7f, h + depth });
-                                    }
-                                }
-                            }
-                        }
-                        // Now and then a drain at the bottom of a deep pool: through it, somewhere else.
-                        const float mx = (px0 + px1) * 0.5f, my = (py0 + py1) * 0.5f;
-                        if (kind >= 0.25f && depth > 3.0f && Unit(Mix(g ^ 6)) < 0.08f && inChunk(mx, my))
-                        {
-                            layout.m_exits.push_back(ChunkLayout::Exit{ Point{ mx, my, -depth }, 0.0f, 4, 0.8f, 0.8f });
-                        }
-                    }
-                    else
-                    {
-                        floorRect(X, Y, X + R, Y + R, 0.0f, 0.3f);
+                        water(X, Y, X + R, Y + 0.7f, -0.22f);
+                        water(X, Y + R - 0.7f, X + R, Y + R, -0.22f);
+                        water(X, Y + 0.7f, X + 0.7f, Y + R - 0.7f, -0.22f);
+                        water(X + R - 0.7f, Y + 0.7f, X + R, Y + R - 0.7f, -0.22f);
+                        surface(X, Y, X + R, Y + 0.7f);
+                        surface(X, Y + R - 0.7f, X + R, Y + R);
+                        surface(X, Y + 0.7f, X + 0.7f, Y + R - 0.7f);
+                        surface(X + R - 0.7f, Y + 0.7f, X + R, Y + R - 0.7f);
                     }
                 }
             }
