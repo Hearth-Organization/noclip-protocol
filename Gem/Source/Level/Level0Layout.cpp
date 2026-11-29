@@ -3095,6 +3095,8 @@ namespace NoclipProtocol::Level0
             layout.m_exits.clear();
             layout.m_floorParts.clear();
             layout.m_placed.clear();
+            layout.m_walkables.clear();
+            layout.m_blockers.clear();
             const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
             const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
             constexpr float HX = 48.0f, HY = 32.0f, S = 3.0f, Slab = 0.3f, Parapet = 1.1f;
@@ -3104,6 +3106,7 @@ namespace NoclipProtocol::Level0
             if (fx1 <= fx0 || fy1 <= fy0)
             {
                 layout.m_hasSlabs = false; // the abyss
+                layout.m_noclipSpots.clear();
                 return;
             }
             auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
@@ -3113,7 +3116,12 @@ namespace NoclipProtocol::Level0
                 x0 = std::max(x0, fx0); x1 = std::min(x1, fx1); y0 = std::max(y0, fy0); y1 = std::min(y1, fy1);
                 if (x1 - x0 > 0.01f && y1 - y0 > 0.01f)
                 {
-                    layout.m_floorParts.push_back(Box{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zTop - thick * 0.5f, x1 - x0, y1 - y0, thick });
+                    const Box b{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zTop - thick * 0.5f, x1 - x0, y1 - y0, thick };
+                    layout.m_floorParts.push_back(b);
+                    if (zTop > 0.05f)
+                    {
+                        layout.m_walkables.push_back(b); // the drawn floor has no collider (the ground's is at 0): stand on it
+                    }
                 }
             };
             auto wall = [&](float xa, float ya, float xb, float yb, float z0, float z1)
@@ -3141,6 +3149,11 @@ namespace NoclipProtocol::Level0
             };
             auto rampX = [](int k) { return (k % 2 == 0) ? 42.0f : -42.0f; }; // the ramp from floor k up to k + 1
             constexpr float RampHalfW = 2.0f, RampY0 = -12.0f, RampY1 = 12.0f;
+            // The noclip spots stay on the ground floor, but not in the ramps' way, nor out over the edge.
+            layout.m_noclipSpots.erase(std::remove_if(layout.m_noclipSpots.begin(), layout.m_noclipSpots.end(), [&](const Point& p)
+            {
+                return std::fabs(p.m_x) > 38.0f || std::fabs(p.m_y) > HY - 1.0f;
+            }), layout.m_noclipSpots.end());
             // The roof over the top floor (the level's own ceiling slab, cut to the car park).
             layout.m_ceiling = Box{ (fx0 + fx1) * 0.5f, (fy0 + fy1) * 0.5f, Floors * S - Slab + 0.05f, fx1 - fx0, fy1 - fy0, 0.1f };
             for (int k = 0; k < Floors; ++k)
@@ -3170,17 +3183,22 @@ namespace NoclipProtocol::Level0
                         const float y0 = RampY0 + static_cast<float>(i);
                         slab(rx - RampHalfW, y0, rx + RampHalfW, y0 + 1.0f, z + 0.125f * static_cast<float>(i + 1), 0.125f * static_cast<float>(i + 1));
                     }
+                    if (inChunk(rx, 0.0f)) // one lamp over the ramp, under the slab above the next floor
+                    {
+                        layout.m_lights.push_back(Light{ Point{ rx, 0.0f, z + 2.0f * S - Slab }, LightState::Working });
+                    }
                     wall(rx - RampHalfW, RampY0, rx - RampHalfW, RampY1, z, z + S + Parapet);
                     wall(rx + RampHalfW, RampY0, rx + RampHalfW, RampY1, z, z + S + Parapet);
                 }
                 // Low walls at the edges; on the ground floor a full wall round the way out.
-                wall(-HX, -HY, HX, -HY, z, z + Parapet);
-                wall(-HX, HY, HX, HY, z, z + Parapet);
-                wall(-HX, -HY, -HX, HY, z, z + Parapet);
-                wall(HX, -HY, HX, HY, z, z + Parapet);
+                constexpr float E = 0.15f; // just inside the edge, so the east and north walls fall in the car park's chunks
+                wall(-HX, -HY + E, HX, -HY + E, z, z + Parapet);
+                wall(-HX, HY - E, HX, HY - E, z, z + Parapet);
+                wall(-HX + E, -HY, -HX + E, HY, z, z + Parapet);
+                wall(HX - E, -HY, HX - E, HY, z, z + Parapet);
                 if (k == 0)
                 {
-                    wall(-3.0f, -HY, 3.0f, -HY, Parapet, S - Slab);
+                    wall(-3.0f, -HY + 0.15f, 3.0f, -HY + 0.15f, Parapet, S - Slab);
                     if (inChunk(0.0f, -HY + 0.2f))
                     {
                         layout.m_exits.push_back(ChunkLayout::Exit{ Point{ 0.0f, -HY + 0.15f, 0.0f }, 0.0f, 0, 0.0f, 0.0f });
