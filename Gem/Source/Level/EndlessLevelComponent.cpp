@@ -357,6 +357,12 @@ namespace NoclipProtocol
         {
             s_zoneGo = arguments.empty() ? 0 : AZStd::stoi(AZStd::string(arguments[0]));
         }
+        bool s_figureNow = false;
+        void FigureNow([[maybe_unused]] const AZ::ConsoleCommandContainer& arguments)
+        {
+            s_figureNow = true;
+        }
+        AZ_CONSOLEFREEFUNC("figure_now", FigureNow, AZ::ConsoleFunctorFlags::Null, "figure_now: Level 0's dark figure, now (testing)");
         AZ_CONSOLEFREEFUNC("level0_zone", Level0ZoneGo, AZ::ConsoleFunctorFlags::Null, "level0_zone 1-5: to the nearest Pillars, Arches, Holes, Blackout Zone, Red Room (testing)");
 
         // level_go N: straight to catalog level N (0-99 the wiki's, 100 and up ours), as if you had noclipped into it (testing).
@@ -3957,6 +3963,7 @@ namespace NoclipProtocol
         }
         AZ::Vector3 me = AZ::Vector3::CreateZero();
         AZ::TransformBus::EventResult(me, m_followEntity, &AZ::TransformBus::Events::GetWorldTranslation);
+        UpdateDarkFigure(deltaTime, me);
         if (s_zoneGo > 0)
         {
             const int want = s_zoneGo;
@@ -4022,6 +4029,146 @@ namespace NoclipProtocol
             player->Teleport(to, 0.0f, 0.0f, false, false);
             AZ_Printf("NoclipProtocol", "Level 0: the Red Room closes on itself (%.1f %.1f -> %.1f %.1f)", me.GetX(), me.GetY(), to.GetX(), to.GetY());
         }
+    }
+
+    // Level 0's dark figure (the wiki: "wanderers describe dark figures stalking them through corridors"; scopophobia
+    // is common). Now and then (sooner as sanity falls) it stands somewhere down a hall you can see along, 14-28 m off,
+    // a little to one side of where you're looking, facing you. While it's in view, being watched wears at you. Look
+    // straight at it, or come close, and it's simply gone; then, a while later, it's somewhere else.
+    void EndlessLevelComponent::UpdateDarkFigure(float deltaTime, const AZ::Vector3& me)
+    {
+        auto* spawner = AzFramework::SpawnableEntitiesInterface::Get();
+        auto* registry = AZ::SettingsRegistry::Get();
+        if (!spawner)
+        {
+            return;
+        }
+        if (!m_figureAsset.GetId().IsValid())
+        {
+            AZ::Data::AssetId id;
+            AZ::Data::AssetCatalogRequestBus::BroadcastResult(id, &AZ::Data::AssetCatalogRequests::GetAssetIdByPath, "prefabs/figure/darkfigure.spawnable",
+                azrtti_typeid<AzFramework::Spawnable>(), false);
+            if (id.IsValid())
+            {
+                m_figureAsset = AZ::Data::AssetManager::Instance().GetAsset<AzFramework::Spawnable>(id, AZ::Data::AssetLoadBehavior::PreLoad);
+            }
+            return;
+        }
+        if (!m_figureAsset.IsReady())
+        {
+            return;
+        }
+        AZ::Quaternion rot = AZ::Quaternion::CreateIdentity();
+        AZ::TransformBus::EventResult(rot, m_followEntity, &AZ::TransformBus::Events::GetWorldRotationQuaternion);
+        const AZ::Vector3 fwd3 = rot.TransformVector(AZ::Vector3(0.0f, 1.0f, 0.0f));
+        const float flen = std::hypot(fwd3.GetX(), fwd3.GetY());
+        const float fx = flen > 0.01f ? fwd3.GetX() / flen : 0.0f, fy = flen > 0.01f ? fwd3.GetY() / flen : 1.0f;
+        // Is the line from the player to (x, y) clear of every wall and pillar (eye height)?
+        auto clear = [&](float x, float y)
+        {
+            const float ax = me.GetX(), ay = me.GetY();
+            for (const auto& [key, chunk] : m_chunks)
+            {
+                for (const Level0::Box& b : chunk.m_solids)
+                {
+                    if (b.m_cz + b.m_sz * 0.5f < 1.2f)
+                    {
+                        continue; // low things: you see over them
+                    }
+                    // the segment against the box (slab test), the box a little smaller so the figure can stand by a wall
+                    const float hx = b.m_sx * 0.5f - 0.05f, hy = b.m_sy * 0.5f - 0.05f;
+                    float t0 = 0.0f, t1 = 1.0f;
+                    const float d[2] = { x - ax, y - ay }, o[2] = { ax - b.m_cx, ay - b.m_cy }, h[2] = { hx, hy };
+                    bool hit = true;
+                    for (int i = 0; i < 2 && hit; ++i)
+                    {
+                        if (std::fabs(d[i]) < 1.0e-5f)
+                        {
+                            hit = std::fabs(o[i]) <= h[i];
+                            continue;
+                        }
+                        float a = (-h[i] - o[i]) / d[i], c = (h[i] - o[i]) / d[i];
+                        if (a > c) { AZStd::swap(a, c); }
+                        t0 = AZStd::max(t0, a);
+                        t1 = AZStd::min(t1, c);
+                        hit = t0 <= t1;
+                    }
+                    if (hit)
+                    {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        };
+        if (m_figureUp)
+        {
+            m_figureTime += deltaTime;
+            const float dx = m_figureAt.GetX() - me.GetX(), dy = m_figureAt.GetY() - me.GetY();
+            const float dist = std::hypot(dx, dy);
+            const float facing = dist > 0.01f ? (dx * fx + dy * fy) / dist : 1.0f; // cos of the angle off where you look
+            const bool seen = facing > 0.64f && clear(m_figureAt.GetX(), m_figureAt.GetY()); // within ~50 degrees
+            if (seen && registry)
+            {
+                double add = 0.0;
+                registry->Get(add, "/NoclipProtocol/Player/SanityAdd");
+                registry->Set("/NoclipProtocol/Player/SanityAdd", add - 0.004 * deltaTime); // being watched
+            }
+            m_figureStare = (seen && facing > 0.985f) ? m_figureStare + deltaTime : 0.0f; // straight at it (~10 degrees)
+            if (m_figureStare > 0.35f || dist < 9.0f || m_figureTime > 12.0f)
+            {
+                spawner->DespawnAllEntities(m_figureTicket);
+                m_figureUp = false;
+                m_figureNext = 0.0f;
+                if (m_figureStare > 0.35f && registry)
+                {
+                    double add = 0.0;
+                    registry->Get(add, "/NoclipProtocol/Player/SanityAdd");
+                    registry->Set("/NoclipProtocol/Player/SanityAdd", add - 0.015);
+                }
+                AZ_Printf("NoclipProtocol", "Level 0: the dark figure is gone (%s)", m_figureStare > 0.35f ? "looked at" : dist < 9.0f ? "too close" : "time");
+            }
+            return;
+        }
+        if (m_figureNext <= 0.0f)
+        {
+            double sanity = 1.0;
+            if (registry)
+            {
+                registry->Get(sanity, "/NoclipProtocol/Hud/player.sanity");
+            }
+            const float base = 50.0f + 90.0f * static_cast<float>(AZStd::clamp(sanity, 0.0, 1.0)); // 50 s at no sanity, 140 s at full
+            m_figureNext = base * (0.7f + 0.6f * static_cast<float>(std::rand() % 100) / 100.0f);
+        }
+        m_figureNext -= deltaTime;
+        if (m_figureNext > 0.0f && !s_figureNow)
+        {
+            return;
+        }
+        s_figureNow = false;
+        // where: down a clear line, to one side of the view
+        for (int attempt = 0; attempt < 16; ++attempt)
+        {
+            const float side = (static_cast<float>(std::rand() % 100) / 100.0f - 0.5f) * 1.1f; // up to ~30 degrees either way
+            const float dist = 14.0f + static_cast<float>(std::rand() % 140) / 10.0f;
+            const float c = std::cos(side), sn = std::sin(side);
+            const float dx = fx * c - fy * sn, dy = fx * sn + fy * c;
+            const float x = me.GetX() + dx * dist, y = me.GetY() + dy * dist;
+            if (!clear(x, y))
+            {
+                continue;
+            }
+            m_figureAt = AZ::Vector3(x, y, 0.0f);
+            m_figureTicket = AzFramework::EntitySpawnTicket(m_figureAsset);
+            const float yaw = std::atan2(-(me.GetX() - x), me.GetY() - y); // facing you
+            SpawnBox(m_figureTicket, Level0::Box{ x, y, 0.0f, 1.0f, 1.0f, 1.0f }, false, yaw);
+            m_figureUp = true;
+            m_figureTime = 0.0f;
+            m_figureStare = 0.0f;
+            AZ_Printf("NoclipProtocol", "Level 0: a dark figure at %.1f %.1f (%.0f m)", x, y, dist);
+            return;
+        }
+        m_figureNext = 5.0f; // nowhere clear right now: soon again
     }
 
     void EndlessLevelComponent::UpdateHums(float deltaTime)

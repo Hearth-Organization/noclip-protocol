@@ -26,7 +26,7 @@ namespace NoclipProtocol::Catalog
         float m_fogDistance;   // meters you see outdoors
     };
     inline constexpr Level Levels[LevelCount] = {
-        { 0, "The Lobby", true, 0, 1, 2, 0x817ull, { 0.92f, 0.97f, 1.00f }, "Where every expedition starts; the base is built here", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
+        { 0, "The Lobby", true, 0, 1, 2, 0x0ull, { 0.92f, 0.97f, 1.00f }, "Where every expedition starts; the base is built here", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 1, "Habitable Zone", true, 1, 1, 2, 0x3e10006e1ull, { 1.00f, 0.93f, 0.80f }, "Supply crates turn up most often here", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 2, "Pipe Dreams", true, 2, 2, 3, 0x849ull, { 1.00f, 0.93f, 0.80f }, "Burning pipes hurt; valves can be shut", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 3, "Electrical Station", true, 2, 2, 3, 0xa1ull, { 1.00f, 0.93f, 0.80f }, "Live wires; the hum hides footsteps (monsters hear less, so do you)", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },

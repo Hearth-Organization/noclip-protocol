@@ -35,7 +35,7 @@ def add(number, name, kind, layout, look, light, danger, monsters, note=""):
 
 # ---------------------------------------------------------------- the ones fans know (and already in the game)
 add(0, "The Lobby", "fan", "rooms", "mono-yellow wallpaper, damp carpet, buzzing fluorescents", "normal", 2,
-    ["Smiler", "Faceling", "Deathmoth", "Scp096", "Scp173"], "Where every expedition starts; the base is built here")
+    [], "Where every expedition starts; the base is built here")
 add(1, "Habitable Zone", "fan", "halls", "concrete warehouse, puddles, crates, strip lights", "normal", 2,
     ["Wretch", "Hound", "Skinstealer", "Clump", "Scp939", "Smiler"], "Supply crates turn up most often here")
 add(2, "Pipe Dreams", "fan", "corridors", "hot concrete tunnels lined with pipes and valves, steam", "dim", 3,
