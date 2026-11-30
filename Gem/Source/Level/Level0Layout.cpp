@@ -105,6 +105,22 @@ namespace NoclipProtocol::Level0
         return Unit(Hash(settings.m_seed, TagBorderExtra, vertical ? 1 : 0, lineIndex, cell)) < settings.m_borderExtraOpen;
     }
 
+    int Level0Zone(const Settings& settings, int chunkX, int chunkY)
+    {
+        if (settings.m_style != 0 || settings.m_catalog >= 0 || settings.m_scene != 0 || (std::abs(chunkX) <= 2 && std::abs(chunkY) <= 2))
+        {
+            return 0;
+        }
+        // a Red Room: 2 x 2 chunks, rare
+        const int rx = chunkX >= 0 ? chunkX / 2 : (chunkX - 1) / 2, ry = chunkY >= 0 ? chunkY / 2 : (chunkY - 1) / 2;
+        if (Unit(Hash(settings.m_seed, TagZone, rx, ry, 611)) < 0.02f && !(std::abs(rx) <= 1 && std::abs(ry) <= 1))
+        {
+            return 5;
+        }
+        const float u = Unit(Hash(settings.m_seed, TagZone, chunkX, chunkY, 610));
+        return u < 0.09f ? 1 : u < 0.15f ? 2 : u < 0.19f ? 3 : u < 0.24f ? 4 : 0;
+    }
+
     float DarkZoneValue(const Settings& settings, int cellX, int cellY)
     {
         // Smooth value noise over a coarse lattice, so dark zones are connected blobs, not random dark cells.
@@ -6780,6 +6796,125 @@ namespace NoclipProtocol::Level0
                         : Box{ wall.m_cx + side * offset, wall.m_cy, z, pipe, wall.m_sy, pipe });
                 }
             }
+        }
+
+        // Level 0, the wiki's "Threshold", in full: its sub-areas, one per chunk (Level0Zone), and its way out.
+        //   Pillars: the walls gone, an enormous grid of columns, the carpet shallower (drier).
+        //   Arches: every wall an archway, the carpet deep and wet.
+        //   Holes: pitch-black pits in grid clusters; step in and you fall, to nobody knows where (exit kind 8).
+        //   Blackout Zones: no light at all, ankle-deep fluid pooled on the floor.
+        //   Red Rooms: a red shift in the light (EndlessLevelComponent), sticky carpet; once well inside, the way out
+        //   closes on itself.
+        //   The way out (any sub-area): now and then a flickering wall; throw yourself through it into Level 1 (kind 7).
+        if (settings.m_style == 0 && settings.m_catalog < 0 && settings.m_scene == 0)
+        {
+            const int zone = Level0Zone(settings, chunkX, chunkY);
+            const float ceilH = settings.m_ceilingHeight;
+            const float t = settings.m_wallThickness;
+            auto inChunkXY = [&](float x, float y) { return x >= originX && x < originX + chunkSize && y >= originY && y < originY + chunkSize; };
+            if (zone == 1)
+            {
+                layout.m_walls.clear();
+                layout.m_pillars.clear();
+                for (int x = 0; x < n; ++x)
+                {
+                    for (int y = 0; y < n; ++y)
+                    {
+                        layout.m_pillars.push_back(Box{ originX + static_cast<float>(x) * cell, originY + static_cast<float>(y) * cell, ceilH * 0.5f, 0.6f, 0.6f, ceilH });
+                    }
+                }
+                layout.m_decals.erase(std::remove_if(layout.m_decals.begin(), layout.m_decals.end(), [](const Decal& d) { return d.m_type == DecalType::Wet; }), layout.m_decals.end());
+            }
+            else if (zone == 2)
+            {
+                // each wall segment becomes an archway: two piers and the arch over the gap
+                std::vector<Box> walls;
+                walls.swap(layout.m_walls);
+                for (const Box& w : walls)
+                {
+                    const bool alongX = w.m_sx > w.m_sy;
+                    const float len = alongX ? w.m_sx : w.m_sy, gap = std::min(1.8f, len * 0.45f), pier = (len - gap) * 0.5f;
+                    for (int k = -1; k <= 1; k += 2)
+                    {
+                        const float off = static_cast<float>(k) * (gap + pier) * 0.5f;
+                        layout.m_walls.push_back(alongX ? Box{ w.m_cx + off, w.m_cy, w.m_cz, pier, w.m_sy, w.m_sz } : Box{ w.m_cx, w.m_cy + off, w.m_cz, w.m_sx, pier, w.m_sz });
+                    }
+                    const float lintel = 0.75f;
+                    layout.m_walls.push_back(alongX ? Box{ w.m_cx, w.m_cy, w.m_sz - lintel * 0.5f, gap, w.m_sy, lintel } : Box{ w.m_cx, w.m_cy, w.m_sz - lintel * 0.5f, w.m_sx, gap, lintel });
+                }
+                for (int x = 0; x < n; ++x)
+                {
+                    for (int y = 0; y < n; ++y)
+                    {
+                        const uint64_t hw = Hash(settings.m_seed, TagDecal, baseX + x, baseY + y, 612);
+                        if (Unit(hw) < 0.7f)
+                        {
+                            layout.m_decals.push_back(Decal{ Point{ originX + (static_cast<float>(x) + 0.5f) * cell, originY + (static_cast<float>(y) + 0.5f) * cell, 0.0f },
+                                                             Unit(Mix(hw ^ 1)) * 6.28f, 2.2f + Unit(Mix(hw ^ 2)) * 1.4f, DecalType::Wet });
+                        }
+                    }
+                }
+            }
+            else if (zone == 3)
+            {
+                // a grid cluster of pits, a cell apart
+                const int gx0 = 1 + static_cast<int>(Unit(Hash(settings.m_seed, TagZone, chunkX, chunkY, 613)) * static_cast<float>(std::max(1, n - 4)));
+                const int gy0 = 1 + static_cast<int>(Unit(Hash(settings.m_seed, TagZone, chunkX, chunkY, 614)) * static_cast<float>(std::max(1, n - 4)));
+                for (int x = gx0; x < std::min(n - 1, gx0 + 4); ++x)
+                {
+                    for (int y = gy0; y < std::min(n - 1, gy0 + 4); ++y)
+                    {
+                        if (Unit(Hash(settings.m_seed, TagZone, baseX + x, baseY + y, 615)) < 0.25f) { continue; }
+                        const float hx = originX + (static_cast<float>(x) + 0.5f) * cell, hy = originY + (static_cast<float>(y) + 0.5f) * cell;
+                        const float half = cell * 0.3f;
+                        layout.m_voids.push_back(Box{ hx, hy, 0.012f, half * 2.0f, half * 2.0f, 0.02f });
+                        layout.m_exits.push_back(ChunkLayout::Exit{ Point{ hx, hy, 0.0f }, 0.0f, 8, half - 0.2f, half - 0.2f });
+                    }
+                }
+            }
+            else if (zone == 4)
+            {
+                layout.m_lights.clear();
+                for (int x = 0; x < n; ++x)
+                {
+                    for (int y = 0; y < n; ++y)
+                    {
+                        const uint64_t hw = Hash(settings.m_seed, TagDecal, baseX + x, baseY + y, 616);
+                        if (Unit(hw) < 0.55f)
+                        {
+                            const float px = originX + (static_cast<float>(x) + 0.5f) * cell, py = originY + (static_cast<float>(y) + 0.5f) * cell;
+                            layout.m_water.push_back(Box{ px, py, 0.07f, cell * 0.8f, cell * 0.8f, 0.14f }); // ankle-deep
+                            layout.m_decals.push_back(Decal{ Point{ px, py, 0.0f }, Unit(Mix(hw ^ 1)) * 6.28f, cell * 0.9f, DecalType::Wet });
+                        }
+                    }
+                }
+            }
+            else if (zone == 5)
+            {
+                for (int x = 0; x < n; ++x)
+                {
+                    for (int y = 0; y < n; ++y)
+                    {
+                        const uint64_t hw = Hash(settings.m_seed, TagDecal, baseX + x, baseY + y, 617);
+                        layout.m_decals.push_back(Decal{ Point{ originX + (static_cast<float>(x) + 0.5f) * cell, originY + (static_cast<float>(y) + 0.5f) * cell, 0.0f },
+                                                         Unit(hw) * 6.28f, cell * 0.95f, DecalType::Worn }); // the thick, sticky carpet
+                    }
+                }
+            }
+            // The flickering wall: on a wall segment now and then (not in the Red Rooms), a way through into Level 1.
+            if (zone != 5 && !layout.m_walls.empty() && Unit(Hash(settings.m_seed, TagExit, chunkX, chunkY, 618)) < 0.12f)
+            {
+                const Box& w = layout.m_walls[static_cast<size_t>(Mix(Hash(settings.m_seed, TagExit, chunkX, chunkY, 619)) % layout.m_walls.size())];
+                const bool alongX = w.m_sx > w.m_sy;
+                if (w.m_sz > 2.0f && inChunkXY(w.m_cx, w.m_cy))
+                {
+                    const float face = (alongX ? w.m_sy : w.m_sx) * 0.5f + 0.03f;
+                    const float fx = alongX ? w.m_cx : w.m_cx - face, fy = alongX ? w.m_cy - face : w.m_cy;
+                    layout.m_voids.push_back(alongX ? Box{ fx, fy, 1.15f, 1.1f, 0.04f, 2.3f } : Box{ fx, fy, 1.15f, 0.04f, 1.1f, 2.3f });
+                    layout.m_exits.push_back(ChunkLayout::Exit{ Point{ fx, fy, 0.0f }, 0.0f, 7, alongX ? 0.6f : 0.45f, alongX ? 0.45f : 0.6f });
+                }
+            }
+            (void)t;
         }
 
         // Level 1, the wiki's "Habitable Zone", in full: its two zones and what's in them. The halls are the warehouse

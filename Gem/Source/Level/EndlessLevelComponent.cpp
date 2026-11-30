@@ -350,6 +350,14 @@ namespace NoclipProtocol
             s_blackoutNow = true;
         }
         AZ_CONSOLEFREEFUNC("blackout_now", BlackoutNow, AZ::ConsoleFunctorFlags::Null, "blackout_now: Level 1's Flickering, now (testing)");
+        // level0_zone N: to the nearest of Level 0's sub-areas of that kind (1 Pillars, 2 Arches, 3 Holes, 4 Blackout
+        // Zone, 5 Red Room; testing, screenshots).
+        int s_zoneGo = 0;
+        void Level0ZoneGo(const AZ::ConsoleCommandContainer& arguments)
+        {
+            s_zoneGo = arguments.empty() ? 0 : AZStd::stoi(AZStd::string(arguments[0]));
+        }
+        AZ_CONSOLEFREEFUNC("level0_zone", Level0ZoneGo, AZ::ConsoleFunctorFlags::Null, "level0_zone 1-5: to the nearest Pillars, Arches, Holes, Blackout Zone, Red Room (testing)");
 
         // level_go N: straight to catalog level N (0-99 the wiki's, 100 and up ours), as if you had noclipped into it (testing).
         void LevelGo(const AZ::ConsoleCommandContainer& arguments)
@@ -1140,6 +1148,7 @@ namespace NoclipProtocol
         CheckNoclipSpots();
         CheckExits();
         UpdateHabitableZone(deltaTime);
+        UpdateThreshold(deltaTime);
         if (s_exitGo != -2 && m_followEntity.IsValid())
         {
             const int want = s_exitGo;
@@ -1695,7 +1704,7 @@ namespace NoclipProtocol
             bool holesReady = true;
             for (const Level0::ChunkLayout::Exit& exit : layout.m_exits)
             {
-                holesReady = holesReady && (exit.m_kind == 0 || exit.m_kind == 3 || exit.m_kind == 4 || exit.m_kind == 5 || exit.m_kind == 6 || m_exitAssets[AZStd::clamp(exit.m_kind, 0, 2)].IsReady());
+                holesReady = holesReady && (exit.m_kind == 0 || exit.m_kind >= 3 || m_exitAssets[AZStd::clamp(exit.m_kind, 0, 2)].IsReady());
             }
             if (layout.m_floorParts.empty() || !holesReady)
             {
@@ -1789,7 +1798,7 @@ namespace NoclipProtocol
         // The ways on (Level0Layout step 12): a door, stairs down, a drop into water.
         for (const Level0::ChunkLayout::Exit& exit : layout.m_exits)
         {
-            if (exit.m_kind == 3 || exit.m_kind == 4 || exit.m_kind == 5 || exit.m_kind == 6)
+            if (exit.m_kind >= 3) // no model of their own (7, 8: Level 0's flickering wall and holes are its voids)
             {
                 chunk.m_exits.push_back(exit); // a fall into the void, a drain at a pool's bottom, a revolving door (its model is a landmark): nothing to draw
                 continue;
@@ -2924,6 +2933,18 @@ namespace NoclipProtocol
         {
             float intensity = 0.0f;
             AZ::Render::AreaLightRequestBus::EventResult(intensity, id, &AZ::Render::AreaLightRequests::GetIntensity);
+            if (m_settings.m_style == 0 && intensity > 0.0f)
+            {
+                // Level 0's Red Rooms: the light shifts red
+                AZ::Vector3 at = AZ::Vector3::CreateZero();
+                AZ::TransformBus::EventResult(at, id, &AZ::TransformBus::Events::GetWorldTranslation);
+                int cx = 0, cy = 0;
+                Level0::WorldToChunk(m_settings, at.GetX(), at.GetY(), cx, cy);
+                if (Level0::Level0Zone(m_settings, cx, cy) == 5)
+                {
+                    AZ::Render::AreaLightRequestBus::Event(id, &AZ::Render::AreaLightRequests::SetColor, AZ::Color(1.0f, 0.22f, 0.16f, 1.0f));
+                }
+            }
             m_hallLights.push_back({ id, intensity });
             if (m_blackout)
             {
@@ -3660,6 +3681,11 @@ namespace NoclipProtocol
                     // Level 40's revolving door (its model is the layout's): walked round into its drum.
                     through = dx * dx + dy * dy < 0.7f * 0.7f && std::fabs(at.GetZ()) < 2.5f;
                 }
+                else if (exit.m_kind == 7 || exit.m_kind == 8)
+                {
+                    // Level 0's flickering wall (thrown through) and its holes (stepped into): inside the box
+                    through = std::fabs(dx) < exit.m_halfX && std::fabs(dy) < exit.m_halfY && std::fabs(at.GetZ()) < 2.5f;
+                }
                 else if (exit.m_kind == 4)
                 {
                     // A drain at a deep pool's bottom: swum down to it.
@@ -3691,7 +3717,9 @@ namespace NoclipProtocol
                     }
                     return fallback;
                 };
-                int to = exit.m_kind == 6 ? 3 + static_cast<int>(std::fabs(exit.m_at.m_x * 7.0f + exit.m_at.m_y * 13.0f)) % 96 // no-clipped: somewhere else
+                int to = exit.m_kind == 7 ? 1 // Level 0's flickering wall: Level 1
+                       : exit.m_kind == 8 ? 3 + static_cast<int>(std::fabs(exit.m_at.m_x * 3.0f + exit.m_at.m_y * 11.0f)) % 97 // a hole: nobody knows where
+                       : exit.m_kind == 6 ? 3 + static_cast<int>(std::fabs(exit.m_at.m_x * 7.0f + exit.m_at.m_y * 13.0f)) % 96 // no-clipped: somewhere else
                        : exit.m_kind == 5 ? 9 + static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 48.0f) + std::floor(exit.m_at.m_y / 48.0f))) % 3 // Level 40's revolving door: Level 9, 10 or 11
                        : exit.m_kind == 3 ? (from * 7 + 13) % 100 // fallen off the world: somewhere else
                        : exit.m_kind == 0 ? (HabitableZone() ? 22 : m_settings.m_scene == 39 ? 4 : m_settings.m_scene == 41 ? 10 : m_settings.m_scene == 42 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 40.0f) + std::floor(exit.m_at.m_y / 40.0f))) % 3 == 0 ? 14 : static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 40.0f) + std::floor(exit.m_at.m_y / 40.0f))) % 3 == 1 ? 50 : 65) : (m_settings.m_scene == 33 || m_settings.m_scene == 38) ? 0 : m_settings.m_scene == 37 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 32.0f))) % 2 ? 11 : 9) : AZStd::min(from + 1, Catalog::LevelCount - 1)) // Level 40's employee door: Level 0
@@ -3713,11 +3741,11 @@ namespace NoclipProtocol
                     }
                     static const char* const toasts[3] = { "You step through the door...", "The stairs go down further than they should...",
                                                            "You drop into the water..." };
-                    registry->Set("/NoclipProtocol/Hud/toast", AZStd::string(exit.m_kind == 6 ? "You step into the hollow, and through..." : exit.m_kind == 5 ? "The revolving door turns, and turns..." : toasts[AZStd::clamp(exit.m_kind, 0, 2)]));
+                    registry->Set("/NoclipProtocol/Hud/toast", AZStd::string(exit.m_kind == 7 ? "You throw yourself through the flickering wall..." : exit.m_kind == 8 ? "You fall into the dark, and keep falling..." : exit.m_kind == 6 ? "You step into the hollow, and through..." : exit.m_kind == 5 ? "The revolving door turns, and turns..." : toasts[AZStd::clamp(exit.m_kind, 0, 2)]));
                     registry->Set("/NoclipProtocol/Hud/toast.until", now + 3.0);
                     registry->Set("/NoclipProtocol/Level/Arrived", AZStd::string("noclip"));
                 }
-                AZ_Printf("NoclipProtocol", "Exit (%s) at %.1f %.1f: into level %d (%s)", exit.m_kind == 0 ? "door" : exit.m_kind == 1 ? "stairs" : "water",
+                AZ_Printf("NoclipProtocol", "Exit (%s) at %.1f %.1f: into level %d (%s)", exit.m_kind == 0 ? "door" : exit.m_kind == 1 ? "stairs" : exit.m_kind == 7 ? "flickering wall" : exit.m_kind == 8 ? "hole" : "water",
                           exit.m_at.m_x, exit.m_at.m_y, to, target.c_str());
                 AZ::TickBus::QueueFunction([target]()
                 {
@@ -3868,6 +3896,134 @@ namespace NoclipProtocol
         }
     }
 
+    // Level 0, the wiki's "Threshold": the hum's volume swings, and now and then spikes painfully loud (it hurts your
+    // ears: a little damage, a little sanity); and the Red Rooms close on themselves: once you've been well inside one
+    // a while, walking out of it brings you back in on its far side.
+    void EndlessLevelComponent::UpdateThreshold(float deltaTime)
+    {
+        if (m_settings.m_style != 0 || m_settings.m_catalog >= 0 || m_mainMenu)
+        {
+            m_humEntities.clear();
+            return;
+        }
+        auto* registry = AZ::SettingsRegistry::Get();
+        // the hum
+        if (m_humEntities.size() > 400)
+        {
+            m_humEntities.erase(m_humEntities.begin(), m_humEntities.begin() + 200);
+        }
+        if (m_spikeLeft > 0.0f)
+        {
+            m_spikeLeft -= deltaTime;
+            if (m_spikeLeft <= 0.0f)
+            {
+                for (const AZ::EntityId& id : m_humEntities)
+                {
+                    MiniAudio::MiniAudioPlaybackRequestBus::Event(id, &MiniAudio::MiniAudioPlaybackRequests::SetVolumeDecibels, m_humDb);
+                }
+                m_spikeNext = 45.0f + static_cast<float>(std::rand() % 110);
+            }
+        }
+        else
+        {
+            if (m_spikeNext <= 0.0f)
+            {
+                m_spikeNext = 45.0f + static_cast<float>(std::rand() % 110);
+            }
+            m_spikeNext -= deltaTime;
+            if (m_spikeNext <= 0.0f && !m_humEntities.empty())
+            {
+                m_spikeLeft = 1.2f + static_cast<float>(std::rand() % 14) * 0.1f;
+                MiniAudio::MiniAudioPlaybackRequestBus::EventResult(m_humDb, m_humEntities.back(), &MiniAudio::MiniAudioPlaybackRequests::GetVolumeDecibels);
+                for (const AZ::EntityId& id : m_humEntities)
+                {
+                    MiniAudio::MiniAudioPlaybackRequestBus::Event(id, &MiniAudio::MiniAudioPlaybackRequests::SetVolumeDecibels, m_humDb + 14.0f);
+                }
+                if (registry)
+                {
+                    double damage = 0.0, sanity = 0.0;
+                    registry->Get(damage, "/NoclipProtocol/Player/Damage");
+                    registry->Set("/NoclipProtocol/Player/Damage", damage + 4.0);
+                    registry->Get(sanity, "/NoclipProtocol/Player/SanityAdd");
+                    registry->Set("/NoclipProtocol/Player/SanityAdd", sanity - 0.01);
+                }
+                AZ_Printf("NoclipProtocol", "Level 0: the hum spikes (%.1f s)", m_spikeLeft);
+            }
+        }
+        // the Red Rooms
+        if (!m_followEntity.IsValid())
+        {
+            return;
+        }
+        AZ::Vector3 me = AZ::Vector3::CreateZero();
+        AZ::TransformBus::EventResult(me, m_followEntity, &AZ::TransformBus::Events::GetWorldTranslation);
+        if (s_zoneGo > 0)
+        {
+            const int want = s_zoneGo;
+            s_zoneGo = 0;
+            int pcx = 0, pcy = 0;
+            Level0::WorldToChunk(m_settings, me.GetX(), me.GetY(), pcx, pcy);
+            const float size = m_settings.m_cellSize * static_cast<float>(m_settings.m_chunkCells);
+            for (int r = 1; r < 60; ++r)
+            {
+                bool found = false;
+                for (int dx = -r; dx <= r && !found; ++dx)
+                {
+                    for (int dy = -r; dy <= r && !found; ++dy)
+                    {
+                        if (std::max(std::abs(dx), std::abs(dy)) != r || Level0::Level0Zone(m_settings, pcx + dx, pcy + dy) != want)
+                        {
+                            continue;
+                        }
+                        found = true;
+                        const AZ::Vector3 to(static_cast<float>(pcx + dx) * size + m_settings.m_cellSize * 0.5f,
+                                             static_cast<float>(pcy + dy) * size + m_settings.m_cellSize * 0.5f, me.GetZ()); // its corner cell: never a hole
+                        AZ::Entity* entity = nullptr;
+                        AZ::ComponentApplicationBus::BroadcastResult(entity, &AZ::ComponentApplicationRequests::FindEntity, m_followEntity);
+                        if (auto* player = entity ? entity->FindComponent<FirstPersonControllerComponent>() : nullptr)
+                        {
+                            player->Teleport(to, 0.0f, 0.0f, false, false);
+                        }
+                        AZ_Printf("NoclipProtocol", "level0_zone %d: chunk %d %d (%.0f %.0f)", want, pcx + dx, pcy + dy, to.GetX(), to.GetY());
+                    }
+                }
+                if (found)
+                {
+                    break;
+                }
+            }
+            return;
+        }
+        int cx = 0, cy = 0;
+        Level0::WorldToChunk(m_settings, me.GetX(), me.GetY(), cx, cy);
+        const bool red = Level0::Level0Zone(m_settings, cx, cy) == 5;
+        m_redTime = red ? m_redTime + deltaTime : 0.0f;
+        if (!red || m_redTime < 20.0f)
+        {
+            return;
+        }
+        const float size = m_settings.m_cellSize * static_cast<float>(m_settings.m_chunkCells) * 2.0f;
+        const int rx = cx >= 0 ? cx / 2 : (cx - 1) / 2, ry = cy >= 0 ? cy / 2 : (cy - 1) / 2;
+        const float x0 = static_cast<float>(rx) * size, y0 = static_cast<float>(ry) * size;
+        AZ::Vector3 to = me;
+        constexpr float Edge = 1.2f;
+        if (me.GetX() < x0 + Edge) { to.SetX(me.GetX() + size - 2.0f * Edge - 0.5f); }
+        else if (me.GetX() > x0 + size - Edge) { to.SetX(me.GetX() - size + 2.0f * Edge + 0.5f); }
+        if (me.GetY() < y0 + Edge) { to.SetY(me.GetY() + size - 2.0f * Edge - 0.5f); }
+        else if (me.GetY() > y0 + size - Edge) { to.SetY(me.GetY() - size + 2.0f * Edge + 0.5f); }
+        if (to.IsClose(me))
+        {
+            return;
+        }
+        AZ::Entity* entity = nullptr;
+        AZ::ComponentApplicationBus::BroadcastResult(entity, &AZ::ComponentApplicationRequests::FindEntity, m_followEntity);
+        if (auto* player = entity ? entity->FindComponent<FirstPersonControllerComponent>() : nullptr)
+        {
+            player->Teleport(to, 0.0f, 0.0f, false, false);
+            AZ_Printf("NoclipProtocol", "Level 0: the Red Room closes on itself (%.1f %.1f -> %.1f %.1f)", me.GetX(), me.GetY(), to.GetX(), to.GetY());
+        }
+    }
+
     void EndlessLevelComponent::UpdateHums(float deltaTime)
     {
         for (size_t i = 0; i < m_pendingHums.size();)
@@ -3884,6 +4040,7 @@ namespace NoclipProtocol
             if (asset.IsReady())
             {
                 MiniAudio::MiniAudioPlaybackRequestBus::Event(hum.m_entity, &MiniAudio::MiniAudioPlaybackRequests::Play);
+                m_humEntities.push_back(hum.m_entity);
             }
             else if (++hum.m_tries < 20)
             {

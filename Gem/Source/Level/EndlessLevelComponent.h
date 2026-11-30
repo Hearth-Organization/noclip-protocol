@@ -138,6 +138,7 @@ namespace NoclipProtocol
         void UpdateHums(float deltaTime);
         bool HabitableZone() const;                 // Level 1 itself (not a catalog level built like it)
         void UpdateHabitableZone(float deltaTime);  // its Flickering blackouts and the walk on into Level 2
+        void UpdateThreshold(float deltaTime);      // Level 0: the hum's spikes, the Red Rooms closing on themselves
 
         // Base building (Base::State): the placed pieces' own spawns, so each can be removed again, and their lights
         // (switched off in a blackout).
@@ -214,6 +215,8 @@ namespace NoclipProtocol
         float m_blackoutNext = 0.0f, m_blackoutWarn = 0.0f, m_blackoutLeft = 0.0f;
         bool m_leavingZone = false;   // on the way into Level 2
         float m_hallPrune = 0.0f;
+        AZStd::vector<AZ::EntityId> m_humEntities; // Level 0's humming bulbs (its spikes)
+        float m_spikeNext = 0.0f, m_spikeLeft = 0.0f, m_humDb = 0.0f, m_redTime = 0.0f;
         AZ::Vector3 m_blackoutFog = AZ::Vector3(0.5f, 0.45f, 0.35f); // Level 1's own fog, put back after a blackout     // moved down out of the way for a level with deep water (Level 37)
         bool m_underwaterFog = false;     // the fog is the underwater one (the player's eyes are under water)
         AZ::Vector3 m_dryFogColor = AZ::Vector3(0.3f, 0.34f, 0.34f); // the level's own fog, put back on coming up
