@@ -343,6 +343,13 @@ namespace NoclipProtocol
             s_exitGo = kind == "door" ? 0 : kind == "stairs" ? 1 : kind == "water" ? 2 : -1;
         }
         AZ_CONSOLEFREEFUNC("exit_go", ExitGo, AZ::ConsoleFunctorFlags::Null, "exit_go [door|stairs|water]: stand in front of the nearest one (testing)");
+        // blackout_now: Level 1's Flickering, starting now (testing, screenshots).
+        bool s_blackoutNow = false;
+        void BlackoutNow([[maybe_unused]] const AZ::ConsoleCommandContainer& arguments)
+        {
+            s_blackoutNow = true;
+        }
+        AZ_CONSOLEFREEFUNC("blackout_now", BlackoutNow, AZ::ConsoleFunctorFlags::Null, "blackout_now: Level 1's Flickering, now (testing)");
 
         // level_go N: straight to catalog level N (0-99 the wiki's, 100 and up ours), as if you had noclipped into it (testing).
         void LevelGo(const AZ::ConsoleCommandContainer& arguments)
@@ -1132,6 +1139,7 @@ namespace NoclipProtocol
         UpdateSkyDisc();
         CheckNoclipSpots();
         CheckExits();
+        UpdateHabitableZone(deltaTime);
         if (s_exitGo != -2 && m_followEntity.IsValid())
         {
             const int want = s_exitGo;
@@ -1565,7 +1573,7 @@ namespace NoclipProtocol
         }
         // Outdoors the pillars are landmarks: trees, houses and street lamps (Tripo3D models), not boxes.
         // The trees, houses and lamps must all be there; the grass is spawned only where its prefab is (else bare lawn).
-        bool landmarks = IsOutdoors() || m_settings.m_scene == 11 || m_settings.m_scene == 15 || m_settings.m_scene == 19 || m_settings.m_scene == 27 || m_settings.m_scene == 28 || m_settings.m_scene == 30 || m_settings.m_scene == 33 || m_settings.m_scene == 37; // and the indoor scenes' models
+        bool landmarks = IsOutdoors() || m_settings.m_scene == 11 || m_settings.m_scene == 15 || m_settings.m_scene == 19 || m_settings.m_scene == 27 || m_settings.m_scene == 28 || m_settings.m_scene == 30 || m_settings.m_scene == 33 || m_settings.m_scene == 37 || HabitableZone(); // and the indoor scenes' models (Level 1's crates, pipes, bulbs)
         for (int i = 0; i < 5; ++i)
         {
             landmarks = landmarks && m_landmarkAssets[i].IsReady();
@@ -1591,7 +1599,7 @@ namespace NoclipProtocol
                 // outdoors a pillar becomes a tree or a shed; not where the level's pillars are columns or rails (the
                 // spring cavern's rock, the car park's columns, the airport, Level 38's roof rails)
                 const int scene = m_settings.m_scene;
-                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && scene != 36 && scene != 37 && scene != 38 && scene != 39 && scene != 40 && scene != 41 && scene != 42 && scene != 43 && !layout.m_roofed)
+                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && scene != 36 && scene != 37 && scene != 38 && scene != 39 && scene != 40 && scene != 41 && scene != 42 && scene != 43 && !HabitableZone() && !layout.m_roofed)
                 {
                     const AZ::u64 h = m_settings.m_seed ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cx)) * 0x9E3779B97F4A7C15ull)
                                     ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cy)) * 0xC2B2AE3D27D4EB4Full);
@@ -1631,7 +1639,7 @@ namespace NoclipProtocol
                     continue;
                 }
                 SpawnBox(chunk.m_tickets[landmarkTickets + ticketOf[kind]], Level0::Box{ placed.m_at.m_x, placed.m_at.m_y,
-                    (m_settings.m_scene == 27 || m_settings.m_scene == 42) ? placed.m_at.m_z : 0.0f, 1.0f, 1.0f, 1.0f }, false, placed.m_yaw); // the car park's upper floors
+                    (m_settings.m_scene == 27 || m_settings.m_scene == 42 || HabitableZone()) ? placed.m_at.m_z : 0.0f, 1.0f, 1.0f, 1.0f }, false, placed.m_yaw); // the car park's upper floors
                 if (kind == 3 || kind == 4)
                 {
                     chunk.m_litLights.push_back(AZ::Vector3(placed.m_at.m_x, placed.m_at.m_y, kind == 4 ? -1.0f : 1.0f));
@@ -1886,7 +1894,9 @@ namespace NoclipProtocol
     {
         if (m_settings.m_catalog < 0)
         {
-            dress = -1; // the hand-made levels' pieces already wear their own materials
+            // the hand-made levels' pieces already wear their own materials; their lights are only kept track of
+            // (8: Level 1's Flickering puts them out)
+            dress = dress == 3 ? 8 : -1;
         }
         ++m_spawnedPieces;
         const AZ::Vector3 translation(box.m_cx, box.m_cy, box.m_cz);
@@ -2061,7 +2071,9 @@ namespace NoclipProtocol
                                                       "prefabs/trenches/revetment.spawnable", "prefabs/trenches/duckboards.spawnable", "prefabs/trenches/barbedwire.spawnable",
                                                       "prefabs/trenches/mortar.spawnable", "prefabs/trenches/dugout.spawnable",
                                                       "prefabs/highway/lanemarks.spawnable", "prefabs/highway/guardrail.spawnable", "prefabs/highway/overheadsign.spawnable",
-                                                      "prefabs/highway/milemarker.spawnable", "prefabs/highway/scrub.spawnable" };
+                                                      "prefabs/highway/milemarker.spawnable", "prefabs/highway/scrub.spawnable",
+                                                      "prefabs/forge/level1/crate.spawnable", "prefabs/forge/level1/rations.spawnable", "prefabs/forge/level1/bulb.spawnable",
+                                                      "prefabs/forge/level1/pipes.spawnable", "prefabs/forge/level1/mattress.spawnable", "prefabs/forge/level1/cloth.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -2908,6 +2920,18 @@ namespace NoclipProtocol
 
     void EndlessLevelComponent::DressEntity(AZ::EntityId id, int dress)
     {
+        if (dress == 8)
+        {
+            float intensity = 0.0f;
+            AZ::Render::AreaLightRequestBus::EventResult(intensity, id, &AZ::Render::AreaLightRequests::GetIntensity);
+            m_hallLights.push_back({ id, intensity });
+            if (m_blackout)
+            {
+                AZ::Render::AreaLightRequestBus::Event(id, static_cast<void (AZ::Render::AreaLightRequests::*)(float)>(&AZ::Render::AreaLightRequests::SetIntensity), 0.0f);
+                AZ::Render::MeshComponentRequestBus::Event(id, &AZ::Render::MeshComponentRequests::SetVisibility, false);
+            }
+            return;
+        }
         if (dress >= 4 && dress < 8)
         {
             const AZ::Data::AssetId& material = m_sceneMaterials[dress - 4];
@@ -2931,6 +2955,7 @@ namespace NoclipProtocol
             AZ::Render::AreaLightRequestBus::EventResult(intensity, id, &AZ::Render::AreaLightRequests::GetIntensity);
             AZ::Render::AreaLightRequestBus::Event(id, static_cast<void (AZ::Render::AreaLightRequests::*)(float)>(&AZ::Render::AreaLightRequests::SetIntensity),
                 intensity * m_lightIntensityScale);
+
             if (m_lightRadiusScale > 1.01f)
             {
                 float radius = 0.0f;
@@ -2954,6 +2979,10 @@ namespace NoclipProtocol
         float light = 0.0f;
         for (const auto& [key, chunk] : m_chunks)
         {
+            if (m_blackout)
+            {
+                break; // Level 1's Flickering: every hall light out
+            }
             for (const AZ::Vector3& lamp : chunk.m_litLights)
             {
                 const float dx = lamp.GetX() - at.GetX();
@@ -3665,7 +3694,7 @@ namespace NoclipProtocol
                 int to = exit.m_kind == 6 ? 3 + static_cast<int>(std::fabs(exit.m_at.m_x * 7.0f + exit.m_at.m_y * 13.0f)) % 96 // no-clipped: somewhere else
                        : exit.m_kind == 5 ? 9 + static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 48.0f) + std::floor(exit.m_at.m_y / 48.0f))) % 3 // Level 40's revolving door: Level 9, 10 or 11
                        : exit.m_kind == 3 ? (from * 7 + 13) % 100 // fallen off the world: somewhere else
-                       : exit.m_kind == 0 ? (m_settings.m_scene == 39 ? 4 : m_settings.m_scene == 41 ? 10 : m_settings.m_scene == 42 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 40.0f) + std::floor(exit.m_at.m_y / 40.0f))) % 3 == 0 ? 14 : static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 40.0f) + std::floor(exit.m_at.m_y / 40.0f))) % 3 == 1 ? 50 : 65) : (m_settings.m_scene == 33 || m_settings.m_scene == 38) ? 0 : m_settings.m_scene == 37 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 32.0f))) % 2 ? 11 : 9) : AZStd::min(from + 1, Catalog::LevelCount - 1)) // Level 40's employee door: Level 0
+                       : exit.m_kind == 0 ? (HabitableZone() ? 22 : m_settings.m_scene == 39 ? 4 : m_settings.m_scene == 41 ? 10 : m_settings.m_scene == 42 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 40.0f) + std::floor(exit.m_at.m_y / 40.0f))) % 3 == 0 ? 14 : static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 40.0f) + std::floor(exit.m_at.m_y / 40.0f))) % 3 == 1 ? 50 : 65) : (m_settings.m_scene == 33 || m_settings.m_scene == 38) ? 0 : m_settings.m_scene == 37 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 32.0f))) % 2 ? 11 : 9) : AZStd::min(from + 1, Catalog::LevelCount - 1)) // Level 40's employee door: Level 0
                        : exit.m_kind == 1 ? nextWith(6, AZStd::min(from + 2, Catalog::LevelCount - 1))
                                           : (from < 37 ? 37 : nextWith(5, 37));
                 if (from == Catalog::LevelCount - 1 && exit.m_kind == 0)
@@ -3698,6 +3727,143 @@ namespace NoclipProtocol
                     }
                 });
                 return;
+            }
+        }
+    }
+
+    bool EndlessLevelComponent::HabitableZone() const
+    {
+        return m_settings.m_style == 1 && m_settings.m_scene == 0 && m_settings.m_catalog < 0 && !m_mainMenu;
+    }
+
+    // Level 1's Flickering (the wiki): now and then, with no warning but a brief flicker, every light in the halls goes
+    // out for a while, and the entities hunt (MonsterSpawner: three times as often, and the Arms come out). And the smooth
+    // way on: walk far enough and the pipes and dials take over, into Level 2.
+    void EndlessLevelComponent::UpdateHabitableZone(float deltaTime)
+    {
+        auto* registry = AZ::SettingsRegistry::Get();
+        if (!HabitableZone())
+        {
+            if (m_blackout && registry)
+            {
+                registry->Set("/NoclipProtocol/Level/Blackout", false);
+            }
+            m_blackout = false;
+            m_hallLights.clear();
+            return;
+        }
+        // The fog with them: a lit haze far off would give the dark away.
+        auto fog = [&](bool dark)
+        {
+            AZ::EntityId environment;
+            AZ::ComponentApplicationBus::Broadcast(&AZ::ComponentApplicationRequests::EnumerateEntities, [&](AZ::Entity* entity)
+            {
+                if (entity->GetState() == AZ::Entity::State::Active && entity->GetName() == "Atom Default Environment") { environment = entity->GetId(); }
+            });
+            if (!environment.IsValid())
+            {
+                return;
+            }
+            if (dark)
+            {
+                AZ::Render::DeferredFogRequestsBus::EventResult(m_blackoutFog, environment, &AZ::Render::DeferredFogRequests::GetFogColor);
+            }
+            AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogColor,
+                dark ? AZ::Vector3(0.004f, 0.004f, 0.004f) : m_blackoutFog);
+        };
+        auto setAll = [&](float scale)
+        {
+            for (const auto& [id, intensity] : m_hallLights)
+            {
+                AZ::Render::AreaLightRequestBus::Event(id, static_cast<void (AZ::Render::AreaLightRequests::*)(float)>(&AZ::Render::AreaLightRequests::SetIntensity),
+                    intensity * scale);
+                // the glowing fixture with it (dark: not drawn; it can't be seen in the dark anyway)
+                AZ::Render::MeshComponentRequestBus::Event(id, &AZ::Render::MeshComponentRequests::SetVisibility, scale > 0.5f);
+            }
+        };
+        if (m_blackoutNext <= 0.0f && !m_blackout && m_blackoutWarn <= 0.0f)
+        {
+            m_blackoutNext = 180.0f + static_cast<float>(std::rand() % 240); // the first one a few minutes in
+        }
+        if (s_blackoutNow && !m_blackout && m_blackoutWarn <= 0.0f)
+        {
+            s_blackoutNow = false;
+            m_blackoutWarn = 2.4f;
+        }
+        if (m_blackout)
+        {
+            m_blackoutLeft -= deltaTime;
+            if (m_blackoutLeft <= 0.0f)
+            {
+                m_blackout = false;
+                setAll(1.0f);
+                fog(false);
+                m_blackoutNext = 180.0f + static_cast<float>(std::rand() % 300);
+                if (registry) { registry->Set("/NoclipProtocol/Level/Blackout", false); }
+            }
+        }
+        else if (m_blackoutWarn > 0.0f)
+        {
+            // the brief flicker first: on, off, on, off
+            m_blackoutWarn -= deltaTime;
+            setAll(std::fmod(m_blackoutWarn, 0.3f) < 0.15f ? 0.15f : 1.0f);
+            if (m_blackoutWarn <= 0.0f)
+            {
+                m_blackout = true;
+                m_blackoutLeft = 15.0f + static_cast<float>(std::rand() % 45);
+                setAll(0.0f);
+                fog(true);
+                if (registry) { registry->Set("/NoclipProtocol/Level/Blackout", true); }
+                AZ_Printf("NoclipProtocol", "Level 1: Flickering, the lights out for %.0f s (%d lights)", m_blackoutLeft, static_cast<int>(m_hallLights.size()));
+            }
+        }
+        else
+        {
+            m_blackoutNext -= deltaTime;
+            if (m_blackoutNext <= 0.0f)
+            {
+                m_blackoutWarn = 2.4f;
+            }
+        }
+        // Lights of chunks since unloaded: dropped now and then (the ones whose entity is gone).
+        m_hallPrune -= deltaTime;
+        if (m_hallPrune <= 0.0f)
+        {
+            m_hallPrune = 5.0f;
+            m_hallLights.erase(AZStd::remove_if(m_hallLights.begin(), m_hallLights.end(), [](const AZStd::pair<AZ::EntityId, float>& l)
+            {
+                // a live entity answers on its transform; a despawned one leaves the sentinel as it was
+                AZ::Vector3 at(-1.0e9f, -1.0e9f, -1.0e9f);
+                AZ::TransformBus::EventResult(at, l.first, &AZ::TransformBus::Events::GetWorldTranslation);
+                return at.GetX() < -1.0e8f;
+            }), m_hallLights.end());
+        }
+        // Far enough out, the way into Level 2 (Abandoned Utility Halls).
+        if (m_followEntity.IsValid() && !m_leavingZone)
+        {
+            AZ::Vector3 me = AZ::Vector3::CreateZero();
+            AZ::TransformBus::EventResult(me, m_followEntity, &AZ::TransformBus::Events::GetWorldTranslation);
+            if (std::hypot(me.GetX(), me.GetY()) > 1200.0f)
+            {
+                m_leavingZone = true;
+                const AZStd::string target = LevelFileFor(2);
+                if (registry)
+                {
+                    double now = 0.0;
+                    registry->Get(now, "/NoclipProtocol/Hud/time");
+                    registry->Set("/NoclipProtocol/Hud/toast", AZStd::string("The concrete gives way to pipes and dials..."));
+                    registry->Set("/NoclipProtocol/Hud/toast.until", now + 3.0);
+                    registry->Set("/NoclipProtocol/Level/Arrived", AZStd::string("walked"));
+                    registry->Set("/NoclipProtocol/Level/Blackout", false);
+                }
+                AZ_Printf("NoclipProtocol", "Level 1: walked far enough (%.0f m), into Level 2", std::hypot(me.GetX(), me.GetY()));
+                AZ::TickBus::QueueFunction([target]()
+                {
+                    if (auto* console = AZ::Interface<AZ::IConsole>::Get())
+                    {
+                        console->PerformCommand(AZStd::string::format("LoadLevel %s", target.c_str()).c_str());
+                    }
+                });
             }
         }
     }

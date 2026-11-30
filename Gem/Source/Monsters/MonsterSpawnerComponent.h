@@ -127,6 +127,12 @@ namespace NoclipProtocol
                 { "Mannequin", "prefabs/monsters/mannequin.spawnable", "", 2, 90.0f, 240.0f },
                 { "Plush", "prefabs/monsters/plush.spawnable", "", 1, 150.0f, 300.0f },
                 { "Watcher", "prefabs/monsters/watcher.spawnable", "", 1, 60.0f, 600.0f },
+                // Level 1's own (the perfect pass, Nov 29; Hearth Forge models, moving as a whole for now)
+                { "Duller", "prefabs/monsters/duller.spawnable", "", 1, 240.0f, 420.0f },
+                { "Growler", "prefabs/monsters/growler.spawnable", "", 1, 360.0f, 600.0f },
+                { "Nguithrxurh", "prefabs/monsters/nguithrxurh.spawnable", "", 2, 200.0f, 360.0f },
+                { "Wrangler", "prefabs/monsters/wrangler.spawnable", "", 1, 900.0f, 1500.0f },
+                { "Arms", "prefabs/monsters/arms.spawnable", "", 3, 5.0f, 12.0f }, // only in a blackout
             };
             count = static_cast<int>(sizeof(kinds) / sizeof(kinds[0]));
             return kinds;
@@ -341,9 +347,21 @@ namespace NoclipProtocol
             {
                 return;
             }
+            // Level 1's Flickering: in a blackout the entities hunt (they come three times as often), and the Arms come
+            // out of the vents and cracks only then.
+            bool blackout = false;
+            if (auto* registry = AZ::SettingsRegistry::Get())
+            {
+                registry->Get(blackout, "/NoclipProtocol/Level/Blackout");
+            }
             for (int i = 0; i < count; ++i)
             {
-                m_nextIn[i] -= step;
+                const bool arms = AZStd::string_view(kinds[i].m_name) == "Arms";
+                if (arms && !blackout)
+                {
+                    continue;
+                }
+                m_nextIn[i] -= step * (blackout ? 3.0f : 1.0f);
                 int alive = 0;
                 for (const Live& live : m_live)
                 {

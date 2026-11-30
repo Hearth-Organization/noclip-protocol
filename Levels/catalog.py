@@ -284,9 +284,25 @@ for kind, numbers in NEW_MONSTERS.items():
         if kind not in row["monsters"]:
             row["monsters"].append(kind)
 
+# ---------------------------------------------------------------- the perfect pass (Nov 29): each level's own entities
+# from its Wikidot page, made with Hearth Forge. Current level numbers.
+WIKI_MONSTERS = {
+    "Duller": [1], "Growler": [1], "Nguithrxurh": [1], "Wrangler": [1], "Arms": [1],
+}
+WIKI_EXTRA = {1: ["Crawler"]}  # kinds the game already had, now on a level whose page lists them
+for kind, numbers in WIKI_MONSTERS.items():
+    for n in numbers:
+        if kind not in L[n]["monsters"]:
+            L[n]["monsters"].append(kind)
+for n, kinds in WIKI_EXTRA.items():
+    for kind in kinds:
+        if kind not in L[n]["monsters"]:
+            L[n]["monsters"].append(kind)
+
 # Every monster kind the game knows, in MonsterSpawnerComponent's order (bit i of a level's mask = kind i).
 KINDS = ["Smiler", "Faceling", "Scp096", "Scp106", "Scp173", "Hound", "Wretch", "Skinstealer", "Staff3008", "Scp939",
-         "Clump", "Deathmoth"] + list(NEW_MONSTERS)
+         "Clump", "Deathmoth"] + list(NEW_MONSTERS) + list(WIKI_MONSTERS)
+assert len(KINDS) <= 64
 assert all(m in KINDS for r in L for m in r["monsters"]), sorted({m for r in L for m in r["monsters"]} - set(KINDS))
 
 # ---------------------------------------------------------------- what each level is made of
@@ -485,7 +501,7 @@ def write_header(path):
              "        int m_layout;",
              "        int m_light;",
              "        int m_danger;        // 1 calm .. 5 deadly",
-             "        uint32_t m_monsters; // bit i = Kinds[i] lives here",
+             "        uint64_t m_monsters; // bit i = Kinds[i] lives here",
              "        float m_lightColor[3];",
              "        const char* m_note;",
              "        int m_outdoorMood;     // outdoor levels: 0 day, 1 dusk, 2 night (-1: not outdoors)",
@@ -497,7 +513,7 @@ def write_header(path):
         mask = sum(1 << KINDS.index(m) for m in r["monsters"])
         col = ", ".join(f"{v:.2f}f" for v in r["light_color"])
         lines.append(f"        {{ {r['number']}, {c(r['name'])}, {'true' if r['kind'] == 'fan' else 'false'}, "
-                     f"{LAYOUT_IDS[r['layout']]}, {LIGHT_IDS[r['light']]}, {r['danger']}, 0x{mask:x}u, {{ {col} }}, {c(r['note'])}, "
+                     f"{LAYOUT_IDS[r['layout']]}, {LIGHT_IDS[r['light']]}, {r['danger']}, 0x{mask:x}ull, {{ {col} }}, {c(r['note'])}, "
                      + (f"{o['mood']}, {{ {', '.join(f'{v:.3f}f' for v in o['fog_color'])} }}, {o['fog_distance']:.1f}f" if (o := r["outdoor"]) else "-1, { 0.0f, 0.0f, 0.0f }, 0.0f")
                      + " },")
     lines += ["    };", "} // namespace NoclipProtocol::Catalog", ""]

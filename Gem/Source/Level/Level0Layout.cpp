@@ -6782,6 +6782,110 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 1, the wiki's "Habitable Zone", in full: its two zones and what's in them. The halls are the warehouse
+        // bays above; here the corridors (whole chunks of tight, dim concrete passages, one hanging bulb to a room, no
+        // strip lights), the Aquila sector's leaking ceiling pipes (water dripping into puddles), the crates as real
+        // crates (now and then one marked RATIONS), the groups' landmark cloths with Almond Water left under them,
+        // mattresses. Walking far enough (900 m on) the pipes take over, until Level 2 (EndlessLevelComponent).
+        // Kinds: 129 crate, 130 rations crate, 131 hanging bulb, 132 ceiling pipes, 133 mattress, 134 landmark cloth.
+        if (settings.m_style == 1 && settings.m_scene == 0 && settings.m_catalog < 0)
+        {
+            const float ceil = settings.m_ceilingHeight;
+            const float far = std::sqrt(originX * originX + originY * originY);
+            const bool spawn = chunkX == 0 && chunkY == 0;
+            const bool corridors = !spawn && Unit(Hash(settings.m_seed, TagZone, chunkX >> 1, chunkY >> 1, 600)) < 0.3f;
+            auto inChunkXY = [&](float x, float y) { return x >= originX && x < originX + chunkSize && y >= originY && y < originY + chunkSize; };
+            auto place = [&](int kind, float x, float y, float z, float yaw) { if (inChunkXY(x, y)) { layout.m_placed.push_back({ Point{ x, y, z }, yaw, kind }); } };
+            // The crates: the stand-in boxes become the real thing, once their Hearth Forge models are in (they wait on
+            // Forge's texture painting; until then the boxes stay).
+            constexpr bool ForgeCrates = false;
+            if (ForgeCrates)
+            {
+                std::vector<Box> crates;
+                crates.swap(layout.m_props);
+                for (const Box& b : crates)
+                {
+                    const uint64_t hc = Hash(settings.m_seed, TagProp, static_cast<int>(std::floor(b.m_cx * 4.0f)), static_cast<int>(std::floor(b.m_cy * 4.0f)), 601);
+                    const bool upper = b.m_cz > b.m_sz; // a stacked one
+                    place(Unit(hc) < 0.08f ? 130 : 129, b.m_cx, b.m_cy, upper ? b.m_cz - b.m_sz * 0.5f : 0.0f, (Unit(Mix(hc ^ 1)) - 0.5f) * 0.6f);
+                    layout.m_blockers.push_back(Box{ b.m_cx, b.m_cy, (upper ? b.m_cz : 0.6f), 1.2f, 1.2f, upper ? b.m_sz : 1.2f });
+                }
+            }
+            if (corridors)
+            {
+                // Each bay split down its middle by a concrete wall with a doorway in it: 4 m passages that run on and on.
+                for (int x = 0; x < n; ++x)
+                {
+                    for (int y = 0; y < n; ++y)
+                    {
+                        const int gx = baseX + x, gy = baseY + y;
+                        if (inRoom(gx, gy)) { continue; }
+                        const uint64_t hw = Hash(settings.m_seed, TagZone, gx, gy, 602);
+                        const float x0 = originX + static_cast<float>(x) * cell, y0 = originY + static_cast<float>(y) * cell;
+                        const bool alongX = Unit(hw) < 0.5f;
+                        const float gap = 1.6f, at = 1.2f + Unit(Mix(hw ^ 1)) * (cell - 2.4f - gap);
+                        const float t = settings.m_wallThickness;
+                        const float a0 = 0.0f, a1 = at, b0 = at + gap, b1 = cell;
+                        for (int k = 0; k < 2; ++k)
+                        {
+                            const float p0 = k ? b0 : a0, p1 = k ? b1 : a1;
+                            if (p1 - p0 < 0.2f) { continue; }
+                            layout.m_walls.push_back(alongX ? Box{ x0 + (p0 + p1) * 0.5f, y0 + cell * 0.5f, ceil * 0.5f, p1 - p0, t, ceil }
+                                                            : Box{ x0 + cell * 0.5f, y0 + (p0 + p1) * 0.5f, ceil * 0.5f, t, p1 - p0, ceil });
+                        }
+                        // one bulb hanging in each passage, now and then out
+                        for (int s = 0; s < 2; ++s)
+                        {
+                            if (Unit(Mix(hw ^ (5 + s))) < 0.25f) { continue; }
+                            const float bx = alongX ? x0 + cell * 0.5f : x0 + cell * (s ? 0.75f : 0.25f);
+                            const float by = alongX ? y0 + cell * (s ? 0.75f : 0.25f) : y0 + cell * 0.5f;
+                            place(131, bx, by, ceil - 1.1f, 0.0f);
+                        }
+                        if (Unit(Mix(hw ^ 9)) < 0.06f) { place(133, x0 + cell * 0.25f, y0 + cell * 0.25f, 0.0f, Unit(Mix(hw ^ 10)) * 6.28f); }
+                    }
+                }
+                // Dim in the corridors: most of the strip lights gone, the bulbs hanging where the light still falls.
+                layout.m_lights.erase(std::remove_if(layout.m_lights.begin(), layout.m_lights.end(), [&](const Light& l)
+                    { return Unit(Hash(settings.m_seed, TagLight, static_cast<int>(std::floor(l.m_position.m_x)), static_cast<int>(std::floor(l.m_position.m_y)), 605)) < 0.6f; }),
+                    layout.m_lights.end());
+            }
+            // The Aquila sector's ceiling pipes: runs along the bays, leaking. Past 900 m from the start they crowd in.
+            const float pipeOdds = far > 900.0f ? AZStd::min(0.9f, 0.3f + (far - 900.0f) / 400.0f) : 0.22f;
+            for (int x = 0; x < n; ++x)
+            {
+                for (int y = 0; y < n; ++y)
+                {
+                    const int gx = baseX + x, gy = baseY + y;
+                    const uint64_t hp = Hash(settings.m_seed, TagProp, gx, gy, 603);
+                    if (Unit(hp) >= pipeOdds) { continue; }
+                    const float x0 = originX + static_cast<float>(x) * cell, y0 = originY + static_cast<float>(y) * cell;
+                    const float py = y0 + 0.9f + Unit(Mix(hp ^ 1)) * (cell - 1.8f);
+                    place(132, x0 + cell * 0.25f, py, ceil - 0.55f, 0.0f);
+                    place(132, x0 + cell * 0.75f, py, ceil - 0.55f, 0.0f);
+                    for (int k = 0; k < 2; ++k)
+                    {
+                        if (Unit(Mix(hp ^ (2 + k))) < 0.6f)
+                        {
+                            const float dx = x0 + 0.8f + Unit(Mix(hp ^ (4 + k))) * (cell - 1.6f);
+                            layout.m_drips.push_back(ChunkLayout::Drip{ dx, py, ceil - 0.7f, 0.0f, 1.2f + 2.0f * Unit(Mix(hp ^ (6 + k))), Unit(Mix(hp ^ (8 + k))) * 3.0f });
+                            layout.m_decals.push_back(Decal{ Point{ dx, py, 0.0f }, Unit(Mix(hp ^ (10 + k))) * 6.28f, 1.4f + Unit(Mix(hp ^ (12 + k))), DecalType::Wet });
+                        }
+                    }
+                }
+            }
+            // The groups' landmark cloths on the columns, Almond Water (and a note) left on the floor under them.
+            int index = 2000;
+            for (const Box& p : layout.m_pillars)
+            {
+                const uint64_t hl = Hash(settings.m_seed, TagProp, static_cast<int>(std::floor(p.m_cx)), static_cast<int>(std::floor(p.m_cy)), 604);
+                if (Unit(hl) > 0.05f || !inChunkXY(p.m_cx, p.m_cy)) { continue; }
+                const float fy = p.m_cy - p.m_sy * 0.5f - 0.04f;
+                place(134, p.m_cx, fy, 0.0f, 3.1415927f);
+                layout.m_pickups.push_back(ChunkLayout::Pickup{ Point{ p.m_cx, fy - 0.5f, 0.0f }, 3, index++ });
+                if (Unit(Mix(hl ^ 1)) < 0.4f) { layout.m_pickups.push_back(ChunkLayout::Pickup{ Point{ p.m_cx + 0.5f, fy - 0.6f, 0.0f }, 4, index++ }); }
+            }
+        }
+
         // 10. Now and then a noclip spot: a tear in the level that drops you into the next one.
         if (settings.m_noclipChance > 0.0f)
         {

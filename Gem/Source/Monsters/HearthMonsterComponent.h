@@ -61,6 +61,11 @@ namespace NoclipProtocol
                 { "Crawler", 6.0f, 12.0f, 16.0f, 130.0f },
                 { "Doll", 5.0f, 30.0f, 0.0f, 1.0e9f },       { "Mannequin", 6.0f, 30.0f, 0.0f, 1.0e9f },
                 { "Plush", 3.0f, 30.0f, 0.0f, 1.0e9f },      { "Watcher", 0.0f, 25.0f, 0.0f, 1.0e9f },
+                // Level 1 (the wiki): Dullers ambush from the walls, Growlers are strong and slow-witted, Nguithr'xurh
+                // creep under their webs, a Wrangler is huge and hard to kill, an Arm only reaches.
+                { "Duller", 3.4f, 10.0f, 14.0f, 140.0f },    { "Growler", 2.6f, 9.0f, 10.0f, 380.0f },
+                { "Nguithrxurh", 4.2f, 8.0f, 12.0f, 110.0f }, { "Wrangler", 2.2f, 12.0f, 18.0f, 700.0f },
+                { "Arms", 0.0f, 4.0f, 6.0f, 60.0f },
             };
             // Models whose front isn't +Y walked sideways or backwards (owner, Nov 27 and Nov 28: "the SCPs and monsters are still
             // facing away from the player"). Measured from the actors themselves (Tools/Monsters/front_views.py renders each
