@@ -1591,7 +1591,7 @@ namespace NoclipProtocol
                 // outdoors a pillar becomes a tree or a shed; not where the level's pillars are columns or rails (the
                 // spring cavern's rock, the car park's columns, the airport, Level 38's roof rails)
                 const int scene = m_settings.m_scene;
-                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && scene != 36 && scene != 37 && scene != 38 && scene != 39 && scene != 40 && scene != 41 && scene != 42 && !layout.m_roofed)
+                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && scene != 36 && scene != 37 && scene != 38 && scene != 39 && scene != 40 && scene != 41 && scene != 42 && scene != 43 && !layout.m_roofed)
                 {
                     const AZ::u64 h = m_settings.m_seed ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cx)) * 0x9E3779B97F4A7C15ull)
                                     ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cy)) * 0xC2B2AE3D27D4EB4Full);
@@ -2059,7 +2059,9 @@ namespace NoclipProtocol
                                                       "prefabs/sunset/beachvilla.spawnable", "prefabs/sunset/hotel.spawnable", "prefabs/sunset/farmhouse.spawnable",
                                                       "prefabs/sunset/loungers.spawnable",
                                                       "prefabs/trenches/revetment.spawnable", "prefabs/trenches/duckboards.spawnable", "prefabs/trenches/barbedwire.spawnable",
-                                                      "prefabs/trenches/mortar.spawnable", "prefabs/trenches/dugout.spawnable" };
+                                                      "prefabs/trenches/mortar.spawnable", "prefabs/trenches/dugout.spawnable",
+                                                      "prefabs/highway/lanemarks.spawnable", "prefabs/highway/guardrail.spawnable", "prefabs/highway/overheadsign.spawnable",
+                                                      "prefabs/highway/milemarker.spawnable", "prefabs/highway/scrub.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -2142,6 +2144,16 @@ namespace NoclipProtocol
             static const char* const scene[3] = { "assets/materials/outdoor/field_road.azmaterial",
                 "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/sewer_water.azmaterial" };
             for (int i = 0; i < 3; ++i)
+            {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+            }
+        }
+        else if (AZStd::string(level.m_name) == "The moribund Highway")
+        {
+            m_settings.m_scene = 43; // Level 50 (Level0Layout BuildHighway): the road, the stopped cars, the desert
+            static const char* const scene[2] = { "assets/materials/outdoor/suburb_road.azmaterial", "assets/materials/outdoor/field_road.azmaterial" };
+            for (int i = 0; i < 2; ++i)
             {
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);

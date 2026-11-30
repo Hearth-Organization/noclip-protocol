@@ -406,7 +406,7 @@ WIKI_SURFACES = {
     40: ("spacemural", "neoncarpet", "blackceiling", (1.0, 1.0, 1.0)), 41: ("rock", "sand", "sky", (0.075, 0.072, 0.075)),  # charcoal-black sand; the tar is BuildBlackLake's own
     42: ("rock", "grass", "sky", (0.78, 0.66, 0.42)), 43: ("tile", "grass", "ceilingtile", None), 47: ("wood", "grass", "sky", (0.5, 0.62, 0.36)), 44: ("tile", "tile", "ceilingtile", (0.8, 0.75, 0.6)),
     45: ("glass", "carpet", "ceilingtile", (0.9, 0.9, 0.8)), 46: ("rock", "sand", "sky", (0.8, 0.62, 0.4)),
-    48: ("wood", "sand", "sky", None), 49: ("wood", "dirt", "sky", (0.75, 0.65, 0.5)), 50: ("concrete", "sand", "sky", None),
+    48: ("wood", "sand", "sky", None), 49: ("wood", "dirt", "sky", (0.75, 0.65, 0.5)), 50: ("concrete", "sand", "sky", (0.86, 0.78, 0.64)),
     51: ("rock", "tile", "rock", (1.0, 0.95, 0.8)), 53: ("wallpaper", "wood", "plaster", None),
     54: ("plaster", "wood", "plaster", (0.75, 0.85, 1.0)), 55: ("brick", "wood", "plaster", (1.0, 0.9, 0.75)),
     56: ("snow", "snow", "snow", (0.75, 0.88, 1.0)), 57: ("plaster", "wood", "plaster", (0.9, 0.95, 1.0)),

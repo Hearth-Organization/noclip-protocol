@@ -3808,6 +3808,132 @@ namespace NoclipProtocol::Level0
             (void)Pi;
         }
 
+        // Level 50, the wiki's "The moribund Highway": a perfectly straight highway with no end in either direction, through a
+        // desert pale under the afternoon sun. Four lanes run north-south along x = 0 (black asphalt, faded paint, gravel
+        // shoulders, guardrails); cars stand mid-movement, caught between the lanes, their insides full of the ordinary riches
+        // of interrupted life (supplies to find). Now and then one "unlocks": a door beside it out to Level 51. Overhead
+        // signs whose words have faded away, mile markers; scrub, rocks and dunes out in the sand.
+        // Kinds: 124 lane marks, 125 guardrail, 126 overhead sign, 127 mile marker, 128 scrub; 78 dead bush, 40 rocks,
+        // 103 dune, 51 ambulance, 52 hearse, 53 school bus.
+        void BuildHighway(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            layout.m_pools.clear();
+            layout.m_water.clear();
+            layout.m_walkables.clear();
+            layout.m_roads.clear();
+            layout.m_sidewalks.clear();
+            layout.m_blockers.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float Pi = 3.1415927f;
+            constexpr float Edge = 7.4f, Shoulder = 10.0f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto clip = [&](float& x0, float& y0, float& x1, float& y1)
+            {
+                x0 = std::max(x0, cx0); x1 = std::min(x1, cx1); y0 = std::max(y0, cy0); y1 = std::min(y1, cy1);
+                return x1 - x0 > 0.01f && y1 - y0 > 0.01f;
+            };
+            auto place = [&](int kind, float x, float y, float yaw) { if (inChunk(x, y)) { layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, kind }); } };
+            auto block = [&](float x, float y, float sx, float sy, float sz) { if (inChunk(x, y)) { layout.m_blockers.push_back(Box{ x, y, sz * 0.5f, sx, sy, sz }); } };
+            auto put = [&](const char* name, float x, float y, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y)) { layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, 0.0f }, yaw, k }); }
+            };
+            const bool road = cx0 < Shoulder + 2.0f && cx1 > -Shoulder - 2.0f;
+            if (road)
+            {
+                // the asphalt and the gravel shoulders
+                float x0 = -Edge, y0 = cy0, x1 = Edge, y1 = cy1;
+                if (clip(x0, y0, x1, y1)) { layout.m_roads.push_back(Box{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, 0.012f, x1 - x0, y1 - y0, 0.02f }); }
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    float a = s < 0 ? -Shoulder : Edge, b = s < 0 ? -Edge : Shoulder, c = cy0, d = cy1;
+                    if (clip(a, c, b, d)) { layout.m_sidewalks.push_back(Box{ (a + b) * 0.5f, (c + d) * 0.5f, 0.008f, b - a, d - c, 0.016f }); }
+                }
+                // the paint every 20 m, the guardrails every 8 m, a marker every 160 m, a gantry every 800 m
+                for (int k = static_cast<int>(std::floor(cy0 / 20.0f)); static_cast<float>(k) * 20.0f < cy1; ++k) { place(124, 0.0f, static_cast<float>(k) * 20.0f, 0.0f); }
+                for (int k = static_cast<int>(std::floor(cy0 / 8.0f)); static_cast<float>(k) * 8.0f < cy1; ++k)
+                {
+                    const float y = static_cast<float>(k) * 8.0f + 4.0f;
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        if (Unit(Hash(settings.m_seed, TagProp, k, s, 500)) < 0.04f) { continue; } // a gap where it's gone
+                        place(125, static_cast<float>(s) * (Shoulder + 0.3f), y, Pi * 0.5f);
+                        block(static_cast<float>(s) * (Shoulder + 0.3f), y, 0.3f, 8.0f, 0.8f);
+                    }
+                }
+                for (int k = static_cast<int>(std::floor(cy0 / 160.0f)); static_cast<float>(k) * 160.0f < cy1; ++k) { place(127, Shoulder - 0.6f, static_cast<float>(k) * 160.0f + 80.0f, -Pi * 0.5f); }
+                for (int k = static_cast<int>(std::floor(cy0 / 800.0f)); static_cast<float>(k) * 800.0f < cy1; ++k)
+                {
+                    const float y = static_cast<float>(k) * 800.0f + 400.0f;
+                    place(126, 0.0f, y, 0.0f);
+                    block(-11.0f, y, 0.5f, 0.5f, 7.4f);
+                    block(11.0f, y, 0.5f, 0.5f, 7.4f);
+                }
+                // The stopped cars: for every 14 m of each lane, now and then one, caught between lanes.
+                static const char* const cars[5] = { "CarGrey", "CarBlue", "CarRed", "PickupTruck", "CarGrey" };
+                int loot = 1000;
+                for (int k = static_cast<int>(std::floor(cy0 / 14.0f)); static_cast<float>(k) * 14.0f < cy1; ++k)
+                {
+                    for (int lane = 0; lane < 4; ++lane)
+                    {
+                        const uint64_t h = Hash(settings.m_seed, TagClutter, k, lane, 501);
+                        auto roll = [&](int q) { return Unit(Mix(h ^ static_cast<uint64_t>(q))); };
+                        if (roll(0) > 0.07f) { continue; } // a few, not a jam
+                        const bool north = lane >= 2; // the east lanes go north
+                        const float x = -5.4f + 3.6f * static_cast<float>(lane) + (roll(1) - 0.5f) * 3.0f;
+                        const float y = static_cast<float>(k) * 14.0f + 3.0f + 8.0f * roll(2);
+                        const float yaw = (north ? 0.0f : Pi) + (roll(3) - 0.5f) * 0.5f;
+                        const float r = roll(4);
+                        if (r < 0.015f) { place(53, x, y, yaw); block(x, y, 2.6f, 11.0f, 3.2f); }
+                        else if (r < 0.03f) { place(roll(5) < 0.5f ? 51 : 52, x, y, yaw); block(x, y, 2.2f, 5.8f, 2.4f); }
+                        else { put(r < 0.06f ? "WreckedCar" : cars[static_cast<int>(roll(5) * 4.99f)], x, y, yaw); }
+                        if (inChunk(x, y) && roll(6) < 0.35f)
+                        {
+                            // what was left inside: on the seat by the door
+                            const float q = roll(7);
+                            const int kind = q < 0.35f ? 3 : (q < 0.6f ? 2 : (q < 0.85f ? 0 : (q < 0.95f ? 1 : 4)));
+                            const float side = north ? -1.3f : 1.3f;
+                            layout.m_pickups.push_back(ChunkLayout::Pickup{ Point{ x + side, y, 0.0f }, kind, loot++ });
+                        }
+                        if (inChunk(x, y) && roll(8) < 0.025f)
+                        {
+                            // this one unlocks: its door out to Level 51, standing open on the driver's side
+                            const float side = north ? -1.6f : 1.6f;
+                            layout.m_exits.push_back(ChunkLayout::Exit{ Point{ x + side, y + 0.6f, 0.0f }, north ? -Pi * 0.5f : Pi * 0.5f, 0, 0.0f, 0.0f });
+                        }
+                    }
+                }
+            }
+            // The desert: scrub, dead bushes, rocks, and dunes far from the road.
+            constexpr float G = 10.0f;
+            for (int gx = static_cast<int>(std::floor(cx0 / G)); static_cast<float>(gx) * G < cx1; ++gx)
+            {
+                for (int gy = static_cast<int>(std::floor(cy0 / G)); static_cast<float>(gy) * G < cy1; ++gy)
+                {
+                    const uint64_t g = Hash(settings.m_seed, TagProp, gx, gy, 502);
+                    const float x = (static_cast<float>(gx) + 0.1f + 0.8f * Unit(Mix(g ^ 1))) * G, y = (static_cast<float>(gy) + 0.1f + 0.8f * Unit(Mix(g ^ 2))) * G;
+                    const float off = std::fabs(x);
+                    if (!inChunk(x, y) || off < Shoulder + 3.0f) { continue; }
+                    const float roll = Unit(g), yaw = Unit(Mix(g ^ 3)) * 6.28f;
+                    if (off > 90.0f && roll < 0.035f) { place(103, x, y, yaw); }
+                    else if (roll < 0.22f) { place(128, x, y, yaw); }
+                    else if (roll < 0.26f) { place(78, x, y, yaw); }
+                    else if (roll < 0.285f) { place(40, x, y, yaw); block(x, y, 2.0f, 2.0f, 1.2f); }
+                }
+            }
+        }
+
         // Level 49, the wiki's "The Unfilled River of Phlegethon": an endless, abandoned trench system of a war like the
         // First World War. The trench floors are at 0, the ground above 2.2 m up. A 4 m grid: fire trenches run east-west
         // every 20 m, stepped round traverses (rows 0 and 1 of 5, crenellated); communication trenches run north every
@@ -7053,6 +7179,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 43)
+        {
+            BuildHighway(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 42)
         {
