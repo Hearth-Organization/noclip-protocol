@@ -1565,7 +1565,7 @@ namespace NoclipProtocol
                 // outdoors a pillar becomes a tree or a shed; not where the level's pillars are columns or rails (the
                 // spring cavern's rock, the car park's columns, the airport, Level 38's roof rails)
                 const int scene = m_settings.m_scene;
-                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && scene != 36 && scene != 37 && scene != 38 && scene != 39 && !layout.m_roofed)
+                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && scene != 36 && scene != 37 && scene != 38 && scene != 39 && scene != 40 && !layout.m_roofed)
                 {
                     const AZ::u64 h = m_settings.m_seed ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cx)) * 0x9E3779B97F4A7C15ull)
                                     ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cy)) * 0xC2B2AE3D27D4EB4Full);
@@ -1661,7 +1661,7 @@ namespace NoclipProtocol
             bool holesReady = true;
             for (const Level0::ChunkLayout::Exit& exit : layout.m_exits)
             {
-                holesReady = holesReady && (exit.m_kind == 0 || exit.m_kind == 3 || exit.m_kind == 4 || exit.m_kind == 5 || m_exitAssets[AZStd::clamp(exit.m_kind, 0, 2)].IsReady());
+                holesReady = holesReady && (exit.m_kind == 0 || exit.m_kind == 3 || exit.m_kind == 4 || exit.m_kind == 5 || exit.m_kind == 6 || m_exitAssets[AZStd::clamp(exit.m_kind, 0, 2)].IsReady());
             }
             if (layout.m_floorParts.empty() || !holesReady)
             {
@@ -1755,7 +1755,7 @@ namespace NoclipProtocol
         // The ways on (Level0Layout step 12): a door, stairs down, a drop into water.
         for (const Level0::ChunkLayout::Exit& exit : layout.m_exits)
         {
-            if (exit.m_kind == 3 || exit.m_kind == 4 || exit.m_kind == 5)
+            if (exit.m_kind == 3 || exit.m_kind == 4 || exit.m_kind == 5 || exit.m_kind == 6)
             {
                 chunk.m_exits.push_back(exit); // a fall into the void, a drain at a pool's bottom, a revolving door (its model is a landmark): nothing to draw
                 continue;
@@ -2027,7 +2027,9 @@ namespace NoclipProtocol
                                                       "prefabs/abyss/tower.spawnable", "prefabs/abyss/hqtower.spawnable", "prefabs/abyss/fireescape.spawnable",
                                                       "prefabs/abyss/voidbird.spawnable",
                                                       "prefabs/desert/dune.spawnable", "prefabs/desert/ruinwalls.spawnable", "prefabs/desert/ruinarch.spawnable",
-                                                      "prefabs/desert/temple.spawnable", "prefabs/desert/oasis.spawnable", "prefabs/desert/oasiswater.spawnable" };
+                                                      "prefabs/desert/temple.spawnable", "prefabs/desert/oasis.spawnable", "prefabs/desert/oasiswater.spawnable",
+                                                      "prefabs/adderwood/giantpine.spawnable", "prefabs/adderwood/giantoak.spawnable", "prefabs/adderwood/hollowtree.spawnable",
+                                                      "prefabs/adderwood/mushrooms.spawnable", "prefabs/adderwood/megalith.spawnable", "prefabs/adderwood/mosslog.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -2114,6 +2116,12 @@ namespace NoclipProtocol
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
+        }
+        else if (AZStd::string(level.m_name) == "The Adderwood")
+        {
+            m_settings.m_scene = 40; // Level 47 (Level0Layout BuildAdderwood): the old forest, its trail, streams, the stone ring
+            AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[2], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                "assets/materials/outdoor/field_water.azmaterial", AZ::Data::s_invalidAssetType, false);
         }
         else if (AZStd::string(level.m_name) == "Arabian Desert")
         {
@@ -2794,8 +2802,8 @@ namespace NoclipProtocol
         const bool space = m_settings.m_scene == 16; // Level 24: a dark sky round the planets, the Sun's lamp bright
         const float moonLux = midnight ? 0.025f : (moonlit ? 0.45f : white ? 2.2f : (overcast ? 1.6f : sunLux[mood]));
         const float skyEv = midnight ? -13.0f : (m_settings.m_scene == 20 ? -4.5f : space ? -9.0f : white ? 0.8f : (overcast ? -2.2f : skyExposure[mood]));
-        const float iblEv = midnight ? -8.5f : (m_settings.m_scene == 32 ? 0.6f : iblExposure[mood]); // Level 39: the dusk sky's glow reaching down through the oaks, so the shaded floor still reads
-        const bool canopy = m_settings.m_scene == 8 || m_settings.m_scene == 32; // and Level 39's oaks; Level 16: the rainforest floor in deep shade under the canopy
+        const float iblEv = midnight ? -8.5f : ((m_settings.m_scene == 32 || m_settings.m_scene == 40) ? 0.6f : iblExposure[mood]); // Level 39: the dusk sky's glow reaching down through the oaks, so the shaded floor still reads
+        const bool canopy = m_settings.m_scene == 8 || m_settings.m_scene == 32 || m_settings.m_scene == 40; // and Level 39's oaks, Level 47's old forest; Level 16: the rainforest floor in deep shade under the canopy
         const float exposureEv = midnight ? 0.8f : (m_settings.m_scene == 31 ? 1.2f : m_settings.m_scene == 20 ? 0.9f : space ? -1.5f : canopy ? 1.8f : moonlit ? 1.6f : white ? -0.7f : compensation[mood]);
         if (sun.IsValid())
         {
@@ -3549,6 +3557,11 @@ namespace NoclipProtocol
                     const float ahead = dx * fx + dy * fy, across = dx * fy - dy * fx;
                     through = ahead < 0.45f && ahead > -0.3f && std::fabs(across) < 0.5f && std::fabs(at.GetZ()) < 2.5f;
                 }
+                else if (exit.m_kind == 6)
+                {
+                    // Level 47's hollow trees: stepped into.
+                    through = dx * dx + dy * dy < 0.6f * 0.6f && std::fabs(at.GetZ()) < 2.5f;
+                }
                 else if (exit.m_kind == 5)
                 {
                     // Level 40's revolving door (its model is the layout's): walked round into its drum.
@@ -3585,7 +3598,8 @@ namespace NoclipProtocol
                     }
                     return fallback;
                 };
-                int to = exit.m_kind == 5 ? 9 + static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 48.0f) + std::floor(exit.m_at.m_y / 48.0f))) % 3 // Level 40's revolving door: Level 9, 10 or 11
+                int to = exit.m_kind == 6 ? 3 + static_cast<int>(std::fabs(exit.m_at.m_x * 7.0f + exit.m_at.m_y * 13.0f)) % 96 // no-clipped: somewhere else
+                       : exit.m_kind == 5 ? 9 + static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 48.0f) + std::floor(exit.m_at.m_y / 48.0f))) % 3 // Level 40's revolving door: Level 9, 10 or 11
                        : exit.m_kind == 3 ? (from * 7 + 13) % 100 // fallen off the world: somewhere else
                        : exit.m_kind == 0 ? (m_settings.m_scene == 39 ? 4 : (m_settings.m_scene == 33 || m_settings.m_scene == 38) ? 0 : m_settings.m_scene == 37 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 32.0f))) % 2 ? 11 : 9) : AZStd::min(from + 1, Catalog::LevelCount - 1)) // Level 40's employee door: Level 0
                        : exit.m_kind == 1 ? nextWith(6, AZStd::min(from + 2, Catalog::LevelCount - 1))
@@ -3606,7 +3620,7 @@ namespace NoclipProtocol
                     }
                     static const char* const toasts[3] = { "You step through the door...", "The stairs go down further than they should...",
                                                            "You drop into the water..." };
-                    registry->Set("/NoclipProtocol/Hud/toast", AZStd::string(exit.m_kind == 5 ? "The revolving door turns, and turns..." : toasts[AZStd::clamp(exit.m_kind, 0, 2)]));
+                    registry->Set("/NoclipProtocol/Hud/toast", AZStd::string(exit.m_kind == 6 ? "You step into the hollow, and through..." : exit.m_kind == 5 ? "The revolving door turns, and turns..." : toasts[AZStd::clamp(exit.m_kind, 0, 2)]));
                     registry->Set("/NoclipProtocol/Hud/toast.until", now + 3.0);
                     registry->Set("/NoclipProtocol/Level/Arrived", AZStd::string("noclip"));
                 }

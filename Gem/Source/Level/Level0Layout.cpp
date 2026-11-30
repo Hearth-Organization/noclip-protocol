@@ -3654,6 +3654,106 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 47, the wiki's "The Adderwood": an old-growth forest, oaks and conifers over 30 m tall, moss and lichen on
+        // everything, a damp fog. A single winding trail runs through it (north-south, forever); every 600 m along it a
+        // glade with the Order's ring of standing stones. Streams cross it now and then (wading-deep). Fallen mossy
+        // logs, mushrooms, undergrowth; now and then a dead tree whose hollow no-clips you somewhere else (exit kind 6).
+        // Kinds: 109 pine, 110 oak, 111 hollow tree, 112 mushrooms, 113 standing stones, 114 mossy log; 68 path, 65 undergrowth.
+        void BuildAdderwood(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_water.clear();
+            layout.m_pools.clear();
+            layout.m_walkables.clear();
+            layout.m_blockers.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto place = [&](int kind, float x, float y, float yaw) { if (inChunk(x, y)) { layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, kind }); } };
+            // The trail: x as it winds with y.
+            auto trailX = [](float y) { return 4.0f + 18.0f * std::sin(y / 40.0f) + 9.0f * std::sin(y / 17.0f + 1.3f) - 9.0f * std::sin(1.3f); };
+            auto offTrail = [&](float x, float y, float clear) { return std::fabs(x - trailX(y)) > clear; };
+            constexpr float Glade = 600.0f, GladeR = 24.0f;
+            auto gladeY = [&](float y) { return std::round((y - 300.0f) / Glade) * Glade + 300.0f; };
+            auto inGlade = [&](float x, float y, float pad) { const float gy = gladeY(y); return std::hypot(x - trailX(gy) - 14.0f, y - gy) < GladeR + pad; };
+            // The trail itself, 2.4 m pieces along its curve.
+            for (float y = std::floor(cy0 / 2.4f) * 2.4f; y < cy1; y += 2.4f)
+            {
+                const float x0 = trailX(y), x1 = trailX(y + 2.4f);
+                const float mx = (x0 + x1) * 0.5f, my = y + 1.2f;
+                if (inChunk(mx, my)) { layout.m_placed.push_back({ Point{ mx, my, 0.0f }, std::atan2(-(x1 - x0), 2.4f), 68 }); }
+            }
+            // The glade: its ring of standing stones by the trail.
+            {
+                const float gy = gladeY((cy0 + cy1) * 0.5f), gx = trailX(gy) + 14.0f;
+                if (inChunk(gx, gy))
+                {
+                    place(113, gx, gy, Unit(Hash(settings.m_seed, TagZone, 0, static_cast<int>(gy), 470)) * 6.28f);
+                    for (int k = 0; k < 11; ++k)
+                    {
+                        const float a = 6.2831853f * static_cast<float>(k) / 11.0f;
+                        layout.m_blockers.push_back(Box{ gx + 8.0f * std::cos(a), gy + 8.0f * std::sin(a), 2.0f, 1.6f, 1.6f, 4.0f });
+                    }
+                }
+            }
+            // Streams crossing the forest east-west, every 200 m or so.
+            for (int k = static_cast<int>(std::floor(cy0 / 200.0f)) - 1; static_cast<float>(k) * 200.0f < cy1 + 200.0f; ++k)
+            {
+                const uint64_t h = Hash(settings.m_seed, TagZone, k, 0, 471);
+                const float sy = static_cast<float>(k) * 200.0f + 90.0f + 60.0f * Unit(h);
+                for (float x = std::floor(cx0 / 4.0f) * 4.0f; x < cx1; x += 4.0f)
+                {
+                    const float y = sy + 6.0f * std::sin(x / 23.0f + Unit(Mix(h ^ 1)) * 6.0f);
+                    if (!inChunk(x + 2.0f, y)) { continue; }
+                    layout.m_water.push_back(Box{ x + 2.0f, y, -0.05f, 4.2f, 3.0f, 0.5f });
+                    layout.m_pools.push_back(Box{ x + 2.0f, y, 0.19f, 4.2f, 3.0f, 0.01f });
+                }
+            }
+            auto onStream = [&](float x, float y)
+            {
+                for (int k = static_cast<int>(std::floor(y / 200.0f)) - 1; k <= static_cast<int>(std::floor(y / 200.0f)) + 1; ++k)
+                {
+                    const uint64_t h = Hash(settings.m_seed, TagZone, k, 0, 471);
+                    const float sy = static_cast<float>(k) * 200.0f + 90.0f + 60.0f * Unit(h) + 6.0f * std::sin(x / 23.0f + Unit(Mix(h ^ 1)) * 6.0f);
+                    if (std::fabs(y - sy) < 3.5f) { return true; }
+                }
+                return false;
+            };
+            // The trees: a jittered 9 m grid, off the trail, out of the glade and the streams.
+            constexpr float G = 9.0f;
+            for (int gx = static_cast<int>(std::floor(cx0 / G)); static_cast<float>(gx) * G < cx1; ++gx)
+            {
+                for (int gy = static_cast<int>(std::floor(cy0 / G)); static_cast<float>(gy) * G < cy1; ++gy)
+                {
+                    const uint64_t g = Hash(settings.m_seed, TagProp, gx, gy, 472);
+                    const float x = (static_cast<float>(gx) + 0.15f + 0.7f * Unit(Mix(g ^ 1))) * G, y = (static_cast<float>(gy) + 0.15f + 0.7f * Unit(Mix(g ^ 2))) * G;
+                    if (!inChunk(x, y) || !offTrail(x, y, 5.0f) || inGlade(x, y, 4.0f) || onStream(x, y)) { continue; }
+                    const float roll = Unit(g), yaw = Unit(Mix(g ^ 3)) * 6.28f;
+                    if (roll < 0.40f) { place(109, x, y, yaw); layout.m_blockers.push_back(Box{ x, y, 4.0f, 2.2f, 2.2f, 8.0f }); }
+                    else if (roll < 0.72f) { place(110, x, y, yaw); layout.m_blockers.push_back(Box{ x, y, 4.0f, 3.2f, 3.2f, 8.0f }); }
+                    else if (roll < 0.735f)
+                    {
+                        // A dead tree with a hollow: step into it and you're no-clipped away.
+                        place(111, x, y, 0.0f);
+                        layout.m_blockers.push_back(Box{ x, y + 1.0f, 3.0f, 2.8f, 0.8f, 6.0f });
+                        layout.m_blockers.push_back(Box{ x - 1.15f, y - 0.3f, 3.0f, 0.5f, 2.0f, 6.0f });
+                        layout.m_blockers.push_back(Box{ x + 1.15f, y - 0.3f, 3.0f, 0.5f, 2.0f, 6.0f });
+                        layout.m_exits.push_back(ChunkLayout::Exit{ Point{ x, y, 0.0f }, 0.0f, 6, 0.6f, 0.6f });
+                    }
+                    else if (roll < 0.79f) { place(114, x, y, yaw); }
+                    else if (roll < 0.88f) { place(112, x, y, yaw); }
+                    else { place(65, x, y, yaw); }
+                }
+            }
+        }
+
         // Level 46, the wiki's "Arabian Desert": open sand to the horizon, long dunes, sandstone ruins scattered about
         // (the only shelter: broken walls, a lone arch, now and then the big temple whose back doorway holds an office
         // door, out to Level 4), and rarely an oasis: a pool with reeds and palms. 64 m cells. A dune's surface is
@@ -6621,6 +6721,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 40)
+        {
+            BuildAdderwood(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 39)
         {
