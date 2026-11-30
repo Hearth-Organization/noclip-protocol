@@ -244,4 +244,7 @@ namespace NoclipProtocol::Level0
     //! Level 0's sub-areas (the wiki's "Threshold"), one per chunk: 0 the halls, 1 Pillars, 2 Arches, 3 Holes,
     //! 4 a Blackout Zone, 5 a Red Room (2 x 2 chunks, closed on itself). The chunks round the spawn are always halls.
     int Level0Zone(const Settings& settings, int chunkX, int chunkY);
+
+    //! Level 2's unreasonably hot stretches (the wiki), one chunk each: it hurts to stay in one.
+    bool Level2Hot(const Settings& settings, int chunkX, int chunkY);
 } // namespace NoclipProtocol::Level0

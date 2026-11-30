@@ -287,9 +287,9 @@ for kind, numbers in NEW_MONSTERS.items():
 # ---------------------------------------------------------------- the perfect pass (Nov 29): each level's own entities
 # from its Wikidot page, made with Hearth Forge. Current level numbers.
 WIKI_MONSTERS = {
-    "Duller": [1], "Growler": [1], "Nguithrxurh": [1], "Wrangler": [1], "Arms": [1],
+    "Duller": [1], "Growler": [1, 2], "Nguithrxurh": [1, 2], "Wrangler": [1, 2], "Arms": [1],
 }
-WIKI_EXTRA = {1: ["Crawler"]}  # kinds the game already had, now on a level whose page lists them
+WIKI_EXTRA = {1: ["Crawler"], 2: ["Clump", "Hound", "Faceling"]}  # kinds the game already had, now on a level whose page lists them
 for kind, numbers in WIKI_MONSTERS.items():
     for n in numbers:
         if kind not in L[n]["monsters"]:

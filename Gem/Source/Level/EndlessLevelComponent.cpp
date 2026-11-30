@@ -1155,6 +1155,7 @@ namespace NoclipProtocol
         CheckExits();
         UpdateHabitableZone(deltaTime);
         UpdateThreshold(deltaTime);
+        UpdateUtilityHalls(deltaTime);
         if (s_exitGo != -2 && m_followEntity.IsValid())
         {
             const int want = s_exitGo;
@@ -2939,6 +2940,22 @@ namespace NoclipProtocol
         {
             float intensity = 0.0f;
             AZ::Render::AreaLightRequestBus::EventResult(intensity, id, &AZ::Render::AreaLightRequests::GetIntensity);
+            if (m_settings.m_style == 2 && intensity > 0.0f)
+            {
+                // Level 2's lights: white or orange, and violet emergency ones here and there (the wiki)
+                AZ::Vector3 at = AZ::Vector3::CreateZero();
+                AZ::TransformBus::EventResult(at, id, &AZ::TransformBus::Events::GetWorldTranslation);
+                const uint32_t h = static_cast<uint32_t>(static_cast<int>(std::floor(at.GetX())) * 73856093) ^ static_cast<uint32_t>(static_cast<int>(std::floor(at.GetY())) * 19349663);
+                const uint32_t pick = (h >> 7) % 100;
+                if (pick < 9)
+                {
+                    AZ::Render::AreaLightRequestBus::Event(id, &AZ::Render::AreaLightRequests::SetColor, AZ::Color(0.55f, 0.25f, 1.0f, 1.0f));
+                }
+                else if (pick < 42)
+                {
+                    AZ::Render::AreaLightRequestBus::Event(id, &AZ::Render::AreaLightRequests::SetColor, AZ::Color(1.0f, 0.62f, 0.3f, 1.0f));
+                }
+            }
             if (m_settings.m_style == 0 && intensity > 0.0f)
             {
                 // Level 0's Red Rooms: the light shifts red
@@ -3728,7 +3745,15 @@ namespace NoclipProtocol
                        : exit.m_kind == 6 ? 3 + static_cast<int>(std::fabs(exit.m_at.m_x * 7.0f + exit.m_at.m_y * 13.0f)) % 96 // no-clipped: somewhere else
                        : exit.m_kind == 5 ? 9 + static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 48.0f) + std::floor(exit.m_at.m_y / 48.0f))) % 3 // Level 40's revolving door: Level 9, 10 or 11
                        : exit.m_kind == 3 ? (from * 7 + 13) % 100 // fallen off the world: somewhere else
-                       : exit.m_kind == 0 ? (HabitableZone() ? 22 : m_settings.m_scene == 39 ? 4 : m_settings.m_scene == 41 ? 10 : m_settings.m_scene == 42 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 40.0f) + std::floor(exit.m_at.m_y / 40.0f))) % 3 == 0 ? 14 : static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 40.0f) + std::floor(exit.m_at.m_y / 40.0f))) % 3 == 1 ? 50 : 65) : (m_settings.m_scene == 33 || m_settings.m_scene == 38) ? 0 : m_settings.m_scene == 37 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 32.0f))) % 2 ? 11 : 9) : AZStd::min(from + 1, Catalog::LevelCount - 1)) // Level 40's employee door: Level 0
+                       : exit.m_kind == 0 ? (HabitableZone() ? 22
+                         : (m_settings.m_style == 2 && m_settings.m_catalog < 0) ? [&]()
+                           {
+                               // Level 2's doors (the wiki): mostly to Levels 1, 3 and 4; now and then a plywood door (31), a
+                               // furnished-house room (64), an oversized door engraved "70"
+                               const uint32_t h = static_cast<uint32_t>(static_cast<int>(std::floor(exit.m_at.m_x)) * 73856093) ^ static_cast<uint32_t>(static_cast<int>(std::floor(exit.m_at.m_y)) * 19349663);
+                               const uint32_t r = (h >> 5) % 100;
+                               return r < 28 ? 1 : r < 58 ? 3 : r < 85 ? 4 : r < 90 ? 31 : r < 95 ? 64 : 70;
+                           }() : m_settings.m_scene == 39 ? 4 : m_settings.m_scene == 41 ? 10 : m_settings.m_scene == 42 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 40.0f) + std::floor(exit.m_at.m_y / 40.0f))) % 3 == 0 ? 14 : static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 40.0f) + std::floor(exit.m_at.m_y / 40.0f))) % 3 == 1 ? 50 : 65) : (m_settings.m_scene == 33 || m_settings.m_scene == 38) ? 0 : m_settings.m_scene == 37 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 32.0f))) % 2 ? 11 : 9) : AZStd::min(from + 1, Catalog::LevelCount - 1)) // Level 40's employee door: Level 0
                        : exit.m_kind == 1 ? nextWith(6, AZStd::min(from + 2, Catalog::LevelCount - 1))
                                           : (from < 37 ? 37 : nextWith(5, 37));
                 if (from == Catalog::LevelCount - 1 && exit.m_kind == 0)
@@ -4169,6 +4194,41 @@ namespace NoclipProtocol
             return;
         }
         m_figureNext = 5.0f; // nowhere clear right now: soon again
+    }
+
+    // Level 2's unreasonably hot stretches (the wiki): in one it's hard to breathe; staying hurts (a little damage every
+    // couple of seconds), and the HUD says so once.
+    void EndlessLevelComponent::UpdateUtilityHalls(float deltaTime)
+    {
+        if (m_settings.m_style != 2 || m_settings.m_catalog >= 0 || m_mainMenu || !m_followEntity.IsValid())
+        {
+            return;
+        }
+        AZ::Vector3 me = AZ::Vector3::CreateZero();
+        AZ::TransformBus::EventResult(me, m_followEntity, &AZ::TransformBus::Events::GetWorldTranslation);
+        int cx = 0, cy = 0;
+        Level0::WorldToChunk(m_settings, me.GetX(), me.GetY(), cx, cy);
+        auto* registry = AZ::SettingsRegistry::Get();
+        if (!Level0::Level2Hot(m_settings, cx, cy) || !registry)
+        {
+            m_heatTime = 0.0f;
+            return;
+        }
+        if (m_heatTime == 0.0f)
+        {
+            double now = 0.0;
+            registry->Get(now, "/NoclipProtocol/Hud/time");
+            registry->Set("/NoclipProtocol/Hud/toast", AZStd::string("It's unbearably hot here..."));
+            registry->Set("/NoclipProtocol/Hud/toast.until", now + 3.0);
+        }
+        const float before = m_heatTime;
+        m_heatTime += deltaTime;
+        if (std::floor(m_heatTime / 2.0f) != std::floor(before / 2.0f))
+        {
+            double damage = 0.0;
+            registry->Get(damage, "/NoclipProtocol/Player/Damage");
+            registry->Set("/NoclipProtocol/Player/Damage", damage + 3.0);
+        }
     }
 
     void EndlessLevelComponent::UpdateHums(float deltaTime)

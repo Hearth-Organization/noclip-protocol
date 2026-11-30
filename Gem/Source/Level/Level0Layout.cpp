@@ -121,6 +121,12 @@ namespace NoclipProtocol::Level0
         return u < 0.09f ? 1 : u < 0.15f ? 2 : u < 0.19f ? 3 : u < 0.24f ? 4 : 0;
     }
 
+    bool Level2Hot(const Settings& settings, int chunkX, int chunkY)
+    {
+        return settings.m_style == 2 && settings.m_catalog < 0 && settings.m_scene == 0 && !(std::abs(chunkX) <= 1 && std::abs(chunkY) <= 1)
+            && Unit(Hash(settings.m_seed, TagZone, chunkX, chunkY, 622)) < 0.08f;
+    }
+
     float DarkZoneValue(const Settings& settings, int cellX, int cellY)
     {
         // Smooth value noise over a coarse lattice, so dark zones are connected blobs, not random dark cells.
@@ -6915,6 +6921,73 @@ namespace NoclipProtocol::Level0
                 }
             }
             (void)t;
+        }
+
+        // Level 2, the wiki's "Abandoned Utility Halls", in full: the machinery and what was left in the tunnels (tool boxes,
+        // step ladders, trolleys, oil drums, dismantled machine parts, generators, papers, folding chairs), the drums now and
+        // then with Almond Water beside them, the pipes leaking (drips and puddles), and now and then an unreasonably hot
+        // stretch (Level2Hot: it hurts to stay; EndlessLevelComponent). Its lights (sparse, white or orange, violet emergency
+        // ones here and there) are coloured by EndlessLevelComponent.
+        if (settings.m_style == 2 && settings.m_catalog < 0 && settings.m_scene == 0)
+        {
+            static const char* const along[14] = { "Toolbox", "StepLadder", "OilBarrel", "ChemicalDrums", "DrumCluster", "MaintenanceCart",
+                                                    "RollingToolChest", "EngineBlock", "PortableGenerator", "PaperStack", "ValveManifold",
+                                                    "GaugePanel", "PlasticChair", "OilBarrel" };
+            int index = 3000;
+            const size_t wallCount = layout.m_walls.size();
+            for (size_t i = 0; i < wallCount; ++i)
+            {
+                const Box w = layout.m_walls[i];
+                const uint64_t hc = Hash(settings.m_seed, TagClutter, static_cast<int64_t>(std::floor(w.m_cx * 2.0f)), static_cast<int64_t>(std::floor(w.m_cy * 2.0f)), 620);
+                const bool alongX = w.m_sx > w.m_sy;
+                const float side = Unit(Mix(hc ^ 1)) < 0.5f ? -1.0f : 1.0f;
+                const float off = settings.m_wallThickness * 0.5f + 0.45f;
+                const float x = alongX ? w.m_cx + (Unit(Mix(hc ^ 2)) - 0.5f) * w.m_sx * 0.6f : w.m_cx + side * off;
+                const float y = alongX ? w.m_cy + side * off : w.m_cy + (Unit(Mix(hc ^ 2)) - 0.5f) * w.m_sy * 0.6f;
+                if (x < originX || x >= originX + chunkSize || y < originY || y >= originY + chunkSize)
+                {
+                    continue;
+                }
+                const float yaw = alongX ? (side < 0.0f ? 0.0f : 3.1415927f) : (side < 0.0f ? -1.5708f : 1.5708f);
+                if (Unit(hc) < 0.22f)
+                {
+                    const char* name = along[static_cast<int>(Unit(Mix(hc ^ 3)) * 13.99f)];
+                    const int k = ClutterKind(name);
+                    if (k >= 0)
+                    {
+                        layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, 0.0f }, yaw, k });
+                        const bool drum = std::strcmp(name, "OilBarrel") == 0 || std::strcmp(name, "DrumCluster") == 0 || std::strcmp(name, "ChemicalDrums") == 0;
+                        if (drum && Unit(Mix(hc ^ 4)) < 0.35f)
+                        {
+                            // what the drum held: Almond Water, ladled into a bottle and left by it
+                            layout.m_pickups.push_back(ChunkLayout::Pickup{ Point{ x + (alongX ? 0.6f : 0.0f), y + (alongX ? 0.0f : 0.6f), 0.0f }, 3, index++ });
+                        }
+                    }
+                }
+                else if (Unit(hc) < 0.3f)
+                {
+                    // a leaking pipe overhead: dripping into a puddle
+                    layout.m_drips.push_back(ChunkLayout::Drip{ x, y, settings.m_ceilingHeight - 0.35f, 0.0f, 1.0f + 2.0f * Unit(Mix(hc ^ 5)), Unit(Mix(hc ^ 6)) * 3.0f });
+                    layout.m_decals.push_back(Decal{ Point{ x, y, 0.0f }, Unit(Mix(hc ^ 7)) * 6.28f, 0.9f + Unit(Mix(hc ^ 8)) * 0.8f, DecalType::Wet });
+                }
+            }
+            // debris across the floor: paper, broken bulb glass
+            for (int x = 0; x < n; ++x)
+            {
+                for (int y = 0; y < n; ++y)
+                {
+                    const uint64_t hd = Hash(settings.m_seed, TagDecal, baseX + x, baseY + y, 621);
+                    if (Unit(hd) < 0.12f)
+                    {
+                        const int k = ClutterKind("Papers");
+                        if (k >= 0)
+                        {
+                            layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ originX + (static_cast<float>(x) + 0.5f) * cell, originY + (static_cast<float>(y) + 0.5f) * cell, 0.0f },
+                                                                             Unit(Mix(hd ^ 1)) * 6.28f, k });
+                        }
+                    }
+                }
+            }
         }
 
         // Level 1, the wiki's "Habitable Zone", in full: its two zones and what's in them. The halls are the warehouse

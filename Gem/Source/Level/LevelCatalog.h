@@ -28,7 +28,7 @@ namespace NoclipProtocol::Catalog
     inline constexpr Level Levels[LevelCount] = {
         { 0, "The Lobby", true, 0, 1, 2, 0x0ull, { 0.92f, 0.97f, 1.00f }, "Where every expedition starts; the base is built here", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 1, "Habitable Zone", true, 1, 1, 2, 0x3e10006e1ull, { 1.00f, 0.93f, 0.80f }, "Supply crates turn up most often here", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
-        { 2, "Pipe Dreams", true, 2, 2, 3, 0x849ull, { 1.00f, 0.93f, 0.80f }, "Burning pipes hurt; valves can be shut", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
+        { 2, "Pipe Dreams", true, 2, 2, 3, 0x1c0000c6bull, { 1.00f, 0.93f, 0.80f }, "Burning pipes hurt; valves can be shut", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 3, "Electrical Station", true, 2, 2, 3, 0xa1ull, { 1.00f, 0.93f, 0.80f }, "Live wires; the hum hides footsteps (monsters hear less, so do you)", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 4, "Abandoned Office", true, 0, 0, 1, 0x2ull, { 0.92f, 0.97f, 1.00f }, "Quiet: water coolers of Almond Water, good for a first outpost", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },
         { 5, "Terror Hotel", true, 0, 2, 4, 0xc1ull, { 1.00f, 0.25f, 0.20f }, "Some room doors open onto other rooms of the same hotel", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },

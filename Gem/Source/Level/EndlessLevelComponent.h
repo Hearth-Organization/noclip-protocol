@@ -140,6 +140,8 @@ namespace NoclipProtocol
         void UpdateHabitableZone(float deltaTime);  // its Flickering blackouts and the walk on into Level 2
         void UpdateThreshold(float deltaTime);      // Level 0: the hum's spikes, the Red Rooms closing on themselves
         void UpdateDarkFigure(float deltaTime, const AZ::Vector3& me); // Level 0's dark figure that stalks you
+        void UpdateUtilityHalls(float deltaTime);   // Level 2's hot stretches
+        float m_heatTime = 0.0f;
 
         // Base building (Base::State): the placed pieces' own spawns, so each can be removed again, and their lights
         // (switched off in a blackout).
