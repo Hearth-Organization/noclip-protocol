@@ -1,0 +1,84 @@
+{
+    "ContainerEntity": {
+        "Id": "ContainerEntity",
+        "Name": "Revetment",
+        "Components": {
+            "EditorEntitySortComponent": {
+                "$type": "EditorEntitySortComponent",
+                "Id": 2836122444696467910
+            },
+            "EditorInspectorComponent": {
+                "$type": "EditorInspectorComponent",
+                "Id": 1013539183405344481
+            },
+            "EditorLockComponent": {
+                "$type": "EditorLockComponent",
+                "Id": 6451733244004862476
+            },
+            "EditorOnlyEntityComponent": {
+                "$type": "EditorOnlyEntityComponent",
+                "Id": 7424307925622206369
+            },
+            "EditorPendingCompositionComponent": {
+                "$type": "EditorPendingCompositionComponent",
+                "Id": 3140469904603734876
+            },
+            "EditorPrefabComponent": {
+                "$type": "EditorPrefabComponent",
+                "Id": 544336008205697324
+            },
+            "EditorVisibilityComponent": {
+                "$type": "EditorVisibilityComponent",
+                "Id": 206381249429187537
+            },
+            "EditorDisabledCompositionComponent": {
+                "$type": "EditorDisabledCompositionComponent",
+                "Id": 7494588828684902273
+            },
+            "EditorEntityIconComponent": {
+                "$type": "EditorEntityIconComponent",
+                "Id": 8381915531496264327
+            },
+            "TransformComponent": {
+                "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                "Id": 6664041333614565106,
+                "Parent Entity": ""
+            },
+            "AZ::Render::EditorMeshComponent": {
+                "$type": "AZ::Render::EditorMeshComponent",
+                "Id": 5390402676170905232,
+                "Controller": {
+                    "Configuration": {
+                        "IsRayTracingEnabled": true,
+                        "ModelAsset": {
+                            "assetId": {
+                                "guid": "{5704FD25-2CC7-503B-A13E-2F59DCB6EF0C}",
+                                "subId": 281197004
+                            },
+                            "assetHint": "assets/models/trenches/revetment/revetment.fbx.azmodel"
+                        }
+                    }
+                }
+            },
+            "EditorMaterialComponent": {
+                "$type": "EditorMaterialComponent",
+                "Id": 6266489490788775903,
+                "Controller": {
+                    "Configuration": {
+                        "materials": {
+                            "{}": {
+                                "MaterialAsset": {
+                                    "assetId": {
+                                        "guid": "{9CDF864E-B4F3-505C-BBF7-2928AB790D73}"
+                                    },
+                                    "assetHint": "assets/models/trenches/revetment/revetment.azmaterial"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "Entities": {}
+}

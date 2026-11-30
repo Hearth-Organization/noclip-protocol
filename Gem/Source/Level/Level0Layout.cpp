@@ -3808,6 +3808,184 @@ namespace NoclipProtocol::Level0
             (void)Pi;
         }
 
+        // Level 49, the wiki's "The Unfilled River of Phlegethon": an endless, abandoned trench system of a war like the
+        // First World War. The trench floors are at 0, the ground above 2.2 m up. A 4 m grid: fire trenches run east-west
+        // every 20 m, stepped round traverses (rows 0 and 1 of 5, crenellated); communication trenches run north every
+        // 28 m. Plank-and-iron revetments line every trench wall, duckboards over the mud; dugouts cut into the earth off
+        // the fire trenches (some with a door down to the Gutter Bunker: Level 14, 50 or 65); mortar pits; barbed wire,
+        // dead bushes and telegraph poles up top in no man's land, where the snipers see you (EndlessLevelComponent).
+        // Kinds: 119 revetment, 120 duckboards, 121 barbed wire, 122 mortar, 123 dugout; 74 pole, 78 dead bush, 22 bones.
+        void BuildTrenches(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            layout.m_pools.clear();
+            layout.m_water.clear();
+            layout.m_walkables.clear();
+            layout.m_roads.clear();
+            layout.m_sidewalks.clear();
+            layout.m_blockers.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float Pi = 3.1415927f;
+            constexpr float G = 4.0f, Top = 2.2f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto clip = [&](float& x0, float& y0, float& x1, float& y1)
+            {
+                x0 = std::max(x0, cx0); x1 = std::min(x1, cx1); y0 = std::max(y0, cy0); y1 = std::min(y1, cy1);
+                return x1 - x0 > 0.01f && y1 - y0 > 0.01f;
+            };
+            auto floorRect = [&](float x0, float y0, float x1, float y1, float zTop)
+            {
+                if (!clip(x0, y0, x1, y1)) { return; }
+                const Box b{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zTop - 0.15f, x1 - x0, y1 - y0, 0.3f };
+                layout.m_floorParts.push_back(b);
+                layout.m_walkables.push_back(b);
+            };
+            auto solid = [&](float x0, float y0, float x1, float y1, float z0, float z1)
+            {
+                if (clip(x0, y0, x1, y1)) { layout.m_blockers.push_back(Box{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f, x1 - x0, y1 - y0, z1 - z0 }); }
+            };
+            auto place = [&](int kind, float x, float y, float z, float yaw) { if (inChunk(x, y)) { layout.m_placed.push_back({ Point{ x, y, z }, yaw, kind }); } };
+            auto put = [&](const char* name, float x, float y, float z, float yaw)
+            {
+                const int k = ClutterKind(name);
+                if (k >= 0 && inChunk(x, y)) { layout.m_clutter.push_back(ChunkLayout::Clutter{ Point{ x, y, z }, yaw, k }); }
+            };
+            auto mod = [](int a, int m) { return ((a % m) + m) % m; };
+            auto trench = [&](int i, int j)
+            {
+                if (mod(i, 7) == 0) { return true; }                // a communication trench, north-south
+                const int jm = mod(j, 5), b = mod(i, 4);
+                return (jm == 0 && b != 2) || (jm == 1 && b != 0);   // a fire trench round its traverses
+            };
+            auto dugout = [&](int i, int j)
+            {
+                const int im = mod(i, 7);
+                return mod(j, 5) == 2 && im >= 2 && im <= 5 && !trench(i, j) && trench(i, j - 1)
+                    && Unit(Hash(settings.m_seed, TagZone, i, j, 490)) < 0.3f;
+            };
+            auto open = [&](int i, int j) { return trench(i, j) || dugout(i, j); };
+            const int i0 = static_cast<int>(std::floor(cx0 / G)), i1 = static_cast<int>(std::ceil(cx1 / G));
+            const int j0 = static_cast<int>(std::floor(cy0 / G)), j1 = static_cast<int>(std::ceil(cy1 / G));
+            for (int i = i0; i < i1; ++i)
+            {
+                for (int j = j0; j < j1; ++j)
+                {
+                    const float x0 = static_cast<float>(i) * G, y0 = static_cast<float>(j) * G, x = x0 + G * 0.5f, y = y0 + G * 0.5f;
+                    const uint64_t h = Hash(settings.m_seed, TagProp, i, j, 491);
+                    auto roll = [&](int k) { return Unit(Mix(h ^ static_cast<uint64_t>(k))); };
+                    if (dugout(i, j))
+                    {
+                        // a dugout: its door onto the trench to the south, a roof of earth you can walk on
+                        const float dy = y0 + 2.5f;
+                        floorRect(x0, y0, x0 + G, y0 + G, 0.0f);
+                        place(123, x, dy, 0.0f, Pi);
+                        if (inChunk(x, dy)) { layout.m_walkables.push_back(Box{ x, dy, Top + 0.1f, 5.0f, 5.0f, 0.2f }); }
+                        solid(x - 2.6f, y0 - 0.1f, x - 0.6f, y0 + 0.1f, 0.0f, Top); // its front wall either side of the doorway
+                        solid(x + 0.6f, y0 - 0.1f, x + 2.6f, y0 + 0.1f, 0.0f, Top);
+                        const float r = roll(1);
+                        if (r < 0.4f)
+                        {
+                            put("BunkBed", x - 1.8f, dy + 0.6f, 0.0f, Pi * 0.5f);
+                            put("ArmyCot", x + 1.6f, dy + 0.8f, 0.0f, 0.0f);
+                        }
+                        else if (r < 0.7f)
+                        {
+                            put("FieldRadio", x - 1.7f, dy + 1.6f, 0.0f, Pi);
+                            put("AmmoCrate", x + 1.7f, dy + 1.5f, 0.0f, 0.0f);
+                            put("ArmyCot", x + 1.6f, dy - 0.6f, 0.0f, 0.0f);
+                        }
+                        else
+                        {
+                            put("ArmyCot", x - 1.6f, dy + 0.5f, 0.0f, 0.0f);
+                            put("ArmyCot", x + 1.6f, dy + 0.5f, 0.0f, 0.0f);
+                            put("FirstAidBox", x, dy + 2.3f, 0.0f, Pi);
+                        }
+                        put("Lantern", x + 0.4f, dy + 0.2f, 0.0f, 0.0f);
+                        if (roll(2) < 0.6f) { put("TinCans", x - 0.5f, dy - 0.4f, 0.0f, roll(3) * 6.28f); }
+                        if (roll(4) < 0.3f && inChunk(x, dy))
+                        {
+                            // the way down to the Gutter Bunker, in the back wall
+                            layout.m_exits.push_back(ChunkLayout::Exit{ Point{ x, dy + 2.4f, 0.0f }, 0.0f, 0, 0.0f, 0.0f });
+                        }
+                        continue;
+                    }
+                    if (!trench(i, j))
+                    {
+                        // the earth between the trenches, its top no man's land
+                        {
+                            // the earth whole, down to the trench floor (so no gap at a corner shows through it)
+                            float ex0 = x0, ey0 = y0, ex1 = x0 + G, ey1 = y0 + G;
+                            if (clip(ex0, ey0, ex1, ey1))
+                            {
+                                const Box b{ (ex0 + ex1) * 0.5f, (ey0 + ey1) * 0.5f, Top * 0.5f, ex1 - ex0, ey1 - ey0, Top };
+                                layout.m_floorParts.push_back(b);
+                                layout.m_walkables.push_back(b);
+                            }
+                        }
+                        solid(x0, y0, x0 + G, y0 + G, 0.0f, Top - 0.3f);
+                        const float r = roll(1), yaw = roll(2) * 6.28f;
+                        if (mod(j, 5) == 3 && mod(i, 7) != 0 && r < 0.6f)
+                        {
+                            place(121, x, y, Top, (roll(3) - 0.5f) * 0.3f);
+                            solid(x - 3.0f, y - 0.5f, x + 3.0f, y + 0.5f, Top, Top + 1.2f);
+                        }
+                        else if (r < 0.05f) { place(78, x, y, Top, yaw); }
+                        else if (r < 0.065f) { place(74, x, y, Top, yaw); solid(x - 0.2f, y - 0.2f, x + 0.2f, y + 0.2f, Top, Top + 6.0f); }
+                        else if (r < 0.075f) { place(22, x, y, Top, yaw); }
+                        continue;
+                    }
+                    // a trench cell: the mud floor, its walls where the earth is
+                    floorRect(x0, y0, x0 + G, y0 + G, 0.0f);
+                    {
+                        float rx0 = x0, ry0 = y0, rx1 = x0 + G, ry1 = y0 + G;
+                        if (clip(rx0, ry0, rx1, ry1)) { layout.m_roads.push_back(Box{ (rx0 + rx1) * 0.5f, (ry0 + ry1) * 0.5f, 0.012f, rx1 - rx0, ry1 - ry0, 0.02f }); }
+                    }
+                    if (!open(i, j + 1)) { place(119, x, y0 + G, 0.0f, Pi); }
+                    if (!open(i, j - 1)) { place(119, x, y0, 0.0f, 0.0f); }
+                    if (!open(i + 1, j)) { place(119, x0 + G, y, 0.0f, Pi * 0.5f); }
+                    if (!open(i - 1, j)) { place(119, x0, y, 0.0f, -Pi * 0.5f); }
+                    const bool alongY = mod(i, 7) == 0;
+                    if (roll(5) < 0.85f)
+                    {
+                        if (alongY) { place(120, x, y0, 0.0f, 0.0f); }
+                        else { place(120, x0 + G, y, 0.0f, Pi * 0.5f); }
+                    }
+                    // what was left behind
+                    const float r = roll(6);
+                    if (!alongY && mod(j, 5) == 0 && r < 0.05f)
+                    {
+                        // a mortar pit
+                        place(122, x, y, 0.0f, roll(7) * 6.28f);
+                        solid(x - 0.6f, y - 0.6f, x + 0.6f, y + 0.6f, 0.0f, 1.4f);
+                        put("Sandbags", x, y0 + 0.4f, 0.0f, 0.0f);
+                        put("Sandbags", x, y0 + G - 0.4f, 0.0f, Pi);
+                        put("AmmoCrate", x + 1.4f, y + 0.8f, 0.0f, roll(8) * 6.28f);
+                    }
+                    else if (r < 0.2f)
+                    {
+                        static const char* const junk[6] = { "AmmoCrate", "JerryCans", "TinCans", "Sandbags", "Lantern", "AmmoCrate" };
+                        const float sx = alongY ? (roll(9) < 0.5f ? -1.4f : 1.4f) : (roll(9) - 0.5f) * 2.4f;
+                        const float sy = alongY ? (roll(10) - 0.5f) * 2.4f : (roll(10) < 0.5f ? -1.4f : 1.4f);
+                        put(junk[static_cast<int>(roll(11) * 5.99f)], x + sx, y + sy, 0.0f, roll(12) * 6.28f);
+                    }
+                    else if (r < 0.26f && inChunk(x, y))
+                    {
+                        // standing water in a sump
+                        layout.m_pools.push_back(Box{ x + (roll(13) - 0.5f), y + (roll(14) - 0.5f), 0.03f, 1.6f, 1.2f, 0.01f });
+                    }
+                }
+            }
+        }
+
         // Level 47, the wiki's "The Adderwood": an old-growth forest, oaks and conifers over 30 m tall, moss and lichen on
         // everything, a damp fog. A single winding trail runs through it (north-south, forever); every 600 m along it a
         // glade with the Order's ring of standing stones. Streams cross it now and then (wading-deep). Fallen mossy
@@ -6875,6 +7053,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 42)
+        {
+            BuildTrenches(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 41)
         {
