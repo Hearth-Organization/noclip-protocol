@@ -1,0 +1,84 @@
+{
+    "ContainerEntity": {
+        "Id": "ContainerEntity",
+        "Name": "Loungers",
+        "Components": {
+            "EditorEntitySortComponent": {
+                "$type": "EditorEntitySortComponent",
+                "Id": 3110785927568203204
+            },
+            "EditorInspectorComponent": {
+                "$type": "EditorInspectorComponent",
+                "Id": 3723030459190115323
+            },
+            "EditorLockComponent": {
+                "$type": "EditorLockComponent",
+                "Id": 7983955745173134136
+            },
+            "EditorOnlyEntityComponent": {
+                "$type": "EditorOnlyEntityComponent",
+                "Id": 394326265356041528
+            },
+            "EditorPendingCompositionComponent": {
+                "$type": "EditorPendingCompositionComponent",
+                "Id": 8238587014558534399
+            },
+            "EditorPrefabComponent": {
+                "$type": "EditorPrefabComponent",
+                "Id": 6992446176509861924
+            },
+            "EditorVisibilityComponent": {
+                "$type": "EditorVisibilityComponent",
+                "Id": 9009627569874596774
+            },
+            "EditorDisabledCompositionComponent": {
+                "$type": "EditorDisabledCompositionComponent",
+                "Id": 2296898599337513314
+            },
+            "EditorEntityIconComponent": {
+                "$type": "EditorEntityIconComponent",
+                "Id": 6203822887342532991
+            },
+            "TransformComponent": {
+                "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                "Id": 6760290978606916502,
+                "Parent Entity": ""
+            },
+            "AZ::Render::EditorMeshComponent": {
+                "$type": "AZ::Render::EditorMeshComponent",
+                "Id": 9168808002446085641,
+                "Controller": {
+                    "Configuration": {
+                        "IsRayTracingEnabled": true,
+                        "ModelAsset": {
+                            "assetId": {
+                                "guid": "{B1EC981B-4AF8-5281-A25E-6737A0C7B465}",
+                                "subId": 278789708
+                            },
+                            "assetHint": "assets/models/sunset/loungers/loungers.fbx.azmodel"
+                        }
+                    }
+                }
+            },
+            "EditorMaterialComponent": {
+                "$type": "EditorMaterialComponent",
+                "Id": 5587131264517823819,
+                "Controller": {
+                    "Configuration": {
+                        "materials": {
+                            "{}": {
+                                "MaterialAsset": {
+                                    "assetId": {
+                                        "guid": "{DE0532A6-EDB4-5DFB-BEA1-B60632FB20DC}"
+                                    },
+                                    "assetHint": "assets/models/sunset/loungers/loungers.azmaterial"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "Entities": {}
+}

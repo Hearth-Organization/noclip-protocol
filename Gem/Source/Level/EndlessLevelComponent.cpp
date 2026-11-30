@@ -984,7 +984,7 @@ namespace NoclipProtocol
         // (every floor there is a walkable box). It goes down once the chunk under the player is in (so there's a floor
         // to stand on), and back up as soon as the level is another.
         // (Level 37's pools; Level 38's sea)
-        const bool deep = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30 || m_settings.m_scene == 34 || m_settings.m_scene == 35 || m_settings.m_scene == 38; // and Level 41's tar, Level 42's and 45's abysses
+        const bool deep = (!m_outdoorLevel && m_settings.m_scene == 29) || m_settings.m_scene == 30 || m_settings.m_scene == 34 || m_settings.m_scene == 35 || m_settings.m_scene == 38 || m_settings.m_scene == 41; // and Level 41's tar, Level 42's and 45's abysses, Level 48's sea
         if (!m_groundCollider.IsValid())
         {
             AZ::ComponentApplicationBus::Broadcast(&AZ::ComponentApplicationRequests::EnumerateEntities, [&](AZ::Entity* entity)
@@ -1065,7 +1065,7 @@ namespace NoclipProtocol
                 AZ::Render::DeferredFogRequestsBus::EventResult(m_dryFogStart, environment, &AZ::Render::DeferredFogRequests::GetFogStartDistance);
                 AZ::Render::DeferredFogRequestsBus::EventResult(m_dryFogEnd, environment, &AZ::Render::DeferredFogRequests::GetFogEndDistance);
             }
-            const bool sea = m_settings.m_scene == 30; // the sea: murky, a few metres; the pools: clear blue-green; the tar: black at once
+            const bool sea = m_settings.m_scene == 30 || m_settings.m_scene == 41; // the sea: murky, a few metres; the pools: clear blue-green; the tar: black at once
             const bool tar = m_settings.m_scene == 34 || m_settings.m_scene == 35; // and Level 42's black ocean
             const bool tank = m_settings.m_scene == 36; // Level 43's Water World: aquarium water, blue
             AZ::Render::DeferredFogRequestsBus::Event(environment, &AZ::Render::DeferredFogRequests::SetFogColor,
@@ -1565,7 +1565,7 @@ namespace NoclipProtocol
                 // outdoors a pillar becomes a tree or a shed; not where the level's pillars are columns or rails (the
                 // spring cavern's rock, the car park's columns, the airport, Level 38's roof rails)
                 const int scene = m_settings.m_scene;
-                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && scene != 36 && scene != 37 && scene != 38 && scene != 39 && scene != 40 && !layout.m_roofed)
+                if (landmarks && scene != 19 && scene != 27 && scene != 28 && scene != 30 && scene != 33 && scene != 34 && scene != 35 && scene != 36 && scene != 37 && scene != 38 && scene != 39 && scene != 40 && scene != 41 && !layout.m_roofed)
                 {
                     const AZ::u64 h = m_settings.m_seed ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cx)) * 0x9E3779B97F4A7C15ull)
                                     ^ (static_cast<AZ::u64>(static_cast<AZ::s64>(pillar.m_cy)) * 0xC2B2AE3D27D4EB4Full);
@@ -2029,7 +2029,9 @@ namespace NoclipProtocol
                                                       "prefabs/desert/dune.spawnable", "prefabs/desert/ruinwalls.spawnable", "prefabs/desert/ruinarch.spawnable",
                                                       "prefabs/desert/temple.spawnable", "prefabs/desert/oasis.spawnable", "prefabs/desert/oasiswater.spawnable",
                                                       "prefabs/adderwood/giantpine.spawnable", "prefabs/adderwood/giantoak.spawnable", "prefabs/adderwood/hollowtree.spawnable",
-                                                      "prefabs/adderwood/mushrooms.spawnable", "prefabs/adderwood/megalith.spawnable", "prefabs/adderwood/mosslog.spawnable" };
+                                                      "prefabs/adderwood/mushrooms.spawnable", "prefabs/adderwood/megalith.spawnable", "prefabs/adderwood/mosslog.spawnable",
+                                                      "prefabs/sunset/beachvilla.spawnable", "prefabs/sunset/hotel.spawnable", "prefabs/sunset/farmhouse.spawnable",
+                                                      "prefabs/sunset/loungers.spawnable" };
             for (int i = 0; i < LandmarkCount; ++i)
             {
                 AZ::Data::AssetId id;
@@ -2113,6 +2115,17 @@ namespace NoclipProtocol
                 "assets/materials/outdoor/field_soil.azmaterial", "assets/materials/outdoor/sewer_water.azmaterial" };
             for (int i = 0; i < 3; ++i)
             {
+                AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
+                    scene[i], AZ::Data::s_invalidAssetType, false);
+            }
+        }
+        else if (AZStd::string(level.m_name) == "The Sunset Beach")
+        {
+            m_settings.m_scene = 41; // Level 48 (Level0Layout BuildSunsetBeach): the sea, the beach, the houses, the forest
+            static const char* const scene[3] = { "assets/materials/outdoor/field_soil.azmaterial", "", "assets/materials/outdoor/sea_water.azmaterial" };
+            for (int i = 0; i < 3; ++i)
+            {
+                if (scene[i][0] == 0) { continue; }
                 AZ::Data::AssetCatalogRequestBus::BroadcastResult(m_sceneMaterials[i], &AZ::Data::AssetCatalogRequests::GetAssetIdByPath,
                     scene[i], AZ::Data::s_invalidAssetType, false);
             }
@@ -3601,7 +3614,7 @@ namespace NoclipProtocol
                 int to = exit.m_kind == 6 ? 3 + static_cast<int>(std::fabs(exit.m_at.m_x * 7.0f + exit.m_at.m_y * 13.0f)) % 96 // no-clipped: somewhere else
                        : exit.m_kind == 5 ? 9 + static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 48.0f) + std::floor(exit.m_at.m_y / 48.0f))) % 3 // Level 40's revolving door: Level 9, 10 or 11
                        : exit.m_kind == 3 ? (from * 7 + 13) % 100 // fallen off the world: somewhere else
-                       : exit.m_kind == 0 ? (m_settings.m_scene == 39 ? 4 : (m_settings.m_scene == 33 || m_settings.m_scene == 38) ? 0 : m_settings.m_scene == 37 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 32.0f))) % 2 ? 11 : 9) : AZStd::min(from + 1, Catalog::LevelCount - 1)) // Level 40's employee door: Level 0
+                       : exit.m_kind == 0 ? (m_settings.m_scene == 39 ? 4 : m_settings.m_scene == 41 ? 10 : (m_settings.m_scene == 33 || m_settings.m_scene == 38) ? 0 : m_settings.m_scene == 37 ? (static_cast<int>(std::fabs(std::floor(exit.m_at.m_x / 32.0f))) % 2 ? 11 : 9) : AZStd::min(from + 1, Catalog::LevelCount - 1)) // Level 40's employee door: Level 0
                        : exit.m_kind == 1 ? nextWith(6, AZStd::min(from + 2, Catalog::LevelCount - 1))
                                           : (from < 37 ? 37 : nextWith(5, 37));
                 if (from == Catalog::LevelCount - 1 && exit.m_kind == 0)

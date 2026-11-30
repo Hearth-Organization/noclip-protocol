@@ -361,6 +361,7 @@ SURFACE_FIXES = {
 SURFACE_FIXES = {MOVED.get(n, n): v for n, v in SURFACE_FIXES.items()}  # written with the old numbers
 L[24]["look"] = "the light grey lead-painted plastic Moon of a 1:1 model solar system; mining shafts with headframes, the PlasticWorks facility, a road to its gate; plastic planets and a lamp-lit Sun for a sky"
 L[33]["light"] = "dim"  # white tile under bright lights blew out
+L[48]["light_color"] = [1.0, 0.62, 0.4]  # the wiki: a permanent sunset, a red-yellow sun
 L[42]["light_color"] = [0.72, 0.58, 1.0]  # the wiki: a dull violet tint over everything, from nowhere
 L[35]["light_color"] = [1.0, 0.78, 0.52]  # the wiki: warm lights (it came out cold blue)
 L[31]["light_color"] = [0.8, 0.85, 1.0]  # colourful fluorescents over blue walls
@@ -437,7 +438,7 @@ SURFACES = sorted({v for r in L for v in r["surfaces"].values()})
 # sun or a moon, and fog. Mood: 0 day, 1 dusk, 2 night (from the light, or the look's words). Fog: colour and how far
 # you see (meters).
 OUTDOOR_FOG = {  # by keyword in the name or look: (colour, distance)
-    "orange haze": ((0.78, 0.45, 0.18), 110.0), "grey fog": ((0.42, 0.42, 0.43), 90.0), "violet light": ((0.33, 0.27, 0.45), 650.0), "ink-black void": ((0.0, 0.0, 0.008), 700.0), "late dusk": ((0.34, 0.26, 0.32), 150.0),
+    "orange haze": ((0.78, 0.45, 0.18), 110.0), "grey fog": ((0.42, 0.42, 0.43), 90.0), "violet light": ((0.33, 0.27, 0.45), 650.0), "ink-black void": ((0.0, 0.0, 0.008), 700.0), "endless sunset": ((0.86, 0.56, 0.42), 520.0), "late dusk": ((0.34, 0.26, 0.32), 150.0),
     "white abyss": ((0.96, 0.96, 0.96), 140.0), "pale pink sky": ((0.95, 0.78, 0.82), 700.0), "windswept": ((0.42, 0.48, 0.6), 1600.0), "solar system": ((0.04, 0.04, 0.06), 1500.0), "rainforest": ((0.3, 0.34, 0.27), 70.0),
     "swamp": ((0.30, 0.34, 0.28), 45.0), "snow": ((0.85, 0.88, 0.92), 55.0), "beach": ((0.70, 0.72, 0.75), 320.0),
     "overcast": ((0.66, 0.68, 0.72), 300.0), "fog": ((0.55, 0.57, 0.60), 60.0), "void": ((0.0, 0.0, 0.0), 70.0),

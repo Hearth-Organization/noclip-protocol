@@ -74,7 +74,7 @@ namespace NoclipProtocol::Catalog
         { 45, "Abyss Inc.", true, 3, 3, 4, 0x800u, { 1.00f, 0.70f, 0.40f }, "Fall and you're gone; blackouts in the outer towers", 2, { 0.000f, 0.000f, 0.001f }, 700.0f },
         { 46, "Arabian Desert", true, 3, 0, 3, 0x20u, { 1.00f, 0.93f, 0.80f }, "Scorching days, freezing nights, sandstorms", 0, { 0.620f, 0.680f, 0.760f }, 400.0f },
         { 47, "The Adderwood", true, 3, 2, 4, 0x8020u, { 0.55f, 0.70f, 1.00f }, "Wolves howl; never hurt a snake", 2, { 0.044f, 0.046f, 0.048f }, 60.0f },
-        { 48, "The Sunset Beach", true, 3, 0, 1, 0x0u, { 1.00f, 0.70f, 0.40f }, "Calm; strange bright animals", 1, { 0.700f, 0.720f, 0.750f }, 320.0f },
+        { 48, "The Sunset Beach", true, 3, 0, 1, 0x0u, { 1.00f, 0.62f, 0.40f }, "Calm; strange bright animals", 1, { 0.860f, 0.560f, 0.420f }, 520.0f },
         { 49, "The Unfilled River of Phlegethon", true, 3, 2, 4, 0x20040u, { 1.00f, 0.93f, 0.80f }, "Artillery and snipers; rations and rifles to find", 1, { 0.420f, 0.300f, 0.240f }, 180.0f },
         { 50, "The moribund Highway", true, 3, 0, 1, 0x0u, { 1.00f, 0.93f, 0.80f }, "Silence; cars to search", 0, { 0.620f, 0.680f, 0.760f }, 400.0f },
         { 51, "The Forgotten City", true, 4, 2, 3, 0x1000800u, { 1.00f, 0.70f, 0.40f }, "Technology fails; black ooze from holes in the roof", -1, { 0.0f, 0.0f, 0.0f }, 0.0f },

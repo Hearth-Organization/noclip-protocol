@@ -3654,6 +3654,160 @@ namespace NoclipProtocol::Level0
             }
         }
 
+        // Level 48, the wiki's "The Sunset Beach": an endless beach (east-west) at a permanent sunset. To the south a
+        // warm sea (wading-deep, then deep). On the sand luxury houses and hotels in a row, loungers and umbrellas,
+        // palms. 200 m inland a dense tropical forest begins, dirt trenches running north through it, now and then a
+        // farmhouse whose front door leads to Level 10. Kinds: 115 villa, 116 hotel, 117 farmhouse, 118 loungers;
+        // 59 palm, 60 fallen palm, 61 sailboat, 24 jungle tree, 25 jungle bush, 23 ferns.
+        void BuildSunsetBeach(const Settings& settings, ChunkLayout& layout, int baseX, int baseY, int n, float cell)
+        {
+            layout.m_walls.clear();
+            layout.m_pillars.clear();
+            layout.m_lights.clear();
+            layout.m_props.clear();
+            layout.m_decals.clear();
+            layout.m_clutter.clear();
+            layout.m_placed.clear();
+            layout.m_exits.clear();
+            layout.m_floorParts.clear();
+            layout.m_pools.clear();
+            layout.m_water.clear();
+            layout.m_walkables.clear();
+            layout.m_roads.clear();
+            layout.m_sidewalks.clear();
+            layout.m_blockers.clear();
+            const float cx0 = static_cast<float>(baseX) * cell, cx1 = static_cast<float>(baseX + n) * cell;
+            const float cy0 = static_cast<float>(baseY) * cell, cy1 = static_cast<float>(baseY + n) * cell;
+            const float Pi = 3.1415927f;
+            constexpr float Surface = -0.06f, Patch = 4.0f, Forest = 200.0f;
+            auto inChunk = [&](float x, float y) { return x >= cx0 && x < cx1 && y >= cy0 && y < cy1; };
+            auto clip = [&](float& x0, float& y0, float& x1, float& y1)
+            {
+                x0 = std::max(x0, cx0); x1 = std::min(x1, cx1); y0 = std::max(y0, cy0); y1 = std::min(y1, cy1);
+                return x1 - x0 > 0.01f && y1 - y0 > 0.01f;
+            };
+            auto floorRect = [&](float x0, float y0, float x1, float y1, float zTop)
+            {
+                if (!clip(x0, y0, x1, y1)) { return; }
+                const Box b{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, zTop - 0.15f, x1 - x0, y1 - y0, 0.3f };
+                layout.m_floorParts.push_back(b);
+                layout.m_walkables.push_back(b);
+            };
+            auto place = [&](int kind, float x, float y, float yaw) { if (inChunk(x, y)) { layout.m_placed.push_back({ Point{ x, y, 0.0f }, yaw, kind }); } };
+            auto block = [&](float x, float y, float sx, float sy, float sz) { if (inChunk(x, y)) { layout.m_blockers.push_back(Box{ x, y, sz * 0.5f, sx, sy, sz }); } };
+            auto shore = [](float x) { return -40.0f + 4.0f * std::sin(x / 37.0f) + 2.0f * std::sin(x / 11.0f); };
+            // The sea and the sand, patch by patch (only where the sea is near).
+            if (cy0 < 0.0f)
+            {
+                for (int px = static_cast<int>(std::floor(cx0 / Patch)); static_cast<float>(px) * Patch < cx1; ++px)
+                {
+                    for (int py = static_cast<int>(std::floor(cy0 / Patch)); static_cast<float>(py) * Patch < cy1; ++py)
+                    {
+                        const float x0 = static_cast<float>(px) * Patch, y0 = static_cast<float>(py) * Patch;
+                        const float x = x0 + Patch * 0.5f, y = y0 + Patch * 0.5f, out = shore(x) - y; // > 0 in the sea
+                        if (out <= 0.0f) { floorRect(x0, y0, x0 + Patch, y0 + Patch, 0.0f); continue; }
+                        const float depth = out < 25.0f ? 0.25f + out * 0.04f : 8.0f;
+                        floorRect(x0, y0, x0 + Patch, y0 + Patch, -depth);
+                        float wx0 = x0, wy0 = y0, wx1 = x0 + Patch, wy1 = y0 + Patch;
+                        if (clip(wx0, wy0, wx1, wy1))
+                        {
+                            const float mx = (wx0 + wx1) * 0.5f, my = (wy0 + wy1) * 0.5f, sx = wx1 - wx0, sy = wy1 - wy0;
+                            layout.m_water.push_back(Box{ mx, my, (-depth + Surface) * 0.5f, sx, sy, Surface + depth });
+                            layout.m_pools.push_back(Box{ mx, my, -0.05f, sx, sy, 0.01f });
+                        }
+                        if (out > 60.0f && Unit(Hash(settings.m_seed, TagProp, px, py, 480)) < 0.0012f) { place(61, x, y, Unit(Hash(settings.m_seed, TagProp, px, py, 481)) * 6.28f); }
+                    }
+                }
+            }
+            else
+            {
+                floorRect(cx0, cy0, cx1, cy1, 0.0f); // inland: one floor (the ground collider sits lower for the sea)
+            }
+            // The beachfront: a house every 30 m, a hotel now and then (it takes the slots either side).
+            for (int k = static_cast<int>(std::floor(cx0 / 30.0f)) - 1; static_cast<float>(k) * 30.0f < cx1 + 30.0f; ++k)
+            {
+                const auto isHotel = [&](int i) { return Unit(Hash(settings.m_seed, TagZone, i, 0, 482)) < 0.16f; };
+                const float x = static_cast<float>(k) * 30.0f + 15.0f;
+                if (isHotel(k) && !isHotel(k - 1))
+                {
+                    place(116, x, 28.0f, 0.0f);
+                    block(x, 28.0f, 44.0f, 16.0f, 30.0f);
+                }
+                else if (!(isHotel(k - 1) && !isHotel(k - 2)) && !(isHotel(k + 1) && !isHotel(k)) && Unit(Hash(settings.m_seed, TagZone, k, 1, 482)) < 0.8f)
+                {
+                    place(115, x, 18.0f, 0.0f);
+                    block(x - 2.75f, 20.0f, 9.5f, 7.0f, 4.0f);
+                    block(x + 1.25f, 21.0f, 10.5f, 6.0f, 7.0f);
+                    if (inChunk(x, 18.0f)) { layout.m_walkables.push_back(Box{ x, 18.0f - 4.0f, 0.3f, 16.0f, 4.0f, 0.6f }); } // the deck
+                }
+                // loungers and umbrellas down on the sand
+                for (int j = 0; j < 3; ++j)
+                {
+                    const uint64_t h = Hash(settings.m_seed, TagProp, k, j, 483);
+                    if (Unit(h) < 0.55f) { place(118, x - 10.0f + 10.0f * static_cast<float>(j), -18.0f - 8.0f * Unit(Mix(h ^ 1)), 0.0f); }
+                }
+            }
+            // Palms on the sand and inland; then the forest.
+            constexpr float G = 8.0f;
+            for (int gx = static_cast<int>(std::floor(cx0 / G)); static_cast<float>(gx) * G < cx1; ++gx)
+            {
+                for (int gy = static_cast<int>(std::floor(cy0 / G)); static_cast<float>(gy) * G < cy1; ++gy)
+                {
+                    const uint64_t g = Hash(settings.m_seed, TagProp, gx, gy, 484);
+                    const float x = (static_cast<float>(gx) + 0.15f + 0.7f * Unit(Mix(g ^ 1))) * G, y = (static_cast<float>(gy) + 0.15f + 0.7f * Unit(Mix(g ^ 2))) * G;
+                    if (!inChunk(x, y) || y < shore(x) + 3.0f) { continue; }
+                    const bool trench = y > Forest - 10.0f && std::fabs(std::fmod(std::fabs(x) + 80.0f, 160.0f) - 80.0f) < 4.0f;
+                    if (trench) { continue; }
+                    const float roll = Unit(g), yaw = Unit(Mix(g ^ 3)) * 6.28f;
+                    if (y < 8.0f || (y > 40.0f && y < Forest))
+                    {
+                        // the beach and the strip inland: palms, sparser toward the sea
+                        const float odds = y < 8.0f ? 0.06f : 0.16f + 0.5f * (y - 40.0f) / (Forest - 40.0f);
+                        if (roll < odds) { place(59, x, y, yaw); block(x, y, 0.5f, 0.5f, 4.0f); }
+                        else if (roll < odds + 0.01f) { place(60, x, y, yaw); }
+                        else if (y > 60.0f && roll < odds + 0.08f) { place(25, x, y, yaw); }
+                    }
+                    else if (y >= Forest)
+                    {
+                        // the tropical forest: tall trees, bushes, ferns, palms among them
+                        if (roll < 0.42f) { place(24, x, y, yaw); block(x, y, 1.2f, 1.2f, 6.0f); }
+                        else if (roll < 0.55f) { place(59, x, y, yaw); block(x, y, 0.5f, 0.5f, 4.0f); }
+                        else if (roll < 0.75f) { place(25, x, y, yaw); }
+                        else if (roll < 0.92f) { place(23, x, y, yaw); }
+                    }
+                }
+            }
+            // The dirt trenches, running north through the forest every 160 m.
+            if (cy1 > Forest - 10.0f)
+            {
+                for (int k = static_cast<int>(std::floor(cx0 / 160.0f)) - 1; static_cast<float>(k) * 160.0f < cx1 + 160.0f; ++k)
+                {
+                    float x0 = static_cast<float>(k) * 160.0f + 80.0f - 1.8f, x1 = x0 + 3.6f, y0 = std::max(cy0, Forest - 10.0f), y1 = cy1;
+                    if (clip(x0, y0, x1, y1)) { layout.m_roads.push_back(Box{ (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, 0.012f, x1 - x0, y1 - y0, 0.02f }); }
+                }
+            }
+            // Farmhouses in the forest now and then, their front doors out to Level 10.
+            for (int fx = static_cast<int>(std::floor(cx0 / 96.0f)); static_cast<float>(fx) * 96.0f < cx1; ++fx)
+            {
+                for (int fy = static_cast<int>(std::floor(cy0 / 96.0f)); static_cast<float>(fy) * 96.0f < cy1; ++fy)
+                {
+                    const uint64_t h = Hash(settings.m_seed, TagZone, fx, fy, 485);
+                    const float x = (static_cast<float>(fx) + 0.3f + 0.4f * Unit(Mix(h ^ 1))) * 96.0f, y = (static_cast<float>(fy) + 0.3f + 0.4f * Unit(Mix(h ^ 2))) * 96.0f;
+                    if (Unit(h) > 0.14f || y < Forest + 20.0f || !inChunk(x, y)) { continue; }
+                    // clear the trees round it
+                    layout.m_placed.erase(std::remove_if(layout.m_placed.begin(), layout.m_placed.end(), [&](const ChunkLayout::Placed& p)
+                        { return std::fabs(p.m_at.m_x - x) < 10.0f && std::fabs(p.m_at.m_y - y) < 10.0f; }), layout.m_placed.end());
+                    layout.m_blockers.erase(std::remove_if(layout.m_blockers.begin(), layout.m_blockers.end(), [&](const Box& b)
+                        { return std::fabs(b.m_cx - x) < 10.0f && std::fabs(b.m_cy - y) < 10.0f; }), layout.m_blockers.end());
+                    place(117, x, y, 0.0f);
+                    layout.m_blockers.push_back(Box{ x, y, 2.0f, 10.0f, 8.0f, 4.0f });
+                    layout.m_walkables.push_back(Box{ x, y - 5.2f, 0.2f, 10.0f, 2.4f, 0.4f });
+                    layout.m_exits.push_back(ChunkLayout::Exit{ Point{ x, y - 4.15f, 0.4f }, 0.0f, 0, 0.0f, 0.0f });
+                }
+            }
+            (void)Pi;
+        }
+
         // Level 47, the wiki's "The Adderwood": an old-growth forest, oaks and conifers over 30 m tall, moss and lichen on
         // everything, a damp fog. A single winding trail runs through it (north-south, forever); every 600 m along it a
         // glade with the Order's ring of standing stones. Streams cross it now and then (wading-deep). Fallen mossy
@@ -6721,6 +6875,10 @@ namespace NoclipProtocol::Level0
         else if (settings.m_scene == 12)
         {
             BuildFacilityGrid(settings, layout, baseX, baseY, n, cell, 20);
+        }
+        else if (settings.m_scene == 41)
+        {
+            BuildSunsetBeach(settings, layout, baseX, baseY, n, cell);
         }
         else if (settings.m_scene == 40)
         {
