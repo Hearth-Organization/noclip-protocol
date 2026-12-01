@@ -2285,6 +2285,79 @@ def start_http(token):
     log(f"hub API on http://127.0.0.1:{HTTP_PORT}/")
 
 
+# ---------- Remote play (the owner, Nov 30 2026, away from home: start Sunshine so Moonlight can reach this PC) ----------
+# Two fixed actions, no arguments taken from the request: "status" and "start". It only starts Hearth's own Sunshine
+# user service; it never enables, stops or changes it, and never reads or writes Sunshine's settings or login.
+
+SUNSHINE_UNITS = ("sunshine.service", "app-dev.lizardbyte.app.Sunshine.service")
+
+
+def _sunshine_unit():
+    for unit in SUNSHINE_UNITS:
+        found = subprocess.run(["systemctl", "--user", "list-unit-files", unit, "--no-legend"], capture_output=True,
+                               text=True, timeout=20).stdout.strip()
+        if found:
+            return unit
+    return None
+
+
+def _remote_play_state():
+    unit = _sunshine_unit()
+    state = {"unit": unit}
+    if unit:
+        state["active"] = subprocess.run(["systemctl", "--user", "is-active", unit], capture_output=True, text=True,
+                                         timeout=20).stdout.strip()
+        state["enabled"] = subprocess.run(["systemctl", "--user", "is-enabled", unit], capture_output=True,
+                                          text=True, timeout=20).stdout.strip()
+        state["recent"] = subprocess.run(["journalctl", "--user", "-u", unit, "-n", "15", "--no-pager", "-o", "cat"],
+                                         capture_output=True, text=True, timeout=20).stdout[-2500:]
+    if shutil.which("tailscale"):
+        ts = subprocess.run(["tailscale", "ip", "-4"], capture_output=True, text=True, timeout=20)
+        state["tailscale_ip"] = ts.stdout.strip() or ts.stderr.strip()[:300]
+    return state
+
+
+def op_remote_play(args):
+    action = str(args.get("action", "status"))
+    if action not in ("status", "start"):
+        return {"ok": False, "error": "action is status or start"}
+    if action == "start":
+        unit = _sunshine_unit()
+        if not unit:
+            return {"ok": False, "error": "no Sunshine user service on this PC", **_remote_play_state()}
+        run = subprocess.run(["systemctl", "--user", "start", unit], capture_output=True, text=True, timeout=60)
+        log(f"remote play: started {unit} (exit {run.returncode})")
+        time.sleep(3)
+        return {"ok": run.returncode == 0, "output": (run.stdout + run.stderr)[-1000:], **_remote_play_state()}
+    state = _remote_play_state()
+    # What Moonlight and the Remote play page see: which of Sunshine's ports are open, and what the page answers
+    # when asked on this PC and on its Tailscale address (status code and size only).
+    if shutil.which("ss"):
+        listening = subprocess.run(["ss", "-ltnuH"], capture_output=True, text=True, timeout=20).stdout.splitlines()
+        state["ports"] = sorted({line.split()[4].rsplit(":", 1)[-1] for line in listening if len(line.split()) > 4
+                                 and line.split()[4].rsplit(":", 1)[-1] in ("47984", "47989", "47990", "48010")})
+    import ssl
+    import urllib.request
+    import urllib.error
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    hosts = ["127.0.0.1"] + ([state["tailscale_ip"]] if str(state.get("tailscale_ip", "")).startswith("100.") else [])
+    state["page"] = {}
+    for host in hosts:
+        try:
+            with urllib.request.urlopen(f"https://{host}:47990/", context=context, timeout=10) as answer:
+                state["page"][host] = {"code": answer.status, "bytes": len(answer.read())}
+        except urllib.error.HTTPError as error:
+            state["page"][host] = {"code": error.code, "bytes": len(error.read() or b"")}
+        except (urllib.error.URLError, OSError) as error:
+            state["page"][host] = {"error": str(error)[:200]}
+    return {"ok": True, **state}
+
+
+OPS.update({"remote_play": op_remote_play})
+
+
 def main():
     for folder in (HOME, INBOX, OUTBOX):
         folder.mkdir(parents=True, exist_ok=True)
