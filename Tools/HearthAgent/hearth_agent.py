@@ -420,18 +420,13 @@ def op_game_start(args):
     level = args.get("level", "levels/level0/level0.spawnable")
     cmd = [str(LAUNCHER), f"--project-path={PROJECT}",
            f"--regset=/O3DE/Autoexec/ConsoleCommands/LoadLevel={level}"]
-    # r_fullscreen is a number to the engine: "true" was refused and every game opened in a window (Dec 3, 2026)
     if args.get("fullscreen", True):
-        cmd.append("--regset=/O3DE/Autoexec/ConsoleCommands/r_fullscreen=1")
-        cmd.append(f"--regset=/O3DE/Autoexec/ConsoleCommands/r_width={int(args.get('width', 1920))}")
-        cmd.append(f"--regset=/O3DE/Autoexec/ConsoleCommands/r_height={int(args.get('height', 1080))}")
+        cmd.append("--regset=/O3DE/Autoexec/ConsoleCommands/r_fullscreen=true")
     else:
         cmd.append(f"--regset=/O3DE/Autoexec/ConsoleCommands/r_width={int(args.get('width', 1600))}")
         cmd.append(f"--regset=/O3DE/Autoexec/ConsoleCommands/r_height={int(args.get('height', 900))}")
     for item in args.get("extra") or []:
-        if isinstance(item, str) and (item.startswith("--regset=/NoclipProtocol/")
-                                      or item.startswith("--regset=/IronHorizon/")
-                                      or item.startswith("--regset=/O3DE/Autoexec/ConsoleCommands/r_")):
+        if isinstance(item, str) and item.startswith("--regset=/NoclipProtocol/"):
             cmd.append(item)
     launch = {}
     if LAUNCH_FILE.exists():
