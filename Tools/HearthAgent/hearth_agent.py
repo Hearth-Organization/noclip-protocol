@@ -50,9 +50,19 @@ AGENT_LOG = HOME / "agent.log"
 LOCK_FILE = HOME / "agent.lock"
 BRIDGE = PROJECT / "user" / "ClaudeBridge"
 LOG_DIR = PROJECT / "user" / "log"
-LAUNCHER = PROJECT / "build" / "linux" / "bin" / "profile" / "NoclipProtocol.GameLauncher"
-BUILD_TARGETS = ["NoclipProtocol.GameLauncher", "NoclipProtocol.HeadlessServerLauncher",
-                 "NoclipProtocol.ServerLauncher", "NoclipProtocol.UnifiedLauncher", "Editor"]
+def _project_name():
+    """The project's own name (project.json), so the agent builds and runs whichever project it's on (Noclip
+    Protocol, Iron Horizon...)."""
+    try:
+        return json.loads((PROJECT / "project.json").read_text())["project_name"]
+    except (OSError, ValueError, KeyError):
+        return "NoclipProtocol"
+
+
+PROJECT_NAME = _project_name()
+LAUNCHER = PROJECT / "build" / "linux" / "bin" / "profile" / f"{PROJECT_NAME}.GameLauncher"
+BUILD_TARGETS = [f"{PROJECT_NAME}.GameLauncher", f"{PROJECT_NAME}.HeadlessServerLauncher",
+                 f"{PROJECT_NAME}.ServerLauncher", f"{PROJECT_NAME}.UnifiedLauncher", "Editor"]
 VERSION = "1.9"
 ENGINE_DIR = Path.home() / "O3DE" / "Engines" / "hearth-engine"
 ENGINE_REPO = "https://github.com/Dragongamer9/hearth-engine"
@@ -137,7 +147,7 @@ def editor_processes():
 
 
 def game_processes():
-    return find_processes("NoclipProtocol.GameLauncher")
+    return find_processes(f"{PROJECT_NAME}.GameLauncher")
 
 
 def remember_editor_launch():
@@ -430,7 +440,7 @@ def op_game_start(args):
         cmd.append(f"--regset=/O3DE/Autoexec/ConsoleCommands/r_height={int(args.get('height', 900))}")
     for item in args.get("extra") or []:
         if isinstance(item, str) and (item.startswith("--regset=/NoclipProtocol/")
-                                      or item.startswith("--regset=/IronHorizon/")
+                                      or item.startswith(f"--regset=/{PROJECT_NAME}/")
                                       or item.startswith("--regset=/O3DE/Autoexec/ConsoleCommands/r_")):
             cmd.append(item)
     launch = {}
@@ -644,7 +654,7 @@ def op_set_parts(args):
     """Turn engine parts on or off: args enable [...] and disable [...]. Keeps a backup of project.json."""
     data = json.loads(PROJECT_JSON.read_text())
     gems = list(data.get("gem_names", []))
-    protected = {"NoclipProtocol", "Atom", "EditorPythonBindings", "PrefabBuilder", "PrimitiveAssets"}
+    protected = {PROJECT_NAME, "Atom", "EditorPythonBindings", "PrefabBuilder", "PrimitiveAssets"}
     for name in args.get("disable", []):
         if name in protected:
             return {"ok": False, "error": f"{name} can't be turned off: the project needs it"}
@@ -2437,4 +2447,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-# restored 1.9 with the fullscreen fix, Dec 3 2026
