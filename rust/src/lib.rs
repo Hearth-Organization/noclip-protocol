@@ -7,6 +7,9 @@
 //! 3. The player: walking, sprinting, jumping and the flashlight (Gem/Source/Player), on hearth-game's FirstPerson.
 
 pub mod level0;
+pub mod lights;
+pub mod player;
+pub mod random;
 pub mod stream;
 
 use glam::Vec3;
@@ -27,15 +30,22 @@ pub fn new_game(settings: level0::Settings) -> (Game, Entity) {
     let yaw = level0::openest_yaw(&settings, spawn[0], spawn[1]).to_degrees();
     game.world.insert_resource(stream::Level0Stream::new(settings));
     game.update.add("level 0 streaming", stream::system);
+    game.update.add("player", player::system);
+    game.update.add("failing lights", lights::system);
+    if let Some(input) = game.world.resource_mut::<hearth_game::Input>() {
+        player::bind_controls(input);
+    }
 
     let player = game.world.spawn_named("Player", Transform::at(Vec3::new(spawn[0], spawn[1], 1.0)));
     game.world.insert(player, Body::Moved);
     game.world.insert(player, Shape::new(ShapeKind::Capsule { half_height: 0.55, radius: 0.3 }));
-    game.world.insert(player, Walker::default());
-    game.world.insert(player, FirstPerson { yaw, ..FirstPerson::default() });
+    game.world.insert(player, Walker { jump_speed: 4.5, gravity: 15.0, ..Walker::default() });
+    // The C++ FirstPersonController's numbers: walk 3.5 m/s, sprint 6, jump 4.5, gravity 15.
+    game.world.insert(player, FirstPerson { yaw, speed: 3.5, sprint_speed: 6.0, ..FirstPerson::default() });
     let eyes = game.world.spawn_named("Eyes", Transform::at(Vec3::new(0.0, 0.0, 0.7)));
     game.world.insert(eyes, View { fov: 75.0, near: 0.05, far: 200.0 });
     let _ = game.world.set_parent(eyes, Some(player));
+    player::add_beam(&mut game.world, eyes);
     // The first chunks before the first frame, so you never start in the void.
     for _ in 0..10 {
         stream::system(&mut game.world);

@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write  # the pictures as a draft release, like the engine's (CI files can't be downloaded here)
 
 jobs:
   test:
@@ -65,7 +65,7 @@ jobs:
           set -o pipefail
           report() { grep -E '^(error|warning)(\[|:)' -A6 "$1" | head -60 | while IFS= read -r l; do echo "::error::$l"; done; }
           cargo build --all-targets 2>&1 | tee build.log || { report build.log; exit 1; }
-          cargo test 2>&1 | tee test.log || { grep -E "panicked|assert|FAILED" test.log | head -30 | while IFS= read -r l; do echo "::error::$l"; done; exit 1; }
+          cargo test --no-fail-fast 2>&1 | tee test.log || { grep -E "panicked|assert|FAILED" test.log | head -30 | while IFS= read -r l; do echo "::error::$l"; done; exit 1; }
           cargo clippy --all-targets -- -D warnings 2>&1 | tee clippy.log || { report clippy.log; exit 1; }
 
       - name: Pictures (Level 0 on the Rust engine)
@@ -75,3 +75,15 @@ jobs:
           name: noclip-rust-pictures
           path: rust/target/renders/
           if-no-files-found: ignore
+
+      - name: Share the pictures as a draft release
+        if: always()
+        working-directory: rust
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls target/renders/*.png >/dev/null 2>&1 || exit 0
+          gh release delete noclip-rust-pictures --yes >/dev/null 2>&1 || true
+          gh release create noclip-rust-pictures target/renders/*.png --draft \
+            --title "Noclip on the Rust engine: test pictures (${GITHUB_SHA::8})" \
+            --notes "Level 0 drawn in run ${{ github.run_id }} on ${{ github.sha }} (Mesa's software driver)."

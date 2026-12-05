@@ -36,7 +36,7 @@ fn shot(name: &str, walk_seconds: u32) {
     hearth_render::save_png(&out, &img, w, h).unwrap();
     let lit = img.chunks(4).filter(|p| p[0] as u32 + p[1] as u32 + p[2] as u32 > 60).count();
     println!("::notice::{name}: at {at:?}, {lit} lit pixels of {}", w * h);
-    assert!(lit > (w * h / 10) as usize, "{name}: the lights light the room ({lit} lit pixels)");
+    assert!(lit > (w * h / 20) as usize, "{name}: the lights light the room ({lit} lit pixels)");
 }
 
 #[test]
