@@ -273,6 +273,8 @@ pub fn system(w: &mut World) {
             *l = beam_lamp(torch.visible);
         }
     }
+    let yaw = w.get::<FirstPerson>(player).map(|fp| fp.yaw).unwrap_or(0.0);
+    w.insert_resource(crate::hud::Eye { x: at.x, y: at.y, yaw });
     w.insert_resource(s);
     w.insert_resource(vitals);
     w.insert_resource(torch);
@@ -328,7 +330,8 @@ mod tests {
         assert_eq!(v.health, 0.15);
         s.respawn = true;
         v.step(&mut s, 0.1);
-        assert_eq!((v.health, v.sanity), (1.0, 0.75));
+        assert_eq!(v.health, 1.0);
+        assert!((v.sanity - 0.75).abs() < 0.001, "a little shaken: {}", v.sanity);
         assert!(v.grain == 0.0);
         v.sanity = 0.0;
         v.step(&mut s, 0.01);

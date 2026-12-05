@@ -14,7 +14,14 @@ fn main() {
     let (game, _player) = noclip_protocol::new_game(settings);
 
     let window = hearth_game::Settings { capture_mouse: true, ..Default::default() };
-    if let Err(why) = hearth_game::run(game, window, |_, _, _| {}) {
+    if let Err(why) = hearth_game::run(game, window, |g, _, audio| {
+        if let Some(audio) = audio {
+            for note in noclip_protocol::sounds::load(audio) {
+                eprintln!("{note}");
+                g.notes.push(note);
+            }
+        }
+    }) {
         eprintln!("Noclip Protocol couldn't start: {why}");
         std::process::exit(1);
     }

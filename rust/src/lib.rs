@@ -6,10 +6,13 @@
 //!    (Gem/Source/Level/EndlessLevelComponent).
 //! 3. The player: walking, sprinting, jumping and the flashlight (Gem/Source/Player), on hearth-game's FirstPerson.
 
+pub mod hud;
+pub mod hud_icons;
 pub mod level0;
 pub mod lights;
 pub mod player;
 pub mod random;
+pub mod sounds;
 pub mod stream;
 
 use glam::Vec3;
@@ -23,7 +26,8 @@ pub fn new_game(settings: level0::Settings) -> (Game, Entity) {
     let mut game = Game::new("Noclip Protocol");
     if let Some(env) = game.world.resource_mut::<hearth_game::Environment>() {
         env.sky = None;
-        env.ambient = [0.02, 0.018, 0.012];
+        // Level 0's yellow glow everywhere (the C++ game has Atom's bounced light; this stands in for it)
+        env.ambient = [0.16, 0.13, 0.07];
         env.clear = [0.0, 0.0, 0.0, 1.0];
     }
     let spawn = level0::spawn_point(&settings);
@@ -32,6 +36,9 @@ pub fn new_game(settings: level0::Settings) -> (Game, Entity) {
     game.update.add("level 0 streaming", stream::system);
     game.update.add("player", player::system);
     game.update.add("failing lights", lights::system);
+    game.update.add("footsteps", sounds::system);
+    game.world.insert_resource(hud::Hud::default());
+    game.add_ui("hud", hud::draw);
     if let Some(input) = game.world.resource_mut::<hearth_game::Input>() {
         player::bind_controls(input);
     }
@@ -46,6 +53,11 @@ pub fn new_game(settings: level0::Settings) -> (Game, Entity) {
     game.world.insert(eyes, View { fov: 75.0, near: 0.05, far: 200.0 });
     let _ = game.world.set_parent(eyes, Some(player));
     player::add_beam(&mut game.world, eyes);
+    for (i, sound) in sounds::ambience().into_iter().enumerate() {
+        let e = game.world.spawn_named(if i == 0 { "Hum" } else { "Room tone" }, Transform::default());
+        game.world.insert(e, sound);
+        let _ = game.world.set_parent(e, Some(player));
+    }
     // The first chunks before the first frame, so you never start in the void.
     for _ in 0..10 {
         stream::system(&mut game.world);

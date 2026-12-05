@@ -13,7 +13,9 @@ use crate::level0::{self, Box3, ChunkLayout, LightState, Settings};
 use crate::lights::FailingLight;
 
 /// A ceiling light's brightness.
-pub const LAMP: f32 = 6.0;
+pub const LAMP: f32 = 14.0;
+/// A lit panel's glow.
+pub const GLOW: [f32; 3] = [4.0, 3.8, 3.2];
 
 /// Level 0's colours (linear): the yellow wallpaper, the damp carpet, the ceiling tiles.
 pub const WALLPAPER: [f32; 4] = [0.62, 0.52, 0.22, 1.0];
@@ -65,19 +67,21 @@ pub fn build_chunk(w: &mut World, l: &ChunkLayout) -> Vec<Entity> {
         out.push(solid(w, "Breach frame", b, FRAME, 0.5));
     }
     for (i, light) in l.lights.iter().enumerate() {
-        let at = Vec3::new(light.at[0], light.at[1], light.at[2] - 0.02);
+        // The panel (a thin glowing box) and its light on separate entities: a lamp mustn't be scaled.
         let lit = light.state != LightState::Dead;
-        let e = w.spawn_named("Ceiling light", Transform { translation: at, scale: Vec3::new(0.6, 0.6, 0.02), ..Transform::default() });
-        let glow = if lit { [3.0, 2.85, 2.4] } else { [0.0; 3] };
-        w.insert(e, Primitive { color: [0.9, 0.9, 0.85, 1.0], emissive: glow, ..Primitive::new(BasicShape::Cube) });
+        let glow = if lit { GLOW } else { [0.0; 3] };
+        let panel = w.spawn_named("Ceiling panel", Transform { translation: Vec3::new(light.at[0], light.at[1], light.at[2] - 0.01), scale: Vec3::new(0.6, 0.6, 0.02), ..Transform::default() });
+        w.insert(panel, Primitive { color: [0.9, 0.9, 0.85, 1.0], emissive: glow, ..Primitive::new(BasicShape::Cube) });
+        out.push(panel);
         if lit {
-            w.insert(e, Lamp { color: [1.0, 0.95, 0.8], intensity: LAMP, range: 7.0, cone: None, shadows: false, size: 0.6, length: 0.6, width: 0.6 });
+            let e = w.spawn_named("Ceiling light", Transform::at(Vec3::new(light.at[0], light.at[1], light.at[2] - 0.05)));
+            w.insert(e, Lamp { color: [1.0, 0.93, 0.75], intensity: LAMP, range: 9.0, cone: None, shadows: false, size: 0.6, length: 0.0, width: 0.0 });
             if matches!(light.state, LightState::Flickering | LightState::Dying) {
                 let seed = level0::hash(0xF11C, l.chunk[0] as i64, l.chunk[1] as i64, i as i64, 0);
-                w.insert(e, FailingLight::new(seed, light.state == LightState::Dying, LAMP, glow));
+                w.insert(e, FailingLight::new(seed, light.state == LightState::Dying, LAMP, glow).with_panel(panel));
             }
+            out.push(e);
         }
-        out.push(e);
     }
     out
 }

@@ -26,6 +26,8 @@ pub struct FailingLight {
     dying: bool,
     pub dead: bool,
     random: Lcg,
+    /// The glowing panel that goes dark with it.
+    pub panel: Option<Entity>,
 }
 
 impl FailingLight {
@@ -34,7 +36,12 @@ impl FailingLight {
         let mut random = Lcg::new(seed ^ 0xC0FFEE);
         let max_steady = 9.0;
         let timer = random.range(0.2, max_steady);
-        FailingLight { min_steady: 1.5, max_steady, blackout_chance: 0.15, crackle_chance: 0.6, dies_when_near, trigger_radius: 2.2, intensity, glow, timer, burst: 0, lit: true, dying: false, dead: false, random }
+        FailingLight { min_steady: 1.5, max_steady, blackout_chance: 0.15, crackle_chance: 0.6, dies_when_near, trigger_radius: 2.2, intensity, glow, timer, burst: 0, lit: true, dying: false, dead: false, random, panel: None }
+    }
+
+    pub fn with_panel(mut self, panel: Entity) -> FailingLight {
+        self.panel = Some(panel);
+        self
     }
 
     /// One step; `near`: the player is within the trigger radius (asked a few times a second while waiting). Gives
@@ -136,7 +143,7 @@ pub fn system(w: &mut World) {
             let r = l.trigger_radius;
             l.step(dt, || (player.truncate() - here.truncate()).length_squared() < r * r)
         };
-        let (lit, intensity, glow) = (l.lit, l.intensity, l.glow);
+        let (lit, intensity, glow, panel) = (l.lit, l.intensity, l.glow, l.panel);
         if crackled {
             crackles.push(here);
         }
@@ -144,7 +151,7 @@ pub fn system(w: &mut World) {
             if let Some(lamp) = w.get_mut::<Lamp>(e) {
                 lamp.intensity = if lit { intensity } else { 0.0 };
             }
-            if let Some(p) = w.get_mut::<Primitive>(e) {
+            if let Some(p) = w.get_mut::<Primitive>(panel.unwrap_or(e)) {
                 p.emissive = if lit { glow } else { [0.0; 3] };
             }
         }
