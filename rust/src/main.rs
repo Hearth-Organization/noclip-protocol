@@ -41,8 +41,8 @@ fn main() {
         stream::system(&mut game.world);
     }
 
-    let window = hearth_game::window::Settings { capture_mouse: true, ..Default::default() };
-    if let Err(why) = hearth_game::window::run(game, window, |_, _, _| {}) {
+    let window = hearth_game::Settings { capture_mouse: true, ..Default::default() };
+    if let Err(why) = hearth_game::run(game, window, |_, _, _| {}) {
         eprintln!("Noclip Protocol couldn't start: {why}");
         std::process::exit(1);
     }
