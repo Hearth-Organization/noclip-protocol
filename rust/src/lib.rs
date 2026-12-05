@@ -8,3 +8,37 @@
 
 pub mod level0;
 pub mod stream;
+
+use glam::Vec3;
+use hearth_game::{FirstPerson, Game, View, Walker};
+use hearth_physics::{Body, Shape, ShapeKind};
+use hearth_world::{Entity, Transform};
+
+/// The game, ready to play: Level 0 round the spawn room, the player standing in it facing the most open way. Gives
+/// the game and the player.
+pub fn new_game(settings: level0::Settings) -> (Game, Entity) {
+    let mut game = Game::new("Noclip Protocol");
+    if let Some(env) = game.world.resource_mut::<hearth_game::Environment>() {
+        env.sky = None;
+        env.ambient = [0.02, 0.018, 0.012];
+        env.clear = [0.0, 0.0, 0.0, 1.0];
+    }
+    let spawn = level0::spawn_point(&settings);
+    let yaw = level0::openest_yaw(&settings, spawn[0], spawn[1]).to_degrees();
+    game.world.insert_resource(stream::Level0Stream::new(settings));
+    game.update.add("level 0 streaming", stream::system);
+
+    let player = game.world.spawn_named("Player", Transform::at(Vec3::new(spawn[0], spawn[1], 1.0)));
+    game.world.insert(player, Body::Moved);
+    game.world.insert(player, Shape::new(ShapeKind::Capsule { half_height: 0.55, radius: 0.3 }));
+    game.world.insert(player, Walker::default());
+    game.world.insert(player, FirstPerson { yaw, ..FirstPerson::default() });
+    let eyes = game.world.spawn_named("Eyes", Transform::at(Vec3::new(0.0, 0.0, 0.7)));
+    game.world.insert(eyes, View { fov: 75.0, near: 0.05, far: 200.0 });
+    let _ = game.world.set_parent(eyes, Some(player));
+    // The first chunks before the first frame, so you never start in the void.
+    for _ in 0..10 {
+        stream::system(&mut game.world);
+    }
+    (game, player)
+}

@@ -12,6 +12,9 @@
 //! Blackout Zones, Red Rooms) and the flickering wall into Level 1, noclip spots and supplies. Still in C++ only:
 //! clutter (ClutterCatalog), Levels 1, 2 and the catalog levels, the intro facility.
 
+// The C++ game's own rounded numbers (6.28 and 6.2831853 for a full turn) are kept so the layouts match exactly.
+#![allow(clippy::approx_constant)]
+
 /// How a level is laid out (Level0Layout.h's Settings; Level 0's values).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -176,15 +179,15 @@ impl Rng {
     pub fn new(seed: u64) -> Rng {
         Rng(seed)
     }
-    pub fn next(&mut self) -> u64 {
+    pub fn next_u64(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         mix(self.0)
     }
     pub fn next_unit(&mut self) -> f32 {
-        unit(self.next())
+        unit(self.next_u64())
     }
     pub fn next_int(&mut self, n: i32) -> i32 {
-        if n <= 1 { 0 } else { (self.next() % n as u64) as i32 }
+        if n <= 1 { 0 } else { (self.next_u64() % n as u64) as i32 }
     }
 }
 

@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 45
     env:
       CARGO_INCREMENTAL: "0"
+      HEARTH_NEED_GPU: "1"  # Mesa draws the pictures; a missing device fails instead of skipping
     steps:
       - name: Checkout (the Rust part only)
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -66,3 +67,11 @@ jobs:
           cargo build --all-targets 2>&1 | tee build.log || { report build.log; exit 1; }
           cargo test 2>&1 | tee test.log || { grep -E "panicked|assert|FAILED" test.log | head -30 | while IFS= read -r l; do echo "::error::$l"; done; exit 1; }
           cargo clippy --all-targets -- -D warnings 2>&1 | tee clippy.log || { report clippy.log; exit 1; }
+
+      - name: Pictures (Level 0 on the Rust engine)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: noclip-rust-pictures
+          path: rust/target/renders/
+          if-no-files-found: ignore
