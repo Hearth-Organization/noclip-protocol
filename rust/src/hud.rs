@@ -911,16 +911,19 @@ mod tests {
         hud.say("+3 SCRAP · BACKPACK 14 / 20", 3.0);
         let v = Vitals::default();
         let screen = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1280.0, 720.0));
-        let _ = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
+        let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
             assert!(!install_fonts(ui.ctx()), "not ready on the first frame");
         });
-        let _ = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
+        out.textures_delta.clear(); // egui wants its texture changes handled before they're dropped
+        let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
             assert!(install_fonts(ui.ctx()));
             paint(ui.painter(), screen, &mut hud, &v, 180.0, Eye::default());
         });
+        out.textures_delta.clear();
         assert_eq!(hud.feed.len(), 1);
         hud.say("Level 0", 3.0);
-        let _ = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| paint(ui.painter(), screen, &mut hud, &v, 180.0, Eye::default()));
+        let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| paint(ui.painter(), screen, &mut hud, &v, 180.0, Eye::default()));
+        out.textures_delta.clear();
         assert_eq!(hud.feed.len(), 1, "only pickups go in the feed");
     }
 }

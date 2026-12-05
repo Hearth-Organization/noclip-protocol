@@ -6,6 +6,8 @@
 //!    (Gem/Source/Level/EndlessLevelComponent).
 //! 3. The player: walking, sprinting, jumping and the flashlight (Gem/Source/Player), on hearth-game's FirstPerson.
 
+pub mod base;
+pub mod base_catalog;
 pub mod hud;
 pub mod hud_icons;
 pub mod level0;

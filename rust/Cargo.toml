@@ -17,6 +17,7 @@ hearth-audio = { path = "../engine/hearth-rust/hearth-audio" }
 egui = "0.37"
 kira = { version = "0.12", default-features = false, features = ["cpal"] }
 glam = { version = "0.34", features = ["serde"] }
+serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 
 [workspace]
