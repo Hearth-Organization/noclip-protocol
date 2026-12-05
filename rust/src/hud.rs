@@ -65,11 +65,12 @@ impl Face {
     }
 }
 
-/// The game's fonts (Fonts/Noclip, SIL Open Font License), added to egui once per context.
-pub fn install_fonts(ctx: &egui::Context) {
+/// The game's fonts (Fonts/Noclip, SIL Open Font License), added to egui once per context. Gives true when they're
+/// ready to draw with (egui takes new fonts from the next frame on).
+pub fn install_fonts(ctx: &egui::Context) -> bool {
     let id = egui::Id::new("noclip-fonts");
     if ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false) {
-        return;
+        return true;
     }
     let mut fonts = FontDefinitions::default();
     let faces: [(&str, &'static [u8]); 5] = [
@@ -88,6 +89,7 @@ pub fn install_fonts(ctx: &egui::Context) {
     }
     ctx.set_fonts(fonts);
     ctx.data_mut(|d| d.insert_temp(id, true));
+    false
 }
 
 /// What the HUD shows that the other parts set (the C++ /NoclipProtocol/Hud/* keys).
@@ -436,7 +438,9 @@ pub struct Eye {
 
 /// Draws the HUD over the game (a hearth-game UI layer).
 pub fn draw(ui: &mut egui::Ui, w: &mut World) {
-    install_fonts(ui.ctx());
+    if !install_fonts(ui.ctx()) {
+        return; // the first frame: the fonts arrive with the next one
+    }
     let dt = ui.ctx().input(|i| i.stable_dt).min(0.1) as f64;
     let Some(mut hud) = w.resource::<Hud>().cloned() else { return };
     hud.time += dt;
@@ -908,7 +912,10 @@ mod tests {
         let v = Vitals::default();
         let screen = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1280.0, 720.0));
         let _ = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
-            install_fonts(ui.ctx());
+            assert!(!install_fonts(ui.ctx()), "not ready on the first frame");
+        });
+        let _ = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| {
+            assert!(install_fonts(ui.ctx()));
             paint(ui.painter(), screen, &mut hud, &v, 180.0, Eye::default());
         });
         assert_eq!(hud.feed.len(), 1);

@@ -73,6 +73,17 @@ pub fn load<B: Backend>(audio: &mut Audio<B>) -> Vec<String> {
     for e in events() {
         audio.add_event(e);
     }
+    // the monsters' cries
+    for e in crate::monster_world::sound_events() {
+        for f in &e.sounds {
+            if !audio.has(f) {
+                if let Err(why) = audio.load(f, &folder.join(f)) {
+                    notes.push(format!("{f}: {why}"));
+                }
+            }
+        }
+        audio.add_event(e);
+    }
     notes
 }
 
@@ -205,7 +216,8 @@ mod tests {
             p.z -= v * dt;
             f.step(p, dt);
         }
-        for _ in 0..10 {
+        // the smoothed fall settles over a few frames, as in the C++ game
+        for _ in 0..40 {
             landed |= f.step(p, dt) == Some("step_land");
         }
         assert!(landed);

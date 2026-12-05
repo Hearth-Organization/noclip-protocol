@@ -9,6 +9,8 @@
 pub mod hud;
 pub mod hud_icons;
 pub mod level0;
+pub mod monster_world;
+pub mod monsters;
 pub mod lights;
 pub mod player;
 pub mod random;
@@ -37,6 +39,10 @@ pub fn new_game(settings: level0::Settings) -> (Game, Entity) {
     game.update.add("player", player::system);
     game.update.add("failing lights", lights::system);
     game.update.add("footsteps", sounds::system);
+    game.update.add("monster spawner", monster_world::spawner_system);
+    game.update.add("monsters", monster_world::system);
+    game.update.add("monster looks", monster_world::looks_system);
+    game.world.insert_resource(monster_world::CurrentLevel::default());
     game.world.insert_resource(hud::Hud::default());
     game.add_ui("hud", hud::draw);
     if let Some(input) = game.world.resource_mut::<hearth_game::Input>() {
