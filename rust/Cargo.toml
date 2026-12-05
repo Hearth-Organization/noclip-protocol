@@ -1,0 +1,22 @@
+[package]
+name = "noclip-protocol"
+version = "0.0.0"  # the owner picks version numbers
+description = "Noclip Protocol on the Rust Hearth Engine (the O3DE game, moving over part by part)"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+# The engine is checked out next to this folder (../engine, by CI and by `tools/get-engine.sh`).
+[dependencies]
+hearth-game = { path = "../engine/hearth-rust/hearth-game" }
+hearth-world = { path = "../engine/hearth-rust/hearth-world" }
+hearth-render = { path = "../engine/hearth-rust/hearth-render" }
+hearth-physics = { path = "../engine/hearth-rust/hearth-physics" }
+glam = { version = "0.34", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
