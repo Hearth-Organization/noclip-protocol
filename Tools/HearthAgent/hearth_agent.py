@@ -18,6 +18,7 @@ import fcntl
 import glob
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -591,6 +592,128 @@ def op_game_stop(args):
     return {"ok": True, "stopped": [p for p, _ in procs]}
 
 
+# ---------- Games on the Rust Hearth Engine (Dec 7, 2026: Iron Horizon is ported first) ----------
+# A Rust game is one program the port builds (cargo, off this PC) and drops into the project: <project>/rust/bin/<name>.
+# Only programs in that folder are started, with arguments from a short allowed list, so a request can't run anything
+# else on this PC. Its output goes to user/HearthAgent/rust_game_stdout.log (logs: "rust_game").
+
+RUST_BIN = PROJECT / "rust" / "bin"
+RUST_LOG = HOME / "rust_game_stdout.log"
+_rust_proc = None
+
+
+def _rust_program(args):
+    name = str(args.get("program", PROJECT_NAME.lower().replace(" ", "-")))
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", name):
+        return None, f"not a program name: {name!r}"
+    path = RUST_BIN / name
+    if not path.is_file():
+        return None, f"no Rust program at {path}; drop it there first"
+    return path, None
+
+
+def op_rust_game_start(args):
+    """Start the project's Rust game (rust/bin/<program>). Allowed arguments: --level NAME, --width N, --height N,
+    --fullscreen, --windowed, --console-port N, --bench NAME, --frames N."""
+    global _rust_proc
+    if (_rust_proc is not None and _rust_proc.poll() is None) or rust_processes():
+        return {"ok": True, "note": "already running", "pids": rust_processes()}
+    path, error = _rust_program(args)
+    if error:
+        return {"ok": False, "error": error}
+    try:
+        path.chmod(path.stat().st_mode | 0o755)
+    except OSError:
+        pass
+    cmd = [str(path)]
+    allowed_flags = {"--fullscreen", "--windowed"}
+    allowed_values = {"--level": r"[A-Za-z0-9_./-]{1,80}", "--width": r"\d{2,5}", "--height": r"\d{2,5}",
+                      "--console-port": r"\d{4,5}", "--bench": r"[a-z0-9_-]{1,40}", "--frames": r"\d{1,7}"}
+    extra = args.get("args") or []
+    i = 0
+    while i < len(extra):
+        item = str(extra[i])
+        if item in allowed_flags:
+            cmd.append(item)
+        elif item in allowed_values and i + 1 < len(extra) and re.fullmatch(allowed_values[item], str(extra[i + 1])):
+            cmd += [item, str(extra[i + 1])]
+            i += 1
+        else:
+            return {"ok": False, "error": f"argument not allowed: {item!r}"}
+        i += 1
+    launch = {}
+    if LAUNCH_FILE.exists():
+        try:
+            launch = json.loads(LAUNCH_FILE.read_text())
+        except ValueError:
+            launch = {}
+    env = session_env(launch.get("env", {}))
+    env["RUST_BACKTRACE"] = "1"
+    RUST_LOG.parent.mkdir(parents=True, exist_ok=True)
+    out = open(RUST_LOG, "ab")
+    _rust_proc = subprocess.Popen(own_scope(cmd), cwd=str(PROJECT), env=env, stdout=out, stderr=subprocess.STDOUT,
+                                  stdin=subprocess.DEVNULL, start_new_session=True)
+    log(f"Rust game started, pid {_rust_proc.pid}: {' '.join(cmd)}")
+    time.sleep(float(args.get("wait_seconds", 3)))
+    if _rust_proc.poll() is not None:
+        return {"ok": False, "error": f"the Rust game exited with code {_rust_proc.returncode}", "log": tail(RUST_LOG, 60)}
+    return {"ok": True, "pid": _rust_proc.pid, "command": cmd}
+
+
+def rust_processes():
+    """The project's Rust games running now (also ones started before this agent restarted)."""
+    found = []
+    prefix = str(RUST_BIN) + "/"
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            argv = (entry / "cmdline").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        if argv and argv[0].decode("utf-8", "replace").startswith(prefix):
+            found.append(int(entry.name))
+    return found
+
+
+def op_rust_game_stop(args):
+    global _rust_proc
+    if _rust_proc is None or _rust_proc.poll() is not None:
+        _rust_proc = None
+        stopped = []
+        for pid in rust_processes():
+            try:
+                os.kill(pid, signal.SIGTERM)
+                stopped.append(pid)
+            except OSError:
+                pass
+        return {"ok": True, "note": "not started by this agent" if stopped else "not running", "stopped": stopped}
+    pid = _rust_proc.pid
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except OSError:
+        _rust_proc.terminate()
+    try:
+        _rust_proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except OSError:
+            _rust_proc.kill()
+    code = _rust_proc.poll()
+    _rust_proc = None
+    return {"ok": True, "stopped": pid, "code": code}
+
+
+def op_rust_game_status(args):
+    running = _rust_proc is not None and _rust_proc.poll() is None
+    return {"ok": True, "running": running or bool(rust_processes()), "pids": rust_processes(),
+            "pid": _rust_proc.pid if running else None,
+            "code": None if running or _rust_proc is None else _rust_proc.returncode,
+            "programs": sorted(p.name for p in RUST_BIN.iterdir() if p.is_file()) if RUST_BIN.is_dir() else [],
+            "log": tail(RUST_LOG, int(args.get("lines", 40))) if RUST_LOG.exists() else ""}
+
+
 def op_crash_report(args):
     report = {}
     if shutil.which("coredumpctl"):
@@ -619,7 +742,7 @@ def op_logs(args):
     which = args.get("which", "editor")
     files = {"editor": LOG_DIR / "Editor.log", "game": LOG_DIR / "Game.log", "build": BUILD_LOG,
              "agent": AGENT_LOG, "asset_processor": LOG_DIR / "AP_GUI.log",
-             "editor_stdout": HOME / "editor_stdout.log", "game_stdout": HOME / "game_stdout.log"}
+             "editor_stdout": HOME / "editor_stdout.log", "game_stdout": HOME / "game_stdout.log", "rust_game": RUST_LOG}
     if which not in files:
         return {"ok": False, "error": f"unknown log; choose from {sorted(files)}"}
     return {"file": str(files[which]), "tail": tail(files[which], int(args.get("lines", 80)))}
@@ -1550,6 +1673,7 @@ OPS = {"package_checks": op_package_checks, "package": op_package, "package_stat
        "crash_report": op_crash_report, "logs": op_logs,
        "levelgen_get": op_levelgen_get, "levelgen_area": op_levelgen_area, "levelgen_tests": op_levelgen_tests,
        "levelgen_apply": op_levelgen_apply, "levelgen_play": op_levelgen_play}
+OPS.update({"rust_game_start": op_rust_game_start, "rust_game_stop": op_rust_game_stop, "rust_game_status": op_rust_game_status})
 
 # ---------- Hearth Forge (the owner, Nov 26 2026: "You need to have full control over hearth forge") ----------
 # Hearth Forge (a Hearth OS app, from the Hearth Store) makes 3D models on this PC's graphics card through its own
